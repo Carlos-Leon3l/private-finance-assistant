@@ -27,3 +27,14 @@ repos:
       - id: ruff-check
         args: ["--fix"]
       - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        # Windows: barra invertida (CreateProcess nao resolve caminho relativo com "/");
+        # dobrada porque o pre-commit faz shlex.split da entrada.
+        entry: '.venv\\Scripts\\python.exe -m pytest -q'
+        language: system
+        pass_filenames: false
+        types: [python]

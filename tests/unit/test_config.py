@@ -1,0 +1,69 @@
+import re
+from pathlib import Path
+
+import pytest
+
+import assistente
+from assistente.config import carregar_config
+
+
+def test_padroes_seguros():
+    c = carregar_config({})
+    assert c.db_path == Path("exemplos/dev.db")
+    assert c.ia_url == "http://localhost:1235/v1"
+    assert c.ia_modelo == "qwen/qwen3.5-9b"
+    assert c.perfis_dir == Path("exemplos/perfis_csv")
+    assert c.host == "127.0.0.1"
+    assert c.porta == 8000
+    assert c.segredo is None
+    assert not c.db_path.is_absolute() and not c.perfis_dir.is_absolute()
+
+
+def test_le_variaveis_de_ambiente():
+    env = {
+        "ASSISTENTE_DB_PATH": "var/app.db",
+        "ASSISTENTE_IA_URL": "http://ia:1234/v1",
+        "ASSISTENTE_IA_MODELO": "outro/modelo",
+        "ASSISTENTE_PERFIS_DIR": "perfis",
+        "ASSISTENTE_HOST": "0.0.0.0",
+        "ASSISTENTE_PORTA": "9000",
+        "ASSISTENTE_SEGREDO": "s3gredo-falso",
+    }
+    c = carregar_config(env)
+    assert c.db_path == Path("var/app.db")
+    assert (c.ia_url, c.ia_modelo, c.host, c.porta) == (
+        "http://ia:1234/v1",
+        "outro/modelo",
+        "0.0.0.0",
+        9000,
+    )
+    assert c.perfis_dir == Path("perfis")
+    assert c.segredo == "s3gredo-falso"
+
+
+def test_vazias_usam_padrao():
+    c = carregar_config({"ASSISTENTE_PORTA": " ", "ASSISTENTE_SEGREDO": "", "ASSISTENTE_HOST": ""})
+    assert (c.porta, c.segredo, c.host) == (8000, None, "127.0.0.1")
+
+
+def test_segredo_fora_do_repr():
+    c = carregar_config({"ASSISTENTE_SEGREDO": "nao-mostrar"})
+    assert "nao-mostrar" not in repr(c)
+
+
+@pytest.mark.parametrize("porta", ["abc", "0", "70000", "-1"])
+def test_porta_invalida(porta):
+    with pytest.raises(ValueError):
+        carregar_config({"ASSISTENTE_PORTA": porta})
+
+
+def test_sem_caminhos_absolutos_em_src():
+    raiz = Path(assistente.__file__).parent
+    padrao = re.compile(r"""["'](?:[A-Za-z]:[\\/]|/(?:home|Users|usr|var|etc|mnt|opt|tmp)/)""")
+    achados = [
+        f"{arq.relative_to(raiz)}:{n}"
+        for arq in raiz.rglob("*.py")
+        for n, linha in enumerate(arq.read_text(encoding="utf-8").splitlines(), start=1)
+        if padrao.search(linha)
+    ]
+    assert achados == []
