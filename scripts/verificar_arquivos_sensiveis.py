@@ -2,15 +2,18 @@
 
 Usado pelo pre-commit: recebe a lista de arquivos do commit como argumentos
 e falha se algum deles for sensivel. Extratos de exemplo (falsos) devem ficar
-em `exemplos/` e usar CSV.
+em `exemplos/` (OFX falsos so sao aceitos nessa pasta).
 """
 
 import re
 import sys
 
+# Unica excecao: OFX 100% falsos em exemplos/ (gerados por scripts/gerar_exemplos.py).
+REGRA_OFX = "extrato bancario (OFX/QFX)"
+
 REGRAS = [
     (re.compile(r"(^|/)dados/", re.IGNORECASE), "pasta de dados reais"),
-    (re.compile(r"\.(ofx|qfx)$", re.IGNORECASE), "extrato bancario (OFX/QFX)"),
+    (re.compile(r"\.(ofx|qfx)$", re.IGNORECASE), REGRA_OFX),
     (
         re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$", re.IGNORECASE),
         "banco de dados local",
@@ -25,6 +28,8 @@ def main(arquivos: list[str]) -> int:
     for caminho in arquivos:
         normalizado = caminho.replace("\\", "/")
         for padrao, motivo in REGRAS:
+            if motivo == REGRA_OFX and normalizado.startswith("exemplos/"):
+                continue
             if padrao.search(normalizado):
                 bloqueados.append((caminho, motivo))
                 break

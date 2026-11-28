@@ -4,6 +4,7 @@ dados/
 *.sqlite
 *.sqlite3
 *.ofx
+!exemplos/**/*.ofx
 *.qfx
 
 # Segredos

@@ -1,0 +1,591 @@
+{
+  "_notas": [
+    "Dados 100% falsos (Banco Exemplo, BANKID 999). Valores em centavos inteiros.",
+    "soma_debitos_centavos e negativa (soma com sinal).",
+    "Por mes, assume cada transacao na categoria_esperada.",
+    "saidas/entradas e por_categoria de tipo saida/entrada sao liquidos e positivos.",
+    "neutras e por_categoria de tipo neutra sao somas com sinal.",
+    "no_vermelho = saidas > entradas (neutras excluidas)."
+  ],
+  "conta": {
+    "banco": "Banco Exemplo",
+    "bankid": "999",
+    "acctid": "00012345-6"
+  },
+  "arquivos": {
+    "extrato_exemplo.ofx": {
+      "total_transacoes": 56,
+      "soma_creditos_centavos": 959900,
+      "soma_debitos_centavos": -1296940,
+      "soma_liquida_centavos": -337040,
+      "saldo_ledger": {
+        "valor_centavos": 162960,
+        "data": "2026-11-26"
+      },
+      "transacoes": [
+        {
+          "data": "2026-10-01",
+          "descricao": "CRED SALARIO EMPRESA FICTICIA LTDA",
+          "valor_centavos": 380000,
+          "categoria_esperada": "Salário e Renda"
+        },
+        {
+          "data": "2026-10-01",
+          "descricao": "PAGTO ALUGUEL IMOB EXEMPLO",
+          "valor_centavos": -140000,
+          "categoria_esperada": "Moradia"
+        },
+        {
+          "data": "2026-10-02",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -23850,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-10-03",
+          "descricao": "PIX ENVIADO JOAO SILVA",
+          "valor_centavos": -5000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-10-03",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -2190,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-10-04",
+          "descricao": "PADARIA SÃO JOSÉ",
+          "valor_centavos": -1850,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-10-05",
+          "descricao": "NETFLIX.COM",
+          "valor_centavos": -3990,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-10-05",
+          "descricao": "CAFE DO PONTO",
+          "valor_centavos": -1200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-10-06",
+          "descricao": "ENERGIA ELETRICA CIA LUZ",
+          "valor_centavos": -18740,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-10-07",
+          "descricao": "FARMACIA SAUDE TOTAL",
+          "valor_centavos": -8960,
+          "categoria_esperada": "Saúde"
+        },
+        {
+          "data": "2026-10-08",
+          "descricao": "APLICACAO CDB BANCO EXEMPLO",
+          "valor_centavos": -50000,
+          "categoria_esperada": "Investimentos"
+        },
+        {
+          "data": "2026-10-09",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -31275,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-10-10",
+          "descricao": "PIX ENVIADO MARIA OLIVEIRA",
+          "valor_centavos": -15000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-10-11",
+          "descricao": "IFOOD *RESTAURANTE",
+          "valor_centavos": -6490,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-10-12",
+          "descricao": "COMPRA LOJA MODA ONLINE",
+          "valor_centavos": -29900,
+          "categoria_esperada": "Compras"
+        },
+        {
+          "data": "2026-10-14",
+          "descricao": "ESTORNO COMPRA LOJA MODA ONLINE",
+          "valor_centavos": 9900,
+          "categoria_esperada": "Compras"
+        },
+        {
+          "data": "2026-10-15",
+          "descricao": "TRANSF ENTRE CONTAS PROPRIAS",
+          "valor_centavos": -30000,
+          "categoria_esperada": "Transferências entre Contas"
+        },
+        {
+          "data": "2026-10-16",
+          "descricao": "CURSO INGLES ESCOLA EXEMPLO",
+          "valor_centavos": -45000,
+          "categoria_esperada": "Educação"
+        },
+        {
+          "data": "2026-10-17",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -1830,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-10-18",
+          "descricao": "CINEMA CINE EXEMPLO",
+          "valor_centavos": -5600,
+          "categoria_esperada": "Lazer"
+        },
+        {
+          "data": "2026-10-19",
+          "descricao": "AGUA SANEAMENTO EXEMPLO",
+          "valor_centavos": -9420,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-10-20",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -27690,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-10-21",
+          "descricao": "PIX RECEBIDO ANA COSTA",
+          "valor_centavos": 12000,
+          "categoria_esperada": "Outras Entradas"
+        },
+        {
+          "data": "2026-10-22",
+          "descricao": "SPOTIFY",
+          "valor_centavos": -2190,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-10-23",
+          "descricao": "TARIFA PACOTE SERVICOS",
+          "valor_centavos": -4990,
+          "categoria_esperada": "Impostos e Taxas"
+        },
+        {
+          "data": "2026-10-25",
+          "descricao": "PAGTO FATURA CARTAO BANCO EXEMPLO",
+          "valor_centavos": -185000,
+          "categoria_esperada": "Fatura do Cartão"
+        },
+        {
+          "data": "2026-10-27",
+          "descricao": "POSTO COMBUSTIVEL RODOVIA",
+          "valor_centavos": -22000,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-10-29",
+          "descricao": "INTERNET FIBRA EXEMPLO",
+          "valor_centavos": -11990,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-10-30",
+          "descricao": "RESTAURANTE SABOR CASEIRO",
+          "valor_centavos": -8750,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-01",
+          "descricao": "CRED SALARIO EMPRESA FICTICIA LTDA",
+          "valor_centavos": 520000,
+          "categoria_esperada": "Salário e Renda"
+        },
+        {
+          "data": "2026-11-01",
+          "descricao": "PAGTO ALUGUEL IMOB EXEMPLO",
+          "valor_centavos": -140000,
+          "categoria_esperada": "Moradia"
+        },
+        {
+          "data": "2026-11-03",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -26430,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-11-03",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -2450,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-11-04",
+          "descricao": "PADARIA SÃO JOSÉ",
+          "valor_centavos": -2140,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-05",
+          "descricao": "NETFLIX.COM",
+          "valor_centavos": -3990,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-11-06",
+          "descricao": "CAFE DO PONTO",
+          "valor_centavos": -1200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-06",
+          "descricao": "CAFE DO PONTO",
+          "valor_centavos": -1200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-07",
+          "descricao": "ENERGIA ELETRICA CIA LUZ",
+          "valor_centavos": -17920,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-08",
+          "descricao": "PIX ENVIADO JOAO SILVA",
+          "valor_centavos": -5000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-11-09",
+          "descricao": "PIX ENVIADO CARLA MENDES",
+          "valor_centavos": -12000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-11-10",
+          "descricao": "FARMACIA SAUDE TOTAL",
+          "valor_centavos": -4590,
+          "categoria_esperada": "Saúde"
+        },
+        {
+          "data": "2026-11-12",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -29815,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-11-13",
+          "descricao": "IFOOD *RESTAURANTE",
+          "valor_centavos": -5290,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-14",
+          "descricao": "APLICACAO CDB BANCO EXEMPLO",
+          "valor_centavos": -100000,
+          "categoria_esperada": "Investimentos"
+        },
+        {
+          "data": "2026-11-15",
+          "descricao": "SPOTIFY",
+          "valor_centavos": -2190,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-11-16",
+          "descricao": "FARMACIA SAUDE TOTAL",
+          "valor_centavos": -3490,
+          "categoria_esperada": "Saúde"
+        },
+        {
+          "data": "2026-11-17",
+          "descricao": "PIX RECEBIDO ANA COSTA",
+          "valor_centavos": 8000,
+          "categoria_esperada": "Outras Entradas"
+        },
+        {
+          "data": "2026-11-18",
+          "descricao": "AGUA SANEAMENTO EXEMPLO",
+          "valor_centavos": -9150,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-19",
+          "descricao": "CINEMA CINE EXEMPLO",
+          "valor_centavos": -7200,
+          "categoria_esperada": "Lazer"
+        },
+        {
+          "data": "2026-11-20",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -1990,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-11-21",
+          "descricao": "PAGTO FATURA CARTAO BANCO EXEMPLO",
+          "valor_centavos": -142000,
+          "categoria_esperada": "Fatura do Cartão"
+        },
+        {
+          "data": "2026-11-22",
+          "descricao": "INTERNET FIBRA EXEMPLO",
+          "valor_centavos": -11990,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-23",
+          "descricao": "CURSO INGLES ESCOLA EXEMPLO",
+          "valor_centavos": -45000,
+          "categoria_esperada": "Educação"
+        },
+        {
+          "data": "2026-11-24",
+          "descricao": "TRANSF ENTRE CONTAS PROPRIAS",
+          "valor_centavos": 30000,
+          "categoria_esperada": "Transferências entre Contas"
+        },
+        {
+          "data": "2026-11-25",
+          "descricao": "RESTAURANTE SABOR CASEIRO",
+          "valor_centavos": -9200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-26",
+          "descricao": "POSTO COMBUSTIVEL RODOVIA",
+          "valor_centavos": -19800,
+          "categoria_esperada": "Transporte"
+        }
+      ]
+    },
+    "extrato_exemplo.csv": {
+      "total_transacoes": 27,
+      "soma_creditos_centavos": 558000,
+      "soma_debitos_centavos": -604035,
+      "soma_liquida_centavos": -46035,
+      "saldo_ledger": {
+        "valor_centavos": 162960,
+        "data": "2026-11-26"
+      },
+      "transacoes": [
+        {
+          "data": "2026-11-01",
+          "descricao": "CRED SALARIO EMPRESA FICTICIA LTDA",
+          "valor_centavos": 520000,
+          "categoria_esperada": "Salário e Renda"
+        },
+        {
+          "data": "2026-11-01",
+          "descricao": "PAGTO ALUGUEL IMOB EXEMPLO",
+          "valor_centavos": -140000,
+          "categoria_esperada": "Moradia"
+        },
+        {
+          "data": "2026-11-03",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -26430,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-11-03",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -2450,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-11-04",
+          "descricao": "PADARIA SÃO JOSÉ",
+          "valor_centavos": -2140,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-05",
+          "descricao": "NETFLIX.COM",
+          "valor_centavos": -3990,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-11-06",
+          "descricao": "CAFE DO PONTO",
+          "valor_centavos": -1200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-06",
+          "descricao": "CAFE DO PONTO",
+          "valor_centavos": -1200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-07",
+          "descricao": "ENERGIA ELETRICA CIA LUZ",
+          "valor_centavos": -17920,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-08",
+          "descricao": "PIX ENVIADO JOAO SILVA",
+          "valor_centavos": -5000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-11-09",
+          "descricao": "PIX ENVIADO CARLA MENDES",
+          "valor_centavos": -12000,
+          "categoria_esperada": "Outros"
+        },
+        {
+          "data": "2026-11-10",
+          "descricao": "FARMACIA SAUDE TOTAL",
+          "valor_centavos": -4590,
+          "categoria_esperada": "Saúde"
+        },
+        {
+          "data": "2026-11-12",
+          "descricao": "SUPERMERCADO BOM PRECO",
+          "valor_centavos": -29815,
+          "categoria_esperada": "Mercado"
+        },
+        {
+          "data": "2026-11-13",
+          "descricao": "IFOOD *RESTAURANTE",
+          "valor_centavos": -5290,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-14",
+          "descricao": "APLICACAO CDB BANCO EXEMPLO",
+          "valor_centavos": -100000,
+          "categoria_esperada": "Investimentos"
+        },
+        {
+          "data": "2026-11-15",
+          "descricao": "SPOTIFY",
+          "valor_centavos": -2190,
+          "categoria_esperada": "Assinaturas"
+        },
+        {
+          "data": "2026-11-16",
+          "descricao": "FARMACIA SAUDE TOTAL",
+          "valor_centavos": -3490,
+          "categoria_esperada": "Saúde"
+        },
+        {
+          "data": "2026-11-17",
+          "descricao": "PIX RECEBIDO ANA COSTA",
+          "valor_centavos": 8000,
+          "categoria_esperada": "Outras Entradas"
+        },
+        {
+          "data": "2026-11-18",
+          "descricao": "AGUA SANEAMENTO EXEMPLO",
+          "valor_centavos": -9150,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-19",
+          "descricao": "CINEMA CINE EXEMPLO",
+          "valor_centavos": -7200,
+          "categoria_esperada": "Lazer"
+        },
+        {
+          "data": "2026-11-20",
+          "descricao": "UBER *TRIP",
+          "valor_centavos": -1990,
+          "categoria_esperada": "Transporte"
+        },
+        {
+          "data": "2026-11-21",
+          "descricao": "PAGTO FATURA CARTAO BANCO EXEMPLO",
+          "valor_centavos": -142000,
+          "categoria_esperada": "Fatura do Cartão"
+        },
+        {
+          "data": "2026-11-22",
+          "descricao": "INTERNET FIBRA EXEMPLO",
+          "valor_centavos": -11990,
+          "categoria_esperada": "Contas da Casa"
+        },
+        {
+          "data": "2026-11-23",
+          "descricao": "CURSO INGLES ESCOLA EXEMPLO",
+          "valor_centavos": -45000,
+          "categoria_esperada": "Educação"
+        },
+        {
+          "data": "2026-11-24",
+          "descricao": "TRANSF ENTRE CONTAS PROPRIAS",
+          "valor_centavos": 30000,
+          "categoria_esperada": "Transferências entre Contas"
+        },
+        {
+          "data": "2026-11-25",
+          "descricao": "RESTAURANTE SABOR CASEIRO",
+          "valor_centavos": -9200,
+          "categoria_esperada": "Restaurantes e Delivery"
+        },
+        {
+          "data": "2026-11-26",
+          "descricao": "POSTO COMBUSTIVEL RODOVIA",
+          "valor_centavos": -19800,
+          "categoria_esperada": "Transporte"
+        }
+      ]
+    }
+  },
+  "meses": {
+    "2026-10": {
+      "entradas_centavos": 392000,
+      "saidas_centavos": 603005,
+      "neutras_centavos": -80000,
+      "saldo_mes_centavos": -211005,
+      "no_vermelho": true,
+      "por_categoria": {
+        "Assinaturas": 6180,
+        "Compras": 20000,
+        "Contas da Casa": 40150,
+        "Educação": 45000,
+        "Fatura do Cartão": 185000,
+        "Impostos e Taxas": 4990,
+        "Investimentos": -50000,
+        "Lazer": 5600,
+        "Mercado": 82815,
+        "Moradia": 140000,
+        "Outras Entradas": 12000,
+        "Outros": 20000,
+        "Restaurantes e Delivery": 18290,
+        "Salário e Renda": 380000,
+        "Saúde": 8960,
+        "Transferências entre Contas": -30000,
+        "Transporte": 26020
+      }
+    },
+    "2026-11": {
+      "entradas_centavos": 528000,
+      "saidas_centavos": 504035,
+      "neutras_centavos": -70000,
+      "saldo_mes_centavos": 23965,
+      "no_vermelho": false,
+      "por_categoria": {
+        "Assinaturas": 6180,
+        "Contas da Casa": 39060,
+        "Educação": 45000,
+        "Fatura do Cartão": 142000,
+        "Investimentos": -100000,
+        "Lazer": 7200,
+        "Mercado": 56245,
+        "Moradia": 140000,
+        "Outras Entradas": 8000,
+        "Outros": 17000,
+        "Restaurantes e Delivery": 19030,
+        "Salário e Renda": 520000,
+        "Saúde": 8080,
+        "Transferências entre Contas": 30000,
+        "Transporte": 24240
+      }
+    }
+  }
+}
