@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from assistente.adaptadores.leitores import carregar_perfil
+from assistente.adaptadores.leitores import carregar_perfil, leitores_extrato
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.corrigir_categoria import corrigir_categoria
 from assistente.aplicacao.importar_extrato import importar_extrato
@@ -26,7 +26,7 @@ def banco(tmp_path):
 
 
 def _importar(banco, conteudo=OFX):
-    return importar_extrato(banco, banco.fila, conteudo, "ofx", None, "Conta Exemplo")
+    return importar_extrato(banco, banco.fila, conteudo, "ofx", leitores_extrato(), "Conta Exemplo")
 
 
 def _por_id(banco):
@@ -115,7 +115,7 @@ def test_resumo_conta_possiveis_duplicatas_do_mes(banco):
     _importar(banco)
     perfil = carregar_perfil("exemplo", EXEMPLOS / "perfis_csv")
     csv = (EXEMPLOS / "extrato_exemplo.csv").read_bytes()
-    importar_extrato(banco, banco.fila, csv, "csv", perfil, "Conta Exemplo")
+    importar_extrato(banco, banco.fila, csv, "csv", leitores_extrato(perfil), "Conta Exemplo")
 
     assert resumo_do_mes(banco, "2026-11").resumo.possiveis_duplicatas == 27
     assert resumo_do_mes(banco, "2026-10").resumo.possiveis_duplicatas == 0

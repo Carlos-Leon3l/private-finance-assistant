@@ -13,7 +13,7 @@ from assistente.adaptadores.api.dtos import ImportacaoDto, ResumoImportacaoDto
 from assistente.adaptadores.api.erros import ErroApi, Problema
 from assistente.adaptadores.api.log import LIMITE_UPLOAD
 from assistente.adaptadores.api.rotas import PREFIXO, ConfigDep, RepoDep
-from assistente.adaptadores.leitores import carregar_perfil
+from assistente.adaptadores.leitores import carregar_perfil, leitores_extrato
 from assistente.aplicacao.importar_extrato import importar_extrato
 from assistente.aplicacao.resumo import desfazer_importacao
 
@@ -89,7 +89,9 @@ def importar(
             raise ErroApi(422, "importacao_invalida", "CSV exige perfil e conta_apelido")
         perfil_csv = carregar_perfil(nome_perfil, config.perfis_dir)
 
-    resumo = importar_extrato(repo, repo.fila, conteudo, formato, perfil_csv, apelido)
+    resumo = importar_extrato(
+        repo, repo.fila, conteudo, formato, leitores_extrato(perfil_csv), apelido
+    )
     return ResumoImportacaoDto.de(resumo)
 
 

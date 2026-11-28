@@ -11,12 +11,11 @@ import hashlib
 import re
 from dataclasses import dataclass, replace
 
-from assistente.adaptadores.leitores import LeitorCsv, LeitorOfx, PerfilCsv
 from assistente.aplicacao.escolha_regra import escolher_regra, ordenar_regras
 from assistente.dominio.normalizacao import normalizar_para_hash_v1, normalizar_para_regra
 from assistente.dominio.transacao import Estado, Origem, Sinal
 from assistente.portas.fila import TAMANHO_MAXIMO_LOTE, Fila
-from assistente.portas.leitor_extrato import ExtratoLido, TransacaoLida
+from assistente.portas.leitor_extrato import ExtratoLido, LeitoresExtrato, TransacaoLida
 from assistente.portas.repositorio import (
     ContadoresImportacao,
     Importacao,
@@ -112,12 +111,12 @@ def detectar_formato(conteudo: bytes, dica: str | None = None) -> str:
     return "csv"
 
 
-def _ler(conteudo: bytes, formato: str, perfil: PerfilCsv | None) -> ExtratoLido:
+def _ler(conteudo: bytes, formato: str, leitores: LeitoresExtrato) -> ExtratoLido:
     if formato == "ofx":
-        return LeitorOfx().ler(conteudo)
-    if perfil is None:
+        return leitores.ofx.ler(conteudo)
+    if leitores.csv is None:
         raise ImportacaoInvalida("CSV exige um perfil de colunas")
-    return LeitorCsv(perfil).ler(conteudo)
+    return leitores.csv.ler(conteudo)
 
 
 def _nova_transacao(
@@ -158,13 +157,16 @@ def importar_extrato(
     fila: Fila | None,
     conteudo: bytes,
     formato_detectado_ou_nome: str | None,
-    perfil: PerfilCsv | None,
+    leitores: LeitoresExtrato,
     conta_apelido: str | None,
 ) -> ResumoImportacao:
     """Importa o extrato de forma atomica e devolve o resumo (RF-01..RF-03).
 
     Arquivo identico ja importado -> resumo original com `ja_importado=True`.
     Erros de leitura (`ErroLeituraExtrato`) e `ImportacaoInvalida` nao gravam nada.
+
+    `leitores` traz os leitores concretos (injetados pela composicao; ver
+    `adaptadores.leitores.leitores_extrato`). `leitores.csv` `None` -> CSV recusado.
 
     `fila` deve ser a fila da MESMA unidade de trabalho (`repo.fila`, mesma sessao e
     conexao), senao o enfileiramento ficaria fora da transacao atomica; `None` usa
@@ -174,6 +176,8 @@ def importar_extrato(
         fila = repo.fila
     elif fila is not repo.fila:
         raise ValueError("fila deve ser a da mesma unidade de trabalho (repo.fila)")
+    if not isinstance(leitores, LeitoresExtrato):
+        raise TypeError("leitores deve ser LeitoresExtrato")
     if not isinstance(conteudo, bytes | bytearray):
         raise TypeError("conteudo deve ser bytes")
     conteudo = bytes(conteudo)
@@ -181,7 +185,13 @@ def importar_extrato(
     try:
         with repo.transacao():
             return _importar(
-                repo, fila, conteudo, hash_arquivo, formato_detectado_ou_nome, perfil, conta_apelido
+                repo,
+                fila,
+                conteudo,
+                hash_arquivo,
+                formato_detectado_ou_nome,
+                leitores,
+                conta_apelido,
             )
     except ImportacaoDuplicada:
         # Corrida: outra importacao do mesmo arquivo terminou antes desta.
@@ -197,7 +207,7 @@ def _importar(
     conteudo: bytes,
     hash_arquivo: str,
     dica: str | None,
-    perfil: PerfilCsv | None,
+    leitores: LeitoresExtrato,
     conta_apelido: str | None,
 ) -> ResumoImportacao:
     existente = repo.importacoes.buscar_importacao_por_hash(hash_arquivo)
@@ -208,7 +218,7 @@ def _importar(
     apelido = (conta_apelido or "").strip() or None
     if formato == "csv" and apelido is None:
         raise ImportacaoInvalida("CSV exige conta_apelido")
-    extrato = _ler(conteudo, formato, perfil)
+    extrato = _ler(conteudo, formato, leitores)
     numero = re.sub(r"[^0-9A-Za-z]", "", extrato.numero_conta or "")
     if formato == "ofx" and not numero and apelido is None:
         raise ImportacaoInvalida("OFX sem numero de conta exige conta_apelido")

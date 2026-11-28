@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from assistente.adaptadores.leitores import carregar_perfil
+from assistente.adaptadores.leitores import carregar_perfil, leitores_extrato
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.importar_extrato import (
     ImportacaoInvalida,
@@ -39,11 +39,11 @@ def perfil():
 
 
 def _ofx(banco, conteudo=OFX, apelido=APELIDO):
-    return importar_extrato(banco, banco.fila, conteudo, "extrato.ofx", None, apelido)
+    return importar_extrato(banco, banco.fila, conteudo, "extrato.ofx", leitores_extrato(), apelido)
 
 
 def _csv(banco, perfil, conteudo=CSV, apelido=APELIDO):
-    return importar_extrato(banco, banco.fila, conteudo, "csv", perfil, apelido)
+    return importar_extrato(banco, banco.fila, conteudo, "csv", leitores_extrato(perfil), apelido)
 
 
 def _todas(banco):
@@ -320,10 +320,10 @@ def test_fila_precisa_ser_da_mesma_unidade_de_trabalho(banco, tmp_path):
     outro = abrir_banco(tmp_path / "outro.db", segredo="segredo-de-teste")
     try:
         with pytest.raises(ValueError):
-            importar_extrato(banco, outro.fila, OFX, "ofx", None, None)
+            importar_extrato(banco, outro.fila, OFX, "ofx", leitores_extrato(), None)
     finally:
         outro.fechar()
     assert _contagens(banco)[1] == 0
 
-    r = importar_extrato(banco, None, OFX, "ofx", None, None)
+    r = importar_extrato(banco, None, OFX, "ofx", leitores_extrato(), None)
     assert r.enfileiradas == 56

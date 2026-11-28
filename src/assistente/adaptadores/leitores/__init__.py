@@ -8,6 +8,7 @@ from assistente.adaptadores.leitores.perfil_csv import (
     PerfilNaoEncontrado,
     carregar_perfil,
 )
+from assistente.portas.leitor_extrato import LeitoresExtrato
 
 __all__ = [
     "LeitorCsv",
@@ -16,4 +17,10 @@ __all__ = [
     "PerfilInvalido",
     "PerfilNaoEncontrado",
     "carregar_perfil",
+    "leitores_extrato",
 ]
+
+
+def leitores_extrato(perfil: PerfilCsv | None = None) -> LeitoresExtrato:
+    """Monta os leitores concretos: OFX sempre; CSV so com `perfil`."""
+    return LeitoresExtrato(ofx=LeitorOfx(), csv=LeitorCsv(perfil) if perfil is not None else None)
