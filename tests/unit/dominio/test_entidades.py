@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date
 
 import pytest
 
@@ -88,3 +88,16 @@ def test_categoria_compativel(tipo, sinal, esperado):
 def test_regra():
     r = Regra(id=None, padrao="MERCADO BOM PRECO", sinal=Sinal.DEBITO, categoria_id=1)
     assert r.ativa is True
+
+
+def test_transacao_rejeita_datetime():
+    from datetime import datetime
+
+    with pytest.raises(TypeError):
+        Transacao(
+            id=1,
+            conta_id=1,
+            data=datetime(2026, 4, 1, 1, 0, tzinfo=UTC),
+            descricao="X",
+            valor_centavos=-100,
+        )

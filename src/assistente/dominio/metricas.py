@@ -28,7 +28,7 @@ from assistente.dominio.transacao import Sinal, Transacao
 
 __all__ = ["ResumoCategoria", "ResumoMensal", "ResumoSemCategoria", "calcular_resumo"]
 
-_MES = re.compile(r"^(?P<ano>\d{4})-(?P<mes>0[1-9]|1[0-2])$")
+_MES = re.compile(r"^(?P<ano>\d{4})-(?P<mes>0[1-9]|1[0-2])$", re.ASCII)
 _ORDEM_TIPO = {TipoCategoria.SAIDA: 0, TipoCategoria.ENTRADA: 1, TipoCategoria.NEUTRA: 2}
 _CENTESIMO = Decimal("0.01")
 

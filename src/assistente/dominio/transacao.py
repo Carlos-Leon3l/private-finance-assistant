@@ -45,8 +45,9 @@ class Transacao:
     def __post_init__(self) -> None:
         if not isinstance(self.valor_centavos, int) or isinstance(self.valor_centavos, bool):
             raise TypeError("valor_centavos deve ser int (centavos), nunca float")
-        if not isinstance(self.data, date):
-            raise TypeError("data deve ser datetime.date")
+        # `datetime` e subclasse de `date`: rejeitar para evitar mes errado por fuso.
+        if type(self.data) is not date:
+            raise TypeError("data deve ser datetime.date (nao datetime)")
 
     @property
     def sinal(self) -> Sinal:
