@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from assistente.adaptadores.leitores import carregar_perfil
+from assistente.adaptadores.leitores import carregar_perfil, leitores_extrato
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.corrigir_categoria import corrigir_categoria
 from assistente.aplicacao.importar_extrato import importar_extrato
@@ -38,7 +38,9 @@ def _csv_bytes(linhas) -> bytes:
 @pytest.fixture
 def importado(banco):
     perfil = carregar_perfil("exemplo", EXEMPLOS / "perfis_csv")
-    importar_extrato(banco, banco.fila, _csv_bytes(LINHAS), "csv", perfil, "Conta Teste")
+    importar_extrato(
+        banco, banco.fila, _csv_bytes(LINHAS), "csv", leitores_extrato(perfil), "Conta Teste"
+    )
     linhas, _ = banco.transacoes.listar(FiltroTransacoes(por_pagina=200))
     return {(t.descricao, t.sinal): t.id for t in linhas}
 
@@ -139,7 +141,7 @@ def test_reaplicacao_conta_apenas_as_alteradas(banco, importado):
 
 
 def test_estorno_pode_ir_para_categoria_de_saida(banco):
-    importar_extrato(banco, banco.fila, OFX, "ofx", None, None)
+    importar_extrato(banco, banco.fila, OFX, "ofx", leitores_extrato(), None)
     linhas, _ = banco.transacoes.listar(FiltroTransacoes(busca="ESTORNO"))
     (estorno,) = linhas
     compras = _cat(banco, "Compras")
@@ -177,7 +179,9 @@ def test_reaplicacao_respeita_regra_de_padrao_mais_longo(banco):
         ("03/03/2026", "MERCADO 55", "-R$ 7,00"),
         ("04/03/2026", "MERCADO 77", "-R$ 8,00"),
     ]
-    importar_extrato(banco, banco.fila, _csv_bytes(linhas), "csv", perfil, "Conta Teste")
+    importar_extrato(
+        banco, banco.fila, _csv_bytes(linhas), "csv", leitores_extrato(perfil), "Conta Teste"
+    )
     ids = {t.descricao: t.id for t in banco.transacoes.listar(FiltroTransacoes(por_pagina=200))[0]}
     assert _tx(banco, ids["PIX MERCADO BOM PRECO 456"]).origem is Origem.REGRA
 
@@ -195,7 +199,9 @@ def test_reaplicacao_respeita_regra_de_padrao_mais_longo(banco):
         ("05/03/2026", "PIX MERCADO BOM PRECO 999", "-R$ 1,00"),
         ("06/03/2026", "MERCADO 88", "-R$ 2,00"),
     ]
-    importar_extrato(banco, banco.fila, _csv_bytes(novas), "csv", perfil, "Conta Teste")
+    importar_extrato(
+        banco, banco.fila, _csv_bytes(novas), "csv", leitores_extrato(perfil), "Conta Teste"
+    )
     por_desc = {
         t.descricao: t.categoria_id
         for t in banco.transacoes.listar(FiltroTransacoes(por_pagina=200))[0]

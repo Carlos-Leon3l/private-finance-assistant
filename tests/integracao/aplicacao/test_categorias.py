@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from assistente.adaptadores.leitores import leitores_extrato
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.categorias import (
     ativar_categoria,
@@ -92,7 +93,7 @@ def test_protegida_nao_pode_ser_excluida_nem_desativada(banco):
 
 
 def test_excluir_categoria_em_uso_exige_mover_para(banco):
-    importar_extrato(banco, banco.fila, OFX, "ofx", None, None)
+    importar_extrato(banco, banco.fila, OFX, "ofx", leitores_extrato(), None)
     lazer = _id(banco, "Lazer")
     compras = _id(banco, "Compras")
     linhas, _ = banco.transacoes.listar(FiltroTransacoes(busca="CINEMA"))

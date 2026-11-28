@@ -18,6 +18,7 @@ __all__ = [
     "ExtratoLido",
     "FormatoNaoSuportado",
     "LeitorExtrato",
+    "LeitoresExtrato",
     "SaldoLido",
     "TransacaoLida",
 ]
@@ -111,3 +112,15 @@ class LeitorExtrato(Protocol):
     def ler(self, conteudo: bytes) -> ExtratoLido:
         """Le `conteudo`; levanta `ExtratoInvalido` ou `FormatoNaoSuportado`."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class LeitoresExtrato:
+    """Leitores concretos entregues pela composicao (API/testes) ao caso de uso.
+
+    A aplicacao conhece so este contrato; quem monta o app escolhe as implementacoes.
+    `csv` e `None` quando nao ha perfil de colunas (CSV fica indisponivel).
+    """
+
+    ofx: LeitorExtrato
+    csv: LeitorExtrato | None = None
