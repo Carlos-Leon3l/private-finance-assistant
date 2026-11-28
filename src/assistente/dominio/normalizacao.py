@@ -75,12 +75,21 @@ def normalizar_para_regra(s: str) -> str:
 def derivar_padrao_regra(descricao: str) -> str | None:
     """Deriva o padrao de uma regra a partir da descricao de uma transacao (RF-06).
 
-    Aplica `normalizar_para_regra`, remove os `TERMOS_GENERICOS` e devolve o
-    restante. Se sobrarem menos de 4 caracteres (sem contar espacos), devolve
-    None: a regra seria generica demais.
+    Aplica `normalizar_para_regra` e divide os tokens em trechos contiguos
+    separados pelos `TERMOS_GENERICOS`; devolve o trecho mais longo (em caso de
+    empate, o primeiro). Assim o padrao e sempre substring da descricao
+    normalizada e a regra casa com a propria transacao de origem
+    (ex.: `"COMPRA MERCADO DEBITO LOJA 12"` -> `"MERCADO"`, nunca `"MERCADO LOJA"`).
+    Se o trecho tiver menos de 4 caracteres (sem contar espacos), devolve None:
+    a regra seria generica demais.
     """
-    tokens = [t for t in normalizar_para_regra(descricao).split() if t not in TERMOS_GENERICOS]
-    padrao = " ".join(tokens)
+    trechos: list[list[str]] = [[]]
+    for token in normalizar_para_regra(descricao).split():
+        if token in TERMOS_GENERICOS:
+            trechos.append([])
+        else:
+            trechos[-1].append(token)
+    padrao = max((" ".join(t) for t in trechos), key=lambda p: len(p.replace(" ", "")))
     if len(padrao.replace(" ", "")) < TAMANHO_MINIMO_PADRAO:
         return None
     return padrao

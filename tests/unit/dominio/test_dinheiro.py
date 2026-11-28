@@ -113,3 +113,9 @@ def test_dinheiro_nao_usa_float():
     for no in ast.walk(arvore):
         assert not (isinstance(no, ast.Name) and no.id == "float"), "float em dinheiro.py"
         assert not (isinstance(no, ast.Constant) and isinstance(no.value, float))
+
+
+@pytest.mark.parametrize("texto", ["١٢٣", "１２３", "１２,３４"])
+def test_rejeita_digitos_nao_ascii(texto):
+    with pytest.raises(ValorInvalido):
+        parse_brl(texto)

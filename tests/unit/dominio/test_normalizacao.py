@@ -77,3 +77,18 @@ def test_derivar_padrao_regra(descricao, padrao):
 def test_padrao_derivado_esta_contido_na_descricao_normalizada():
     padrao = derivar_padrao_regra("PIX MERCADO BOM PRECO 123")
     assert padrao in normalizar_para_regra("PIX MERCADO BOM PRECO 456")
+
+
+@pytest.mark.parametrize(
+    "descricao, padrao",
+    [
+        ("COMPRA MERCADO DEBITO LOJA 12", "MERCADO"),  # termo generico no meio
+        ("PIX FARMACIA CENTRAL CARTAO LOJA", "FARMACIA CENTRAL"),
+        ("PIX AB CREDITO CD", None),  # nenhum trecho contiguo com 4+ letras
+    ],
+)
+def test_padrao_e_trecho_contiguo_e_casa_com_a_origem(descricao, padrao):
+    derivado = derivar_padrao_regra(descricao)
+    assert derivado == padrao
+    if derivado is not None:
+        assert derivado in normalizar_para_regra(descricao)

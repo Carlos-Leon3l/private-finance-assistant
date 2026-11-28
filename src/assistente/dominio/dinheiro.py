@@ -33,10 +33,10 @@ class ValorInvalido(ValueError):
 
 _ESPACOS = re.compile(r"\s+")
 _ENVELOPE = re.compile(r"^(?P<s1>[+-]?)(?P<rs>R\$)?(?P<s2>[+-]?)(?P<num>.+)$", re.IGNORECASE)
-_COM_VIRGULA = re.compile(r"^(?P<int>\d{1,3}(?:\.\d{3})+|\d+),(?P<frac>\d+)$")
-_PONTO_DECIMAL = re.compile(r"^(?P<int>\d+)\.(?P<frac>\d{1,2})$")
-_MILHAR_SEM_DECIMAL = re.compile(r"^\d{1,3}(?:\.\d{3}){2,}$")
-_SO_DIGITOS = re.compile(r"^\d+$")
+_COM_VIRGULA = re.compile(r"^(?P<int>\d{1,3}(?:\.\d{3})+|\d+),(?P<frac>\d+)$", re.ASCII)
+_PONTO_DECIMAL = re.compile(r"^(?P<int>\d+)\.(?P<frac>\d{1,2})$", re.ASCII)
+_MILHAR_SEM_DECIMAL = re.compile(r"^\d{1,3}(?:\.\d{3}){2,}$", re.ASCII)
+_SO_DIGITOS = re.compile(r"^\d+$", re.ASCII)
 
 
 def _partes(numero: str) -> tuple[str, str]:
