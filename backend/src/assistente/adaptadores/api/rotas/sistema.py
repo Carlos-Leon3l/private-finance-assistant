@@ -1,11 +1,13 @@
-"""`/classificacao/reprocessar` (RF-07), `/tarefas` (sem dados financeiros) e `/saude` (RF-09)."""
+"""`/classificacao/reprocessar` (RF-07), `/tarefas` (sem dados financeiros), `/saude` (RF-09)
+e `/perfis` (so os nomes dos perfis CSV)."""
 
 import logging
 
 from fastapi import APIRouter
 
-from assistente.adaptadores.api.dtos import ReprocessarDto, SaudeDto, TarefaDto
-from assistente.adaptadores.api.rotas import PREFIXO, ContextoDep, IaDep, RepoDep
+from assistente.adaptadores.api.dtos import PerfisDto, ReprocessarDto, SaudeDto, TarefaDto
+from assistente.adaptadores.api.rotas import PREFIXO, ConfigDep, ContextoDep, IaDep, RepoDep
+from assistente.adaptadores.leitores import listar_perfis
 from assistente.aplicacao.classificar import reprocessar
 from assistente.portas.fila import StatusTarefa
 
@@ -55,3 +57,13 @@ def saude(contexto: ContextoDep, ia: IaDep) -> SaudeDto:
         _log.warning("saude: ia erro classe=%s", type(erro).__name__)
         online = False
     return SaudeDto(banco=banco, ia="online" if online else "offline", tarefas_pendentes=pendentes)
+
+
+@router.get(
+    "/perfis",
+    response_model=PerfisDto,
+    tags=["perfis"],
+    summary="Nomes dos perfis CSV disponiveis (sem conteudo nem caminho)",
+)
+def perfis(config: ConfigDep) -> PerfisDto:
+    return PerfisDto(nomes=listar_perfis(config.perfis_dir))

@@ -12,7 +12,8 @@ Tambem:
   alteram estado, recusa `Origin` de outro host (CSRF de paginas da web);
 - transforma excecoes nao tratadas em 500 generico (o texto da excecao nunca sai nem e
   registrado: so a classe);
-- adiciona `X-Content-Type-Options: nosniff` e `Cache-Control: no-store`.
+- adiciona `X-Content-Type-Options: nosniff` e `Cache-Control: no-store` (este so
+  quando a resposta nao definiu o proprio `Cache-Control`, ex.: arquivos do site).
 """
 
 import logging
@@ -127,7 +128,8 @@ class MiddlewareBorda:
                 estado["iniciada"] = True
                 cabecalhos = list(mensagem.get("headers", []))
                 cabecalhos.append((b"x-content-type-options", b"nosniff"))
-                cabecalhos.append((b"cache-control", b"no-store"))
+                if not any(chave.lower() == b"cache-control" for chave, _ in cabecalhos):
+                    cabecalhos.append((b"cache-control", b"no-store"))
                 mensagem = {**mensagem, "headers": cabecalhos}
             elif estado.get("excedeu"):
                 return

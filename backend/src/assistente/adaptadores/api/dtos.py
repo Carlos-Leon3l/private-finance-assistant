@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from assistente.aplicacao.corrigir_categoria import ResultadoCorrecao
 from assistente.aplicacao.importar_extrato import ResumoImportacao
+from assistente.aplicacao.meses import MesComTransacoes
 from assistente.aplicacao.resumo import ResumoDoMes
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.regra import Regra
@@ -26,8 +27,10 @@ __all__ = [
     "CorrecaoDto",
     "CorrecaoEntrada",
     "ImportacaoDto",
+    "MesDto",
     "NovaCategoriaEntrada",
     "PaginaTransacoesDto",
+    "PerfisDto",
     "ReprocessarDto",
     "RegraDto",
     "RegraEntrada",
@@ -348,6 +351,38 @@ class TarefaDto(BaseModel):
             erro=t.erro,
             itens=len(t.itens),
         )
+
+
+class MesDto(BaseModel):
+    """Mes com transacoes (`GET /meses`). Totais em centavos, iguais aos de `/resumo`."""
+
+    mes: str = Field(pattern=PADRAO_MES)
+    quantidade: int
+    entradas: int
+    saidas: int
+    saldo_mes: int
+    no_vermelho: bool
+    primeira_data: date
+    ultima_data: date
+
+    @classmethod
+    def de(cls, m: MesComTransacoes) -> "MesDto":
+        return cls(
+            mes=m.mes,
+            quantidade=m.quantidade,
+            entradas=m.entradas,
+            saidas=m.saidas,
+            saldo_mes=m.saldo_mes,
+            no_vermelho=m.no_vermelho,
+            primeira_data=m.primeira_data,
+            ultima_data=m.ultima_data,
+        )
+
+
+class PerfisDto(BaseModel):
+    """Somente os nomes dos perfis CSV (nunca conteudo nem caminho)."""
+
+    nomes: list[str]
 
 
 class SaudeDto(BaseModel):
