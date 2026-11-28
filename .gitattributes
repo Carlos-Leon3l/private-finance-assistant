@@ -1,3 +1,3 @@
-# Extratos de exemplo sao comparados byte a byte (scripts/gerar_exemplos.py --verificar):
+# Extratos de exemplo sao comparados byte a byte (backend/scripts/gerar_exemplos.py --verificar):
 # o Git nao deve converter fim de linha nesses arquivos.
-exemplos/** -text diff
+backend/exemplos/** -text diff

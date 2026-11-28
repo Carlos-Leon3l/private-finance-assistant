@@ -2,14 +2,15 @@
 
 Usado pelo pre-commit: recebe a lista de arquivos do commit como argumentos
 e falha se algum deles for sensivel. Extratos de exemplo (falsos) devem ficar
-em `exemplos/` (OFX falsos so sao aceitos nessa pasta).
+em `backend/exemplos/` (OFX falsos so sao aceitos nessa pasta).
 """
 
 import posixpath
 import re
 import sys
 
-# Unica excecao: OFX 100% falsos em exemplos/ (gerados por scripts/gerar_exemplos.py).
+# Unica excecao: OFX 100% falsos em backend/exemplos/ (gerados por gerar_exemplos.py).
+PASTA_EXEMPLOS = "backend/exemplos/"
 REGRA_OFX = "extrato bancario (OFX/QFX)"
 
 REGRAS = [
@@ -32,7 +33,7 @@ def main(arquivos: list[str]) -> int:
         for padrao, motivo in REGRAS:
             if (
                 motivo == REGRA_OFX
-                and normalizado.startswith("exemplos/")
+                and normalizado.startswith(PASTA_EXEMPLOS)
                 and normalizado.lower().endswith(".ofx")
             ):
                 continue
