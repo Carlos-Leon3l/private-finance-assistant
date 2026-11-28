@@ -1,0 +1,28 @@
+# Perfil de CSV de exemplo (dados falsos) para exemplos/extrato_exemplo.csv.
+# Chaves simples; comentarios explicam cada uma.
+
+# Separador de campos do CSV.
+separador = ";"
+
+# Encoding do arquivo (utf-8, utf-8-sig, latin-1).
+encoding = "utf-8-sig"
+
+# Formato das datas (strptime).
+formato_data = "%d/%m/%Y"
+
+# Separador decimal e separador de milhar dos valores (ex.: "-R$ 1.234,56").
+decimal = ","
+milhar = "."
+
+# Linhas a ignorar antes do cabecalho.
+pular_linhas = 0
+
+# O arquivo tem linha de cabecalho?
+tem_cabecalho = true
+
+# Nome das colunas no cabecalho do CSV.
+[colunas]
+data = "Data"
+descricao = "Descrição"
+valor = "Valor"
+saldo = "Saldo"
