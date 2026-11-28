@@ -5,7 +5,7 @@ repos:
     hooks:
       - id: arquivos-sensiveis
         name: arquivos sensiveis (extratos, bancos, segredos)
-        entry: python scripts/verificar_arquivos_sensiveis.py
+        entry: python backend/scripts/verificar_arquivos_sensiveis.py
         language: system
         always_run: false
 
@@ -31,10 +31,10 @@ repos:
   - repo: local
     hooks:
       - id: pytest
-        name: pytest
+        name: pytest (backend)
         # Windows: barra invertida (CreateProcess nao resolve caminho relativo com "/");
         # dobrada porque o pre-commit faz shlex.split da entrada.
-        entry: '.venv\\Scripts\\python.exe -m pytest -q'
+        entry: 'backend\\.venv\\Scripts\\python.exe backend/scripts/pre_commit_pytest.py'
         language: system
         pass_filenames: false
-        types: [python]
+        files: ^backend/

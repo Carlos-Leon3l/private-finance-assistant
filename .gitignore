@@ -4,7 +4,7 @@ dados/
 *.sqlite
 *.sqlite3
 *.ofx
-!exemplos/**/*.ofx
+!backend/exemplos/**/*.ofx
 *.qfx
 
 # Segredos
@@ -18,3 +18,11 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
