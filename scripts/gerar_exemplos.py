@@ -168,9 +168,7 @@ def sem_hifens(iso: str) -> str:
 def com_saldo() -> list[dict]:
     saldo = SALDO_INICIAL
     itens = []
-    for i, (data, desc, valor, cat) in enumerate(
-        sorted(TRANSACOES, key=lambda t: t[0])
-    ):
+    for i, (data, desc, valor, cat) in enumerate(sorted(TRANSACOES, key=lambda t: t[0])):
         saldo += valor
         itens.append(
             {
@@ -269,9 +267,7 @@ def resumo_arquivo(itens: list[dict], ledger: dict) -> dict:
         "soma_creditos_centavos": sum(
             t["valor_centavos"] for t in itens if t["valor_centavos"] > 0
         ),
-        "soma_debitos_centavos": sum(
-            t["valor_centavos"] for t in itens if t["valor_centavos"] < 0
-        ),
+        "soma_debitos_centavos": sum(t["valor_centavos"] for t in itens if t["valor_centavos"] < 0),
         "soma_liquida_centavos": sum(t["valor_centavos"] for t in itens),
         "saldo_ledger": ledger,
         "transacoes": [
@@ -355,10 +351,7 @@ def autoverificar(itens: list[dict], esperado: bytes) -> list[str]:
         if m["no_vermelho"] != (m["saidas_centavos"] > m["entradas_centavos"]):
             erros.append(f"{mes}: no_vermelho divergente")
         liquido = sum(t["valor_centavos"] for t in trs)
-        if (
-            liquido
-            != m["entradas_centavos"] - m["saidas_centavos"] + m["neutras_centavos"]
-        ):
+        if liquido != m["entradas_centavos"] - m["saidas_centavos"] + m["neutras_centavos"]:
             erros.append(f"{mes}: soma das transacoes diverge dos totais do mes")
     if not doc["meses"]["2026-10"]["no_vermelho"]:
         erros.append("outubro deveria estar no vermelho")
