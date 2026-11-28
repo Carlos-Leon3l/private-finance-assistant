@@ -247,3 +247,18 @@ def test_url_com_barra_final_e_cliente_proprio_fechado():
     with ia:
         pass
     assert ia._cliente.is_closed
+
+
+@pytest.mark.parametrize(
+    "entrada",
+    [
+        {"id": "²", "categoria": "Mercado", "confianca": 0.9},
+        {"id": "١", "categoria": "Mercado", "confianca": 0.9},
+        {"id": "9" * 5000, "categoria": "Mercado", "confianca": 0.9},
+        {"id": 1, "categoria": "Mercado", "confianca": 10**400},
+    ],
+)
+def test_item_malformado_e_descartado_sem_crash(entrada):
+    from assistente.adaptadores.ia.lmstudio import _converter_item
+
+    assert _converter_item(entrada) is None

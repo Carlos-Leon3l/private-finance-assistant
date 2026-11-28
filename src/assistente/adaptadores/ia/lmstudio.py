@@ -218,7 +218,10 @@ def _converter_item(entrada: Any) -> RespostaItem | None:
     confianca = entrada.get("confianca", 0.0)
     if isinstance(confianca, bool) or not isinstance(confianca, int | float):
         return None
-    return RespostaItem(id=id_, categoria=categoria.strip(), confianca=confianca)
+    try:
+        return RespostaItem(id=id_, categoria=categoria.strip(), confianca=confianca)
+    except (ValueError, OverflowError):  # ex.: confianca int gigante (> 1e308)
+        return None
 
 
 def _como_int(valor: Any) -> int | None:
@@ -226,8 +229,10 @@ def _como_int(valor: Any) -> int | None:
         return None
     if isinstance(valor, int):
         return valor
-    if isinstance(valor, str) and valor.strip().isdigit():
-        return int(valor.strip())
+    texto = valor.strip() if isinstance(valor, str) else ""
+    # Apenas digitos ASCII e tamanho limitado: "²", "١" ou strings enormes nao viram crash.
+    if texto and len(texto) <= 18 and texto.isascii() and texto.isdigit():
+        return int(texto)
     return None
 
 
