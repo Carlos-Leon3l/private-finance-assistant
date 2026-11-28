@@ -165,3 +165,54 @@ def test_categoria_inativa_ou_inexistente_e_recusada(banco, importado):
 
     t = _tx(banco, alvo)
     assert t.origem is None and banco.regras.listar() == []
+
+
+def test_reaplicacao_respeita_regra_de_padrao_mais_longo(banco):
+    mercado = _cat(banco, "Mercado")
+    compras = _cat(banco, "Compras")
+    banco.regras.criar("MERCADO BOM PRECO", Sinal.DEBITO, mercado)
+    perfil = carregar_perfil("exemplo", EXEMPLOS / "perfis_csv")
+    linhas = [
+        ("02/03/2026", "PIX MERCADO BOM PRECO 456", "-R$ 20,00"),
+        ("03/03/2026", "MERCADO 55", "-R$ 7,00"),
+        ("04/03/2026", "MERCADO 77", "-R$ 8,00"),
+    ]
+    importar_extrato(banco, banco.fila, _csv_bytes(linhas), "csv", perfil, "Conta Teste")
+    ids = {t.descricao: t.id for t in banco.transacoes.listar(FiltroTransacoes(por_pagina=200))[0]}
+    assert _tx(banco, ids["PIX MERCADO BOM PRECO 456"]).origem is Origem.REGRA
+
+    r = corrigir_categoria(banco, ids["MERCADO 55"], compras)
+
+    assert r.regra.padrao == "MERCADO"
+    assert r.reaplicadas == 1
+    longa = _tx(banco, ids["PIX MERCADO BOM PRECO 456"])
+    assert (longa.categoria_id, longa.origem) == (mercado, Origem.REGRA)
+    curta = _tx(banco, ids["MERCADO 77"])
+    assert (curta.categoria_id, curta.origem) == (compras, Origem.REGRA)
+
+    # a proxima importacao escolhe da mesma forma
+    novas = [
+        ("05/03/2026", "PIX MERCADO BOM PRECO 999", "-R$ 1,00"),
+        ("06/03/2026", "MERCADO 88", "-R$ 2,00"),
+    ]
+    importar_extrato(banco, banco.fila, _csv_bytes(novas), "csv", perfil, "Conta Teste")
+    por_desc = {
+        t.descricao: t.categoria_id
+        for t in banco.transacoes.listar(FiltroTransacoes(por_pagina=200))[0]
+    }
+    assert por_desc["PIX MERCADO BOM PRECO 999"] == mercado
+    assert por_desc["MERCADO 88"] == compras
+
+
+def test_reaplicacao_pula_transacoes_ja_na_mesma_categoria(banco, importado):
+    mercado = _cat(banco, "Mercado")
+    irma = importado[("PIX MERCADO BOM PRECO 456", Sinal.DEBITO)]
+    assert banco.transacoes.atualizar_categoria_condicional(
+        irma, mercado, Origem.IA, Estado.CLASSIFICADA, confianca=0.9
+    )
+
+    r = corrigir_categoria(banco, importado[("PIX MERCADO BOM PRECO 123", Sinal.DEBITO)], mercado)
+
+    assert (r.regra_criada, r.reaplicadas) == (True, 0)
+    t = _tx(banco, irma)
+    assert (t.categoria_id, t.origem) == (mercado, Origem.IA)

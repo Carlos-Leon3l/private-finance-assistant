@@ -300,3 +300,30 @@ def test_regra_inativa_ou_de_categoria_inativa_nao_e_aplicada(banco):
 
     assert r.classificadas_por_regra == 0
     assert r.enfileiradas == 56
+
+
+def test_ofx_sem_numero_de_conta_exige_apelido(banco):
+    sem_numero = OFX.replace(b"<ACCTID>00012345-6", b"<ACCTID>---")
+    assert sem_numero != OFX
+    antes = _contagens(banco)
+
+    with pytest.raises(ImportacaoInvalida):
+        _ofx(banco, sem_numero, apelido=None)
+    assert _contagens(banco) == antes
+
+    r = _ofx(banco, sem_numero, apelido="Conta Sem Numero")
+    assert r.novas == 56
+    assert banco.contas.obter_conta(r.conta_id).apelido == "Conta Sem Numero"
+
+
+def test_fila_precisa_ser_da_mesma_unidade_de_trabalho(banco, tmp_path):
+    outro = abrir_banco(tmp_path / "outro.db", segredo="segredo-de-teste")
+    try:
+        with pytest.raises(ValueError):
+            importar_extrato(banco, outro.fila, OFX, "ofx", None, None)
+    finally:
+        outro.fechar()
+    assert _contagens(banco)[1] == 0
+
+    r = importar_extrato(banco, None, OFX, "ofx", None, None)
+    assert r.enfileiradas == 56

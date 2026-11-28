@@ -34,7 +34,15 @@ def _fim_do_mes(mes: str) -> date:
 
 
 def resumo_do_mes(repo: UnidadeDeTrabalho, mes: str) -> ResumoDoMes:
-    """Mes no formato `AAAA-MM` (`ValueError` se invalido). Mes vazio -> zeros."""
+    """Mes no formato `AAAA-MM` (`ValueError` se invalido). Mes vazio -> zeros.
+
+    Todas as leituras ocorrem dentro de `repo.transacao()` (snapshot consistente).
+    """
+    with repo.transacao():
+        return _resumo_do_mes(repo, mes)
+
+
+def _resumo_do_mes(repo: UnidadeDeTrabalho, mes: str) -> ResumoDoMes:
     transacoes = repo.transacoes.transacoes_do_mes(mes)  # valida o formato
     categorias = {c.id: c for c in repo.categorias.listar(incluir_inativas=True) if c.id}
     resumo = calcular_resumo(transacoes, categorias, mes)

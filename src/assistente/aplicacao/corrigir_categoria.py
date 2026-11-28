@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from assistente.aplicacao.escolha_regra import escolher_regra, ordenar_regras
 from assistente.dominio.normalizacao import derivar_padrao_regra
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem
@@ -74,10 +75,19 @@ def corrigir_categoria(
 
 
 def _reaplicar(repo: UnidadeDeTrabalho, regra: Regra) -> int:
+    """Aplica `regra` onde ela e a VENCEDORA (mesma escolha da importacao, RF-05.1):
+    uma regra de padrao mais longo que ja casa com a descricao continua valendo.
+    Transacoes ja na mesma categoria (qualquer origem) sao puladas e nao contam."""
+    regras = ordenar_regras(
+        r for r in repo.regras.listar(apenas_ativas=True) if r.sinal is regra.sinal
+    )
     candidatas = repo.transacoes.por_ids(repo.transacoes.ids_para_regra(regra.padrao, regra.sinal))
     alteradas = 0
     for t in candidatas:
-        if t.categoria_id == regra.categoria_id and t.origem is Origem.REGRA:
+        if t.categoria_id == regra.categoria_id:
+            continue
+        vencedora = escolher_regra(regras, t.descricao_regra, t.sinal)
+        if vencedora is None or vencedora.id != regra.id:
             continue
         if repo.transacoes.atualizar_categoria_se_nao_usuario(
             t.id, regra.categoria_id, Origem.REGRA, Estado.CLASSIFICADA

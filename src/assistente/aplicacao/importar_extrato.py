@@ -8,12 +8,12 @@ Privacidade (RNF-01): nenhuma mensagem de erro carrega conteudo do arquivo.
 """
 
 import hashlib
-from collections.abc import Sequence
+import re
 from dataclasses import dataclass, replace
 
 from assistente.adaptadores.leitores import LeitorCsv, LeitorOfx, PerfilCsv
+from assistente.aplicacao.escolha_regra import escolher_regra, ordenar_regras
 from assistente.dominio.normalizacao import normalizar_para_hash_v1, normalizar_para_regra
-from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal
 from assistente.portas.fila import TAMANHO_MAXIMO_LOTE, Fila
 from assistente.portas.leitor_extrato import ExtratoLido, TransacaoLida
@@ -120,14 +120,6 @@ def _ler(conteudo: bytes, formato: str, perfil: PerfilCsv | None) -> ExtratoLido
     return LeitorCsv(perfil).ler(conteudo)
 
 
-def _regra_aplicavel(regras: Sequence[Regra], descricao_regra: str, sinal: Sinal) -> Regra | None:
-    """Regras ja ordenadas do padrao mais longo para o mais curto (RF-05.1)."""
-    for regra in regras:
-        if regra.sinal is sinal and regra.padrao in descricao_regra:
-            return regra
-    return None
-
-
 def _nova_transacao(
     lida: TransacaoLida,
     conta_id: int,
@@ -163,7 +155,7 @@ def _nova_transacao(
 
 def importar_extrato(
     repo: UnidadeDeTrabalho,
-    fila: Fila,
+    fila: Fila | None,
     conteudo: bytes,
     formato_detectado_ou_nome: str | None,
     perfil: PerfilCsv | None,
@@ -173,7 +165,15 @@ def importar_extrato(
 
     Arquivo identico ja importado -> resumo original com `ja_importado=True`.
     Erros de leitura (`ErroLeituraExtrato`) e `ImportacaoInvalida` nao gravam nada.
+
+    `fila` deve ser a fila da MESMA unidade de trabalho (`repo.fila`, mesma sessao e
+    conexao), senao o enfileiramento ficaria fora da transacao atomica; `None` usa
+    `repo.fila`. Uma fila de outra sessao gera `ValueError`.
     """
+    if fila is None:
+        fila = repo.fila
+    elif fila is not repo.fila:
+        raise ValueError("fila deve ser a da mesma unidade de trabalho (repo.fila)")
     if not isinstance(conteudo, bytes | bytearray):
         raise TypeError("conteudo deve ser bytes")
     conteudo = bytes(conteudo)
@@ -209,6 +209,9 @@ def _importar(
     if formato == "csv" and apelido is None:
         raise ImportacaoInvalida("CSV exige conta_apelido")
     extrato = _ler(conteudo, formato, perfil)
+    numero = re.sub(r"[^0-9A-Za-z]", "", extrato.numero_conta or "")
+    if formato == "ofx" and not numero and apelido is None:
+        raise ImportacaoInvalida("OFX sem numero de conta exige conta_apelido")
 
     if formato == "ofx":
         conta = repo.contas.obter_ou_criar_conta(extrato.banco or "", extrato.numero_conta, apelido)
@@ -216,9 +219,7 @@ def _importar(
         conta = repo.contas.obter_ou_criar_conta("", None, apelido)
     importacao = repo.importacoes.criar_importacao(conta.id, formato, hash_arquivo)
 
-    regras = sorted(
-        repo.regras.listar(apenas_ativas=True), key=lambda r: (-len(r.padrao), r.id or 0)
-    )
+    regras = ordenar_regras(repo.regras.listar(apenas_ativas=True))
     ordinais: dict[tuple[str, int, str], int] = {}
     novas = duplicadas = possiveis = por_regra = 0
     para_fila: list[int] = []
@@ -238,7 +239,7 @@ def _importar(
         novas += 1
         possiveis += int(suspeita)
         sinal = Sinal.DEBITO if nova.valor_centavos < 0 else Sinal.CREDITO
-        regra = _regra_aplicavel(regras, nova.descricao_regra, sinal)
+        regra = escolher_regra(regras, nova.descricao_regra, sinal)
         if regra is not None and repo.transacoes.atualizar_categoria_condicional(
             transacao_id, regra.categoria_id, Origem.REGRA, Estado.CLASSIFICADA
         ):
