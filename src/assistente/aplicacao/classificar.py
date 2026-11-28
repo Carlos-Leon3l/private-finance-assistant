@@ -131,6 +131,22 @@ def _registrar_erro(fila: Fila, tarefa: Tarefa, erro: Exception) -> None:
     )
 
 
+def _tratar_falha(fila: Fila, tarefa: Tarefa, erro: Exception) -> None:
+    """Agenda a nova tentativa; se nem isso der certo, so registra o codigo (a tarefa sera
+    devolvida por `recuperar_presas`). Nunca propaga: o laco do worker segue."""
+    try:
+        _registrar_erro(fila, tarefa, erro)
+    except TarefaObsoleta:
+        _log.warning("classificacao: tarefa=%d obsoleta; falha descartada", tarefa.id)
+    except Exception as erro_registro:
+        _log.error(
+            "classificacao: tarefa=%d falha ao registrar erro codigo=%s original=%s",
+            tarefa.id,
+            _codigo_excecao(erro_registro),
+            erro.codigo if isinstance(erro, ErroIA) else _codigo_excecao(erro),
+        )
+
+
 def processar_proxima_tarefa(
     repo: UnidadeDeTrabalho,
     fila: Fila,
@@ -152,16 +168,15 @@ def processar_proxima_tarefa(
         itens = [
             ItemClassificacao(id=t.id, descricao=t.descricao, sinal=t.sinal) for t in transacoes
         ]
-        try:
-            respostas = ia.classificar(itens, nomes) if itens else []
-        except Exception as erro:  # toda falha vira codigo sanitizado
-            _registrar_erro(fila, tarefa, erro)
-            return True
+        respostas = ia.classificar(itens, nomes) if itens else []
         with repo.transacao():
             resultado = _gravar(repo, transacoes, respostas, por_chave)
             fila.concluir(tarefa)  # TarefaObsoleta aqui desfaz as gravacoes do lote
     except TarefaObsoleta:
         _log.warning("classificacao: tarefa=%d obsoleta; resultado descartado", tarefa.id)
+        return True
+    except Exception as erro:  # IA, banco ou bug: toda falha vira codigo sanitizado
+        _tratar_falha(fila, tarefa, erro)
         return True
     _log.info(
         "classificacao: tarefa=%d itens=%d classificadas=%d revisao=%d ignoradas=%d duracao_ms=%d",

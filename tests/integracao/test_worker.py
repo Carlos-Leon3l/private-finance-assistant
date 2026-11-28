@@ -159,9 +159,9 @@ def test_main_uma_vez_com_config_do_ambiente(caminho, relogio, monkeypatch, capl
         return ClassificadorFalso(modo="parcial", n_corretos=5)
 
     caplog.set_level(logging.DEBUG)
-    anterior = signal.getsignal(signal.SIGTERM)
+    anterior = (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT))
     assert worker.main(["--uma-vez"], fabrica_ia=fabrica, relogio=relogio) == 0
-    assert signal.getsignal(signal.SIGTERM) == anterior
+    assert (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)) == anterior
     assert len(recebidos) == 1
 
     with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
@@ -176,3 +176,23 @@ def test_main_uma_vez_com_config_do_ambiente(caminho, relogio, monkeypatch, capl
 def test_intervalo_invalido(monkeypatch):
     with pytest.raises(SystemExit):
         worker.main(["--intervalo", "0"])
+
+
+def test_main_ctrl_c_pede_parada_cooperativa(caminho, relogio, monkeypatch):
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        ids = _transacoes(b, 3)
+        b.fila.enfileirar_lote(ids)
+    monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
+    monkeypatch.setenv("ASSISTENTE_SEGREDO", "segredo-de-teste")
+
+    class CtrlCNoMeio(ClassificadorFalso):
+        def classificar(self, itens, categorias_por_sinal):
+            signal.getsignal(signal.SIGINT)(signal.SIGINT, None)  # Ctrl+C durante a tarefa
+            return super().classificar(itens, categorias_por_sinal)
+
+    dormidas: list[float] = []
+    ia = CtrlCNoMeio()
+    assert worker.main([], fabrica_ia=lambda *_: ia, dormir=dormidas.append, relogio=relogio) == 0
+    assert dormidas == []  # saiu sem esperar a proxima iteracao
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        assert {r.estado for r in b.transacoes.por_ids(ids)} == {Estado.CLASSIFICADA}

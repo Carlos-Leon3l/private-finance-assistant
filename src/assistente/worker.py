@@ -1,9 +1,10 @@
 """Worker da fila de classificacao (RF-07): `python -m assistente.worker [--uma-vez]`.
 
 A cada iteracao devolve tarefas presas (> 10 min em `processando`) e processa a proxima
-tarefa disponivel; sem tarefa, dorme `--intervalo` segundos. Para com Ctrl+C ou SIGTERM
-(a tarefa em andamento termina antes). Com `--uma-vez`, sai quando nao houver mais tarefa
-disponivel agora.
+tarefa disponivel; sem tarefa, dorme `--intervalo` segundos. Ctrl+C (SIGINT) ou SIGTERM
+pedem a parada: a tarefa em andamento termina antes e o worker sai no fim da iteracao
+(ocioso, em ate `--intervalo` segundos). Com `--uma-vez`, sai quando nao houver mais
+tarefa disponivel agora.
 
 Privacidade (RNF-01): os logs trazem so ids, contagens, codigos e duracoes.
 """
@@ -117,8 +118,10 @@ def main(
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = carregar_config()
     parada = Parada()
-    anterior = signal.signal(signal.SIGTERM, parada.pedir)
     banco = abrir_banco_da_config(config, relogio)  # aplica as migracoes pendentes
+    # Ctrl+C (SIGINT) e SIGTERM pedem parada cooperativa: a tarefa atual termina antes.
+    anterior_term = signal.signal(signal.SIGTERM, parada.pedir)
+    anterior_int = signal.signal(signal.SIGINT, parada.pedir)
     lmstudio: ClassificadorLMStudio | None = None
     try:
         if fabrica_ia is not None:
@@ -140,7 +143,8 @@ def main(
         if lmstudio is not None:
             lmstudio.close()
         banco.fechar()
-        signal.signal(signal.SIGTERM, anterior)
+        signal.signal(signal.SIGTERM, anterior_term)
+        signal.signal(signal.SIGINT, anterior_int)
     return 0
 
 

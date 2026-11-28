@@ -1,6 +1,7 @@
 """Classificacao em lotes via fila (RF-05, RF-07, RNF-01). Somente dados falsos."""
 
 import logging
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -349,3 +350,63 @@ def test_logs_sem_descricoes_valores_ou_categorias(banco, relogio, caplog):
         "1,37",
     ):
         assert proibido not in texto
+
+
+def test_excecao_fora_da_ia_reagenda_em_30s(banco, relogio, monkeypatch):
+    from assistente.aplicacao import classificar
+
+    ids = _transacoes(banco, 2)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+
+    def quebra(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(classificar, "_gravar", quebra)
+    assert _processar(banco, ClassificadorFalso()) is True
+    tarefa = banco.fila.obter_tarefa(tarefa_id)
+    assert tarefa.status is StatusTarefa.PENDENTE
+    assert tarefa.erro == "excecao:operationalerror"
+    assert tarefa.proxima_tentativa_em == relogio.agora + timedelta(seconds=30)
+    assert {r.estado for r in banco.transacoes.por_ids(ids)} == {Estado.NA_FILA}
+    assert {r.origem for r in banco.transacoes.por_ids(ids)} == {None}
+
+    monkeypatch.undo()
+    relogio.avancar(seconds=31)
+    assert _processar(banco, ClassificadorFalso()) is True
+    assert {r.estado for r in banco.transacoes.por_ids(ids)} == {Estado.CLASSIFICADA}
+
+
+@pytest.mark.parametrize("modo", ["json_invalido", "offline"])
+def test_tarefa_obsoleta_ao_registrar_erro_nao_altera_nada(banco, relogio, modo, caplog):
+    ids = _transacoes(banco, 2)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+
+    class FalhaLenta(ClassificadorFalso):
+        """Falha depois que a tarefa ja foi devolvida por `recuperar_presas`."""
+
+        def classificar(self, itens, categorias_por_sinal):
+            relogio.avancar(minutes=11)
+            banco.fila.recuperar_presas(relogio())
+            return super().classificar(itens, categorias_por_sinal)
+
+    caplog.set_level(logging.WARNING)
+    assert _processar(banco, FalhaLenta(modo=modo)) is True
+    tarefa = banco.fila.obter_tarefa(tarefa_id)
+    assert tarefa.status is StatusTarefa.PENDENTE
+    assert tarefa.erro == "presa" and tarefa.falhas_json_invalido == 0
+    assert {r.estado for r in banco.transacoes.por_ids(ids)} == {Estado.NA_FILA}
+    assert "obsoleta" in caplog.text
+
+
+def test_falha_ao_registrar_erro_nao_propaga(banco, monkeypatch, caplog):
+    ids = _transacoes(banco, 1)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+
+    def quebra(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(banco.fila, "registrar_falha", quebra)
+    caplog.set_level(logging.ERROR)
+    assert _processar(banco, ClassificadorFalso(modo="timeout")) is True
+    assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.PROCESSANDO
+    assert "codigo=excecao:operationalerror original=timeout" in caplog.text
