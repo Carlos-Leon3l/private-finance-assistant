@@ -1,0 +1,356 @@
+"""DTOs Pydantic da API (`/api/v1`). Dinheiro sempre em centavos `int`; datas ISO-8601.
+
+Os DTOs sao montados explicitamente a partir dos registros das portas (nunca expomos
+linhas cruas do banco: `fitid`, `hash_unico`, `descricao_hash` etc. ficam de fora).
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from assistente.aplicacao.corrigir_categoria import ResultadoCorrecao
+from assistente.aplicacao.importar_extrato import ResumoImportacao
+from assistente.aplicacao.resumo import ResumoDoMes
+from assistente.dominio.categoria import Categoria, TipoCategoria
+from assistente.dominio.regra import Regra
+from assistente.dominio.transacao import Estado, Origem, Sinal
+from assistente.portas.fila import StatusTarefa, Tarefa
+from assistente.portas.repositorio import MAX_POR_PAGINA, Conta, Importacao, TransacaoRegistro
+
+__all__ = [
+    "PADRAO_MES",
+    "CategoriaDto",
+    "ContaDto",
+    "CorrecaoDto",
+    "CorrecaoEntrada",
+    "ImportacaoDto",
+    "NovaCategoriaEntrada",
+    "PaginaTransacoesDto",
+    "ReprocessarDto",
+    "RegraDto",
+    "RegraEntrada",
+    "ResumoDto",
+    "ResumoImportacaoDto",
+    "SaudeDto",
+    "TarefaDto",
+    "TransacaoDto",
+    "AtualizarCategoriaEntrada",
+]
+
+# AAAA-MM com ano >= 0001 e mes 01..12 (sem lookahead: o regex do Pydantic e o do Rust).
+PADRAO_MES = r"^([1-9][0-9]{3}|0[1-9][0-9]{2}|00[1-9][0-9]|000[1-9])-(0[1-9]|1[0-2])$"
+TAMANHO_MAXIMO_NOME = 60
+
+NomeCategoria = Annotated[str, Field(min_length=1, max_length=TAMANHO_MAXIMO_NOME)]
+IdPositivo = Annotated[int, Field(ge=1)]
+
+
+class _Entrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# ------------------------------------------------------------------- importacoes
+
+
+class ResumoImportacaoDto(BaseModel):
+    id: int
+    formato: Literal["ofx", "csv"]
+    conta_id: int
+    total: int
+    novas: int
+    duplicadas: int
+    possiveis_duplicatas: int
+    classificadas_por_regra: int
+    enfileiradas: int
+    ja_importado: bool
+
+    @classmethod
+    def de(cls, r: ResumoImportacao) -> "ResumoImportacaoDto":
+        return cls(
+            id=r.id,
+            formato=r.formato,
+            conta_id=r.conta_id,
+            total=r.total,
+            novas=r.novas,
+            duplicadas=r.duplicadas,
+            possiveis_duplicatas=r.possiveis_duplicatas,
+            classificadas_por_regra=r.classificadas_por_regra,
+            enfileiradas=r.enfileiradas,
+            ja_importado=r.ja_importado,
+        )
+
+
+class ImportacaoDto(BaseModel):
+    id: int
+    formato: Literal["ofx", "csv"]
+    conta_id: int
+    total: int
+    novas: int
+    duplicadas: int
+    possiveis_duplicatas: int
+    classificadas_por_regra: int
+    enfileiradas: int
+    criada_em: datetime
+
+    @classmethod
+    def de(cls, i: Importacao) -> "ImportacaoDto":
+        c = i.contadores
+        return cls(
+            id=i.id,
+            formato=i.formato,
+            conta_id=i.conta_id,
+            total=c.total,
+            novas=c.novas,
+            duplicadas=c.duplicadas,
+            possiveis_duplicatas=c.possiveis_duplicatas,
+            classificadas_por_regra=c.classificadas_por_regra,
+            enfileiradas=c.enfileiradas,
+            criada_em=i.criada_em,
+        )
+
+
+# ------------------------------------------------------------------------ contas
+
+
+class ContaDto(BaseModel):
+    id: int
+    banco: str
+    numero_mascarado: str | None
+    apelido: str | None
+
+    @classmethod
+    def de(cls, c: Conta) -> "ContaDto":
+        return cls(id=c.id, banco=c.banco, numero_mascarado=c.numero_mascarado, apelido=c.apelido)
+
+
+# -------------------------------------------------------------------- transacoes
+
+
+class TransacaoDto(BaseModel):
+    id: int
+    conta_id: int
+    importacao_id: int
+    formato: Literal["ofx", "csv"]
+    data: date
+    descricao: str
+    valor_centavos: int
+    sinal: Sinal
+    categoria_id: int | None
+    origem: Origem | None
+    estado: Estado
+    confianca: float | None
+    sugestao_categoria_id: int | None
+    possivel_duplicata: bool
+
+    @classmethod
+    def de(cls, t: TransacaoRegistro) -> "TransacaoDto":
+        return cls(
+            id=t.id,
+            conta_id=t.conta_id,
+            importacao_id=t.importacao_id,
+            formato=t.formato,
+            data=t.data,
+            descricao=t.descricao,
+            valor_centavos=t.valor_centavos,
+            sinal=t.sinal,
+            categoria_id=t.categoria_id,
+            origem=t.origem,
+            estado=t.estado,
+            confianca=t.confianca,
+            sugestao_categoria_id=t.sugestao_categoria_id,
+            possivel_duplicata=t.possivel_duplicata,
+        )
+
+
+class PaginaTransacoesDto(BaseModel):
+    itens: list[TransacaoDto]
+    total: int
+    pagina: int
+    por_pagina: int = Field(le=MAX_POR_PAGINA)
+
+
+class CorrecaoEntrada(_Entrada):
+    categoria_id: IdPositivo
+    criar_regra: bool = True
+
+
+class CorrecaoDto(BaseModel):
+    transacao: TransacaoDto
+    regra_criada: bool
+    motivo: str | None = None
+    reaplicadas: int
+
+    @classmethod
+    def de(cls, r: ResultadoCorrecao) -> "CorrecaoDto":
+        return cls(
+            transacao=TransacaoDto.de(r.transacao),
+            regra_criada=r.regra_criada,
+            motivo=r.motivo,
+            reaplicadas=r.reaplicadas,
+        )
+
+
+# -------------------------------------------------------------------- categorias
+
+
+class CategoriaDto(BaseModel):
+    id: int
+    nome: str
+    tipo: TipoCategoria
+    padrao: bool
+    ativa: bool
+    protegida: bool
+
+    @classmethod
+    def de(cls, c: Categoria) -> "CategoriaDto":
+        assert c.id is not None
+        return cls(
+            id=c.id, nome=c.nome, tipo=c.tipo, padrao=c.padrao, ativa=c.ativa, protegida=c.protegida
+        )
+
+
+class NovaCategoriaEntrada(_Entrada):
+    nome: NomeCategoria
+    tipo: TipoCategoria
+
+
+class AtualizarCategoriaEntrada(_Entrada):
+    nome: NomeCategoria | None = None
+    ativa: bool | None = None
+
+
+# ------------------------------------------------------------------------ regras
+
+
+class RegraDto(BaseModel):
+    id: int
+    padrao: str
+    sinal: Sinal
+    categoria_id: int
+    ativa: bool
+
+    @classmethod
+    def de(cls, r: Regra) -> "RegraDto":
+        assert r.id is not None
+        return cls(
+            id=r.id, padrao=r.padrao, sinal=r.sinal, categoria_id=r.categoria_id, ativa=r.ativa
+        )
+
+
+class RegraEntrada(_Entrada):
+    ativa: bool
+
+
+# ------------------------------------------------------------------------ resumo
+
+
+class ResumoCategoriaDto(BaseModel):
+    categoria_id: int
+    nome: str
+    tipo: TipoCategoria
+    total_centavos: int
+    percentual: Decimal | None
+    quantidade: int
+
+
+class SemCategoriaDto(BaseModel):
+    quantidade: int
+    saidas: int
+    entradas: int
+
+
+class SaldoInformadoDto(BaseModel):
+    conta_id: int
+    apelido: str | None
+    data: date | None
+    valor_centavos: int | None
+
+
+class ResumoDto(BaseModel):
+    """RF-08. Todos os valores em centavos; `percentual` como decimal exato (texto)."""
+
+    mes: str
+    entradas: int
+    saidas: int
+    saldo_mes: int
+    no_vermelho: bool
+    neutras: int
+    por_categoria: list[ResumoCategoriaDto]
+    sem_categoria: SemCategoriaDto
+    possiveis_duplicatas: int
+    saldos_informados: list[SaldoInformadoDto]
+
+    @classmethod
+    def de(cls, r: ResumoDoMes) -> "ResumoDto":
+        m = r.resumo
+        return cls(
+            mes=m.mes,
+            entradas=m.entradas,
+            saidas=m.saidas,
+            saldo_mes=m.saldo_mes,
+            no_vermelho=m.no_vermelho,
+            neutras=m.neutras,
+            por_categoria=[
+                ResumoCategoriaDto(
+                    categoria_id=c.categoria_id,
+                    nome=c.nome,
+                    tipo=c.tipo,
+                    total_centavos=c.total_centavos,
+                    percentual=c.percentual,
+                    quantidade=c.quantidade,
+                )
+                for c in m.por_categoria
+            ],
+            sem_categoria=SemCategoriaDto(
+                quantidade=m.sem_categoria.quantidade,
+                saidas=m.sem_categoria.saidas,
+                entradas=m.sem_categoria.entradas,
+            ),
+            possiveis_duplicatas=m.possiveis_duplicatas,
+            saldos_informados=[
+                SaldoInformadoDto(
+                    conta_id=s.conta_id,
+                    apelido=s.apelido,
+                    data=s.data,
+                    valor_centavos=s.valor_centavos,
+                )
+                for s in r.saldos_informados
+            ],
+        )
+
+
+# ----------------------------------------------------------- classificacao/tarefas
+
+
+class ReprocessarDto(BaseModel):
+    enfileiradas: int
+
+
+class TarefaDto(BaseModel):
+    """Sem dados financeiros: `itens` e so a quantidade de transacoes do lote."""
+
+    id: int
+    tipo: str
+    status: StatusTarefa
+    tentativas: int
+    erro: str | None
+    itens: int
+
+    @classmethod
+    def de(cls, t: Tarefa) -> "TarefaDto":
+        return cls(
+            id=t.id,
+            tipo=t.tipo,
+            status=t.status,
+            tentativas=t.tentativas,
+            erro=t.erro,
+            itens=len(t.itens),
+        )
+
+
+class SaudeDto(BaseModel):
+    banco: Literal["ok", "erro"]
+    ia: Literal["online", "offline"]
+    tarefas_pendentes: int
