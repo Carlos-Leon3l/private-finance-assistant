@@ -1,0 +1,423 @@
+"""Portas de persistencia (repositorios + unidade de trabalho) usadas pela aplicacao.
+
+Convencoes:
+- dinheiro sempre em centavos `int` (nunca `float`);
+- datas de transacao/saldo sao `datetime.date`; instantes sao `datetime` com fuso (UTC);
+- as excecoes abaixo nunca carregam dados financeiros na mensagem (RNF-01) e mapeiam
+  para HTTP: `NaoEncontrado` -> 404, `Conflito` -> 409, `Invalido` -> 422.
+"""
+
+import re
+from collections.abc import Iterable, Sequence
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Literal, Protocol
+
+from assistente.dominio.categoria import Categoria, TipoCategoria
+from assistente.dominio.regra import Regra
+from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
+from assistente.portas.fila import Fila
+
+__all__ = [
+    "FORMATOS",
+    "MAX_POR_PAGINA",
+    "ApelidoDuplicado",
+    "CategoriaEmUso",
+    "CategoriaInvalida",
+    "CategoriaProtegida",
+    "Conflito",
+    "Conta",
+    "ContadoresImportacao",
+    "ErroRepositorio",
+    "FiltroTransacoes",
+    "Formato",
+    "Importacao",
+    "ImportacaoDuplicada",
+    "Invalido",
+    "NaoEncontrado",
+    "NomeDuplicado",
+    "NovaTransacao",
+    "RegraDuplicada",
+    "RepositorioCategorias",
+    "RepositorioContas",
+    "RepositorioImportacoes",
+    "RepositorioRegras",
+    "RepositorioSaldos",
+    "RepositorioTransacoes",
+    "SaldoInformado",
+    "TransacaoRegistro",
+    "UnidadeDeTrabalho",
+]
+
+Formato = Literal["ofx", "csv"]
+FORMATOS: tuple[str, ...] = ("ofx", "csv")
+MAX_POR_PAGINA = 200
+_MES = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$", re.ASCII)
+
+
+# --------------------------------------------------------------------------- erros
+
+
+class ErroRepositorio(Exception):
+    """Base dos erros de persistencia expostos a aplicacao."""
+
+
+class NaoEncontrado(ErroRepositorio):
+    """Registro inexistente (404)."""
+
+
+class Conflito(ErroRepositorio):
+    """Violacao de unicidade/estado (409)."""
+
+
+class NomeDuplicado(Conflito):
+    """Ja existe categoria com o mesmo nome (ignorando maiusculas e acentos)."""
+
+
+class ApelidoDuplicado(Conflito):
+    """O apelido ja pertence a outra conta."""
+
+
+class RegraDuplicada(Conflito):
+    """Ja existe regra com o mesmo (padrao, sinal)."""
+
+
+class ImportacaoDuplicada(Conflito):
+    """Ja existe importacao com o mesmo hash de arquivo."""
+
+
+class CategoriaEmUso(Conflito):
+    """Excluir categoria usada por transacoes exige `mover_para`."""
+
+    def __init__(self, em_uso: int) -> None:
+        super().__init__(f"categoria em uso por {em_uso} transacoes; informe mover_para")
+        self.em_uso = em_uso
+
+
+class Invalido(ErroRepositorio):
+    """Operacao semanticamente invalida (422)."""
+
+
+class CategoriaProtegida(Invalido):
+    """Categoria de fallback (protegida) nao pode ser excluida nem desativada."""
+
+
+class CategoriaInvalida(Invalido):
+    """Nome/tipo de categoria invalido ou destino de `mover_para` invalido."""
+
+
+# --------------------------------------------------------------------- registros
+
+
+@dataclass(frozen=True, slots=True)
+class Conta:
+    """Conta bancaria. O numero completo nunca e guardado (RNF-06)."""
+
+    id: int
+    banco: str
+    numero_mascarado: str | None
+    apelido: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ContadoresImportacao:
+    total: int = 0
+    novas: int = 0
+    duplicadas: int = 0
+    possiveis_duplicatas: int = 0
+    classificadas_por_regra: int = 0
+    enfileiradas: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Importacao:
+    """Importacao de um arquivo (nunca guarda o nome do arquivo)."""
+
+    id: int
+    conta_id: int
+    formato: str
+    hash_arquivo: str
+    contadores: ContadoresImportacao
+    criada_em: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class NovaTransacao:
+    """Transacao a inserir (hashes calculados pela aplicacao, RF-03).
+
+    Campos financeiros ficam fora do `repr` (evita vazamento em logs, RNF-01).
+    """
+
+    conta_id: int
+    importacao_id: int
+    formato: str
+    data: date
+    descricao: str = field(repr=False)
+    descricao_hash: str = field(repr=False)
+    descricao_regra: str = field(repr=False)
+    valor_centavos: int = field(repr=False)
+    hash_unico: str = field(repr=False)
+    fitid: str | None = field(default=None, repr=False)
+    possivel_duplicata: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class TransacaoRegistro:
+    """Transacao como gravada no banco (inclui os campos de classificacao).
+
+    Campos financeiros ficam fora do `repr` (RNF-01).
+    """
+
+    id: int
+    conta_id: int
+    importacao_id: int
+    formato: str
+    data: date
+    descricao: str = field(repr=False)
+    descricao_regra: str = field(repr=False)
+    valor_centavos: int = field(repr=False)
+    fitid: str | None = field(repr=False)
+    categoria_id: int | None
+    origem: Origem | None
+    estado: Estado
+    confianca: float | None
+    sugestao_categoria_id: int | None
+    possivel_duplicata: bool
+
+    @property
+    def sinal(self) -> Sinal:
+        return Sinal.DEBITO if self.valor_centavos < 0 else Sinal.CREDITO
+
+    def para_dominio(self) -> Transacao:
+        return Transacao(
+            id=self.id,
+            conta_id=self.conta_id,
+            data=self.data,
+            descricao=self.descricao,
+            valor_centavos=self.valor_centavos,
+            categoria_id=self.categoria_id,
+            origem=self.origem,
+            estado=self.estado,
+            possivel_duplicata=self.possivel_duplicata,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class FiltroTransacoes:
+    """Filtros de `GET /transacoes` (RF-04/RF-09). `mes` no formato `AAAA-MM`."""
+
+    mes: str | None = None
+    categoria_id: int | None = None
+    estado: Estado | None = None
+    sinal: Sinal | None = None
+    busca: str | None = field(default=None, repr=False)
+    conta_id: int | None = None
+    pagina: int = 1
+    por_pagina: int = 50
+
+    def __post_init__(self) -> None:
+        if self.mes is not None and not _MES.match(self.mes):
+            raise ValueError("mes deve estar no formato AAAA-MM")
+        if not isinstance(self.pagina, int) or self.pagina < 1:
+            raise ValueError("pagina deve ser >= 1")
+        if not isinstance(self.por_pagina, int) or not 1 <= self.por_pagina <= MAX_POR_PAGINA:
+            raise ValueError(f"por_pagina deve estar entre 1 e {MAX_POR_PAGINA}")
+
+
+@dataclass(frozen=True, slots=True)
+class SaldoInformado:
+    id: int
+    conta_id: int
+    importacao_id: int
+    data: date
+    valor_centavos: int = field(repr=False)
+
+
+# ------------------------------------------------------------------- repositorios
+
+
+class RepositorioContas(Protocol):
+    def obter_ou_criar_conta(
+        self, banco: str, numero_completo: str | None, apelido: str | None
+    ) -> Conta:
+        """Identidade = HMAC(segredo, banco|numero_completo); sem numero (CSV), pelo apelido.
+
+        Com numero: se a conta existir sem apelido e `apelido` vier, o apelido e gravado.
+        Sem numero: `apelido` e obrigatorio (ValueError). `ApelidoDuplicado` se o apelido
+        ja pertencer a outra conta.
+        """
+        ...
+
+    def obter_conta(self, conta_id: int) -> Conta | None: ...
+
+    def listar_contas(self) -> list[Conta]: ...
+
+
+class RepositorioImportacoes(Protocol):
+    def criar_importacao(
+        self,
+        conta_id: int,
+        formato: str,
+        hash_arquivo: str,
+        contadores: ContadoresImportacao | None = None,
+    ) -> Importacao:
+        """`ImportacaoDuplicada` se `hash_arquivo` ja existir."""
+        ...
+
+    def atualizar_contadores(
+        self, importacao_id: int, contadores: ContadoresImportacao
+    ) -> Importacao: ...
+
+    def buscar_importacao_por_hash(self, hash_arquivo: str) -> Importacao | None: ...
+
+    def obter_importacao(self, importacao_id: int) -> Importacao | None: ...
+
+    def listar_importacoes(self) -> list[Importacao]:
+        """Mais recentes primeiro."""
+        ...
+
+    def vincular(self, importacao_id: int, transacao_id: int) -> None:
+        """Registra que a importacao conteve a transacao (idempotente)."""
+        ...
+
+    def excluir_importacao(self, importacao_id: int) -> int:
+        """RF-10: apaga a importacao e seus vinculos; devolve quantas transacoes foram apagadas.
+
+        Transacao contida tambem em outra importacao e mantida e passa a apontar para a
+        importacao restante mais antiga.
+        """
+        ...
+
+
+class RepositorioTransacoes(Protocol):
+    def inserir_se_nova(self, nova: NovaTransacao) -> tuple[int, bool]:
+        """Insere pela unicidade de `hash_unico`; devolve (id, nova?)."""
+        ...
+
+    def existe_em_outro_formato(
+        self, conta_id: int, data: date, valor_centavos: int, formato: str
+    ) -> bool: ...
+
+    def obter(self, transacao_id: int) -> TransacaoRegistro | None: ...
+
+    def por_ids(self, ids: Iterable[int]) -> list[TransacaoRegistro]:
+        """Ordenado por id; ids inexistentes sao ignorados."""
+        ...
+
+    def listar(self, filtros: FiltroTransacoes) -> tuple[list[TransacaoRegistro], int]:
+        """Pagina de transacoes (data desc, id desc) e o total que casa com os filtros."""
+        ...
+
+    def transacoes_do_mes(self, mes: str) -> list[Transacao]: ...
+
+    def ids_por_estado(self, estados: Sequence[Estado]) -> list[int]: ...
+
+    def ids_para_regra(self, padrao: str, sinal: Sinal) -> list[int]:
+        """Transacoes do `sinal` cuja descricao normalizada contem `padrao` e cuja
+        origem nao e `usuario` (candidatas a reaplicacao de regra, RF-06)."""
+        ...
+
+    def atualizar_categoria_condicional(
+        self,
+        transacao_id: int,
+        categoria_id: int | None,
+        origem: Origem | None,
+        estado: Estado,
+        confianca: float | None = None,
+        sugestao_categoria_id: int | None = None,
+    ) -> bool:
+        """Grava so se `origem_categoria IS NULL` (RF-05.4). Devolve se gravou."""
+        ...
+
+    def atualizar_categoria_se_nao_usuario(
+        self,
+        transacao_id: int,
+        categoria_id: int,
+        origem: Origem,
+        estado: Estado,
+    ) -> bool:
+        """Grava se a origem atual nao for `usuario` (aplicacao de regras)."""
+        ...
+
+    def atualizar_categoria(
+        self,
+        transacao_id: int,
+        categoria_id: int,
+        origem: Origem,
+        estado: Estado,
+    ) -> bool:
+        """Grava incondicionalmente (correcao manual, `origem=usuario`)."""
+        ...
+
+
+class RepositorioCategorias(Protocol):
+    def semear_padrao(self) -> int:
+        """Cria as categorias padrao uma unica vez na vida do banco; devolve quantas criou."""
+        ...
+
+    def obter(self, categoria_id: int) -> Categoria | None: ...
+
+    def obter_por_nome(self, nome: str) -> Categoria | None:
+        """Busca ignorando maiusculas e acentos."""
+        ...
+
+    def listar(self, incluir_inativas: bool = False) -> list[Categoria]: ...
+
+    def criar(self, nome: str, tipo: TipoCategoria) -> Categoria: ...
+
+    def renomear(self, categoria_id: int, nome: str) -> Categoria: ...
+
+    def ativar(self, categoria_id: int) -> Categoria: ...
+
+    def desativar(self, categoria_id: int) -> Categoria: ...
+
+    def contar_em_uso(self, categoria_id: int) -> int: ...
+
+    def excluir(self, categoria_id: int, mover_para: int | None = None) -> None:
+        """Em uso sem `mover_para` -> `CategoriaEmUso`; protegida -> `CategoriaProtegida`."""
+        ...
+
+
+class RepositorioRegras(Protocol):
+    def criar(self, padrao: str, sinal: Sinal, categoria_id: int) -> Regra: ...
+
+    def criar_ou_atualizar(self, padrao: str, sinal: Sinal, categoria_id: int) -> Regra:
+        """Upsert por (padrao, sinal): troca a categoria e reativa."""
+        ...
+
+    def obter(self, regra_id: int) -> Regra | None: ...
+
+    def listar(self, apenas_ativas: bool = False) -> list[Regra]:
+        """`apenas_ativas` filtra regras ativas cuja categoria tambem esta ativa."""
+        ...
+
+    def definir_ativa(self, regra_id: int, ativa: bool) -> Regra: ...
+
+    def excluir(self, regra_id: int) -> None: ...
+
+
+class RepositorioSaldos(Protocol):
+    def inserir_saldo(
+        self, conta_id: int, importacao_id: int, data: date, valor_centavos: int
+    ) -> SaldoInformado: ...
+
+    def ultimo_saldo_ate(self, conta_id: int, data: date) -> SaldoInformado | None: ...
+
+
+class UnidadeDeTrabalho(Protocol):
+    """Agrupa os repositorios sobre a mesma conexao.
+
+    `transacao()` torna atomico tudo o que for feito dentro do bloco (tudo ou nada);
+    blocos aninhados viram savepoints. Cada metodo de escrita isolado ja e atomico.
+    """
+
+    contas: RepositorioContas
+    importacoes: RepositorioImportacoes
+    transacoes: RepositorioTransacoes
+    categorias: RepositorioCategorias
+    regras: RepositorioRegras
+    saldos: RepositorioSaldos
+    fila: Fila
+
+    def transacao(self) -> AbstractContextManager[None]: ...
