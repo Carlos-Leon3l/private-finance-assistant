@@ -1,0 +1,64 @@
+"""Configuracao da aplicacao lida apenas de variaveis de ambiente (RNF-07).
+
+Todos os caminhos padrao sao relativos ao diretorio de trabalho; nenhum caminho
+absoluto e embutido no codigo. O host padrao e `127.0.0.1` (apenas local).
+"""
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PADRAO_DB_PATH = "exemplos/dev.db"
+PADRAO_IA_URL = "http://localhost:1235/v1"
+PADRAO_IA_MODELO = "qwen/qwen3.5-9b"
+PADRAO_PERFIS_DIR = "exemplos/perfis_csv"
+PADRAO_HOST = "127.0.0.1"
+PADRAO_PORTA = 8000
+
+
+@dataclass(frozen=True, slots=True)
+class Config:
+    db_path: Path
+    ia_url: str
+    ia_modelo: str
+    perfis_dir: Path
+    host: str
+    porta: int
+    segredo: str | None = field(default=None, repr=False)
+
+
+def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
+    valor = env.get(nome, "").strip()
+    return valor or padrao
+
+
+def _ler_porta(env: Mapping[str, str]) -> int:
+    bruto = env.get("ASSISTENTE_PORTA", "").strip()
+    if not bruto:
+        return PADRAO_PORTA
+    try:
+        porta = int(bruto)
+    except ValueError:
+        raise ValueError("ASSISTENTE_PORTA deve ser um numero inteiro") from None
+    if not 1 <= porta <= 65535:
+        raise ValueError("ASSISTENTE_PORTA deve estar entre 1 e 65535")
+    return porta
+
+
+def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
+    """Monta a `Config` a partir de `env` (por padrao, `os.environ`).
+
+    Variaveis ausentes ou vazias usam o padrao seguro. `ASSISTENTE_SEGREDO`
+    e opcional (None quando ausente).
+    """
+    segredo = env.get("ASSISTENTE_SEGREDO", "").strip() or None
+    return Config(
+        db_path=Path(_ler(env, "ASSISTENTE_DB_PATH", PADRAO_DB_PATH)),
+        ia_url=_ler(env, "ASSISTENTE_IA_URL", PADRAO_IA_URL),
+        ia_modelo=_ler(env, "ASSISTENTE_IA_MODELO", PADRAO_IA_MODELO),
+        perfis_dir=Path(_ler(env, "ASSISTENTE_PERFIS_DIR", PADRAO_PERFIS_DIR)),
+        host=_ler(env, "ASSISTENTE_HOST", PADRAO_HOST),
+        porta=_ler_porta(env),
+        segredo=segredo,
+    )
