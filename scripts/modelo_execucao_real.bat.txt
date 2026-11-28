@@ -1,0 +1,36 @@
+@echo off
+rem ============================================================================
+rem  MODELO do script de execucao com extratos REAIS (Windows).
+rem  Copie este arquivo para a raiz do projeto, renomeie para .bat e execute
+rem  voce mesmo. Nada aqui e executado pela IA nem pelos testes.
+rem
+rem  - O banco e os perfis reais ficam na pasta privada "dados\" (ignorada pelo
+rem    Git; nunca versione nem compartilhe o seu conteudo).
+rem  - A API escuta somente em 127.0.0.1 (apenas este computador).
+rem ============================================================================
+
+rem Vai para a pasta do projeto (onde este .bat estiver).
+cd /d "%~dp0"
+
+rem Codigo do projeto (pasta src) visivel para o Python.
+set "PYTHONPATH=%~dp0src"
+
+rem Banco SQLite com os dados reais (o segredo local fica ao lado: *.segredo).
+set "ASSISTENTE_DB_PATH=dados\real\assistente.db"
+
+rem Pasta com os perfis CSV dos seus bancos (arquivos .toml).
+set "ASSISTENTE_PERFIS_DIR=dados\perfis_csv"
+
+rem Opcional: IA local (LM Studio) e porta da API.
+rem set "ASSISTENTE_IA_URL=http://localhost:1235/v1"
+rem set "ASSISTENTE_PORTA=8000"
+
+rem Cria as pastas privadas se ainda nao existirem.
+if not exist "dados\real" mkdir "dados\real"
+if not exist "dados\perfis_csv" mkdir "dados\perfis_csv"
+
+rem Inicia o worker da fila de classificacao em outra janela.
+start "assistente-worker" .venv\Scripts\python -m assistente.worker
+
+rem Inicia a API nesta janela (Ctrl+C para parar).
+.venv\Scripts\python -m assistente.api

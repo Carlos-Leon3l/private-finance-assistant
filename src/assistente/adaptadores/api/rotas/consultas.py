@@ -1,0 +1,95 @@
+"""Consultas: `/contas`, `/transacoes` (lista + correcao, RF-04/RF-06) e `/resumo` (RF-08)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from assistente.adaptadores.api.dtos import (
+    PADRAO_MES,
+    ContaDto,
+    CorrecaoDto,
+    CorrecaoEntrada,
+    PaginaTransacoesDto,
+    ResumoDto,
+    TransacaoDto,
+)
+from assistente.adaptadores.api.erros import Problema
+from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
+from assistente.aplicacao.corrigir_categoria import corrigir_categoria
+from assistente.aplicacao.resumo import resumo_do_mes
+from assistente.dominio.transacao import Estado, Sinal
+from assistente.portas.repositorio import MAX_POR_PAGINA, FiltroTransacoes
+
+__all__ = ["router"]
+
+router = APIRouter(prefix=PREFIXO)
+
+TAMANHO_MAXIMO_BUSCA = 100
+_ERROS = {404: {"model": Problema}, 422: {"model": Problema}}
+
+Mes = Annotated[str, Query(pattern=PADRAO_MES, description="mes no formato AAAA-MM")]
+
+
+@router.get("/contas", response_model=list[ContaDto], tags=["contas"], summary="Lista as contas")
+def listar_contas(repo: RepoDep) -> list[ContaDto]:
+    return [ContaDto.de(c) for c in repo.contas.listar_contas()]
+
+
+@router.get(
+    "/transacoes",
+    response_model=PaginaTransacoesDto,
+    tags=["transacoes"],
+    responses={422: {"model": Problema}},
+    summary="Lista transacoes (data desc) com filtros e paginacao",
+)
+def listar_transacoes(
+    repo: RepoDep,
+    mes: Annotated[str | None, Query(pattern=PADRAO_MES, description="AAAA-MM")] = None,
+    categoria_id: Annotated[int | None, Query(ge=1)] = None,
+    estado: Estado | None = None,
+    sinal: Sinal | None = None,
+    busca: Annotated[str | None, Query(max_length=TAMANHO_MAXIMO_BUSCA)] = None,
+    pagina: Annotated[int, Query(ge=1)] = 1,
+    por_pagina: Annotated[int, Query(ge=1, le=MAX_POR_PAGINA)] = 50,
+) -> PaginaTransacoesDto:
+    filtros = FiltroTransacoes(
+        mes=mes,
+        categoria_id=categoria_id,
+        estado=estado,
+        sinal=sinal,
+        busca=busca,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
+    linhas, total = repo.transacoes.listar(filtros)
+    return PaginaTransacoesDto(
+        itens=[TransacaoDto.de(t) for t in linhas],
+        total=total,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
+
+
+@router.patch(
+    "/transacoes/{transacao_id}",
+    response_model=CorrecaoDto,
+    tags=["transacoes"],
+    responses=_ERROS,
+    summary="Corrige a categoria (e, por padrao, cria uma regra)",
+)
+def corrigir(transacao_id: int, entrada: CorrecaoEntrada, repo: RepoDep) -> CorrecaoDto:
+    resultado = corrigir_categoria(
+        repo, transacao_id, entrada.categoria_id, criar_regra=entrada.criar_regra
+    )
+    return CorrecaoDto.de(resultado)
+
+
+@router.get(
+    "/resumo",
+    response_model=ResumoDto,
+    tags=["resumo"],
+    responses={422: {"model": Problema}},
+    summary="Resumo mensal deterministico (centavos)",
+)
+def resumo(repo: RepoDep, mes: Mes) -> ResumoDto:
+    return ResumoDto.de(resumo_do_mes(repo, mes))
