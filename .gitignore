@@ -1,0 +1,18 @@
+# Dados financeiros reais - NUNCA versionar
+dados/
+*.db
+*.sqlite
+*.sqlite3
+*.ofx
+*.qfx
+
+# Segredos
+.env
+.env.*
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
