@@ -5,6 +5,7 @@ e falha se algum deles for sensivel. Extratos de exemplo (falsos) devem ficar
 em `exemplos/` (OFX falsos so sao aceitos nessa pasta).
 """
 
+import posixpath
 import re
 import sys
 
@@ -26,9 +27,13 @@ REGRAS = [
 def main(arquivos: list[str]) -> int:
     bloqueados = []
     for caminho in arquivos:
-        normalizado = caminho.replace("\\", "/")
+        normalizado = posixpath.normpath(caminho.replace("\\", "/"))
         for padrao, motivo in REGRAS:
-            if motivo == REGRA_OFX and normalizado.startswith("exemplos/"):
+            if (
+                motivo == REGRA_OFX
+                and normalizado.startswith("exemplos/")
+                and normalizado.lower().endswith(".ofx")
+            ):
                 continue
             if padrao.search(normalizado):
                 bloqueados.append((caminho, motivo))
