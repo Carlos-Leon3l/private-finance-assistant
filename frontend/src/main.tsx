@@ -1,0 +1,22 @@
+/**
+ * Unico ponto que liga nucleo + estilo + ui.
+ * Trocar React/Vite = reescrever ui/ e este arquivo; nucleo/ e estilo/ ficam.
+ */
+import "./estilo/base.css";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BASE_API_PADRAO, criarCliente } from "./nucleo";
+import { App } from "./ui/app/App";
+
+const cliente = criarCliente({ baseUrl: import.meta.env.VITE_API_BASE ?? BASE_API_PADRAO });
+
+const raiz = document.getElementById("raiz");
+if (raiz === null) {
+  throw new Error("elemento #raiz ausente em index.html");
+}
+
+createRoot(raiz).render(
+  <StrictMode>
+    <App cliente={cliente} />
+  </StrictMode>,
+);
