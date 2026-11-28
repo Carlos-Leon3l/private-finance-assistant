@@ -9,14 +9,16 @@ Regras:
   arredondar); com `decimal = "."` o separador de milhar e removido antes.
 - Coluna `valor` com sinal, OU colunas `debito`/`credito`: celula vazia conta como
   zero; o sinal escrito e ignorado (valor = |credito| - |debito|); as duas vazias
-  -> erro.
+  ou as duas diferentes de zero na mesma linha -> erro.
 - Coluna `saldo` (opcional, celulas vazias permitidas) -> um `SaldoLido`: o da
   data mais recente; no mesmo dia, o ultimo da linha do tempo (ultimo do arquivo
   se crescente, primeiro se o arquivo estiver em ordem decrescente).
 - `ordem` = posicao (0-based) do lancamento no arquivo.
 - QUALQUER linha invalida rejeita o arquivo inteiro com
   `ExtratoInvalido(motivo, linha=<linha fisica 1-based>, coluna=<nome no perfil>)`,
-  sem o conteudo da celula na mensagem.
+  sem o conteudo da celula na mensagem. Os erros sao levantados FORA dos blocos
+  `except`: `__context__`/`__cause__` ficam vazios (a excecao original, com o
+  conteudo, nao vai junto).
 """
 
 import csv
@@ -75,6 +77,7 @@ class LeitorCsv:
         achou_conteudo = False
         transacoes: list[TransacaoLida] = []
         saldos: list[tuple[date, int]] = []
+        malformado = False
         try:
             for registro in leitor:
                 linha = p.pular_linhas + leitor.line_num
@@ -89,9 +92,9 @@ class LeitorCsv:
                 if saldo is not None:
                     saldos.append((transacao.data, saldo))
         except csv.Error:
-            raise ExtratoInvalido(
-                "CSV malformado", linha=p.pular_linhas + leitor.line_num
-            ) from None
+            malformado = True
+        if malformado:  # fora do except: sem __context__ com o conteudo
+            raise ExtratoInvalido("CSV malformado", linha=p.pular_linhas + leitor.line_num)
         if not achou_conteudo:
             raise ExtratoInvalido("arquivo vazio")
 
@@ -104,10 +107,13 @@ class LeitorCsv:
         )
 
     def _decodificar(self, conteudo: bytes) -> str:
+        texto = None
         try:
             texto = conteudo.decode(self.perfil.encoding)
         except UnicodeDecodeError:
-            raise ExtratoInvalido("arquivo nao esta no encoding do perfil") from None
+            pass  # o erro original carrega o arquivo inteiro em `.object`
+        if texto is None:
+            raise ExtratoInvalido("arquivo nao esta no encoding do perfil")
         return texto.removeprefix(_BOM) if self.perfil.encoding == "utf-8" else texto
 
     def _mapear_cabecalho(self, registro: list[str], linha: int) -> dict[str, int]:
@@ -138,10 +144,14 @@ class LeitorCsv:
                 texto = texto.replace(p.milhar, "")
             if "," in texto or texto.count(".") > 1:
                 raise ExtratoInvalido("valor invalido", linha, coluna)
+        centavos = None
         try:
-            return parse_brl(texto)
+            centavos = parse_brl(texto)
         except ValorInvalido:
-            raise ExtratoInvalido("valor invalido", linha, coluna) from None
+            pass
+        if centavos is None:
+            raise ExtratoInvalido("valor invalido", linha, coluna)
+        return centavos
 
     def _linha(
         self, registro: list[str], linha: int, indices: dict[str, int], ordem: int
@@ -151,10 +161,13 @@ class LeitorCsv:
         def celula(papel: str) -> str:
             return self._celula(registro, linha, indices, papel)
 
+        bruta, data = celula("data"), None
         try:
-            data = datetime.strptime(celula("data"), p.formato_data).date()
+            data = datetime.strptime(bruta, p.formato_data).date()
         except ValueError:
-            raise ExtratoInvalido("data invalida", linha, _nome(p.data)) from None
+            pass  # a mensagem do strptime cita a celula
+        if data is None:
+            raise ExtratoInvalido("data invalida", linha, _nome(p.data))
 
         descricao = celula("descricao")
         if not descricao:
@@ -170,9 +183,12 @@ class LeitorCsv:
             if not debito and not credito:
                 coluna = _nome(p.colunas_usadas()["debito"])
                 raise ExtratoInvalido("linha sem debito nem credito", linha, coluna)
-            valor = (abs(self._centavos(credito, linha, "credito")) if credito else 0) - (
-                abs(self._centavos(debito, linha, "debito")) if debito else 0
-            )
+            cred = abs(self._centavos(credito, linha, "credito")) if credito else 0
+            deb = abs(self._centavos(debito, linha, "debito")) if debito else 0
+            if cred and deb:
+                coluna = _nome(p.colunas_usadas()["credito"])
+                raise ExtratoInvalido("linha com debito e credito ao mesmo tempo", linha, coluna)
+            valor = cred - deb
 
         saldo = None
         if p.saldo is not None:

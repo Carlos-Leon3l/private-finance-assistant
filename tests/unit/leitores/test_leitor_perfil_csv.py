@@ -66,6 +66,8 @@ def test_carrega_debito_credito_com_padroes(tmp_path):
         "exemplo.toml",
         "",
         " exemplo",
+        "exemplo\n",  # `$` aceitaria; exige fullmatch
+        "ok\n",
         "x" * 65,
     ],
 )
@@ -124,10 +126,11 @@ def test_chaves_gerais_invalidas(tmp_path, chave, valor):
 
 
 def test_toml_quebrado(tmp_path):
-    gravar(tmp_path, "p", "separador = \n[colunas\n")
+    gravar(tmp_path, "p", "separador = SENTINELA7731\n[colunas\n")
     with pytest.raises(PerfilInvalido) as erro:
         carregar_perfil("p", tmp_path)
-    assert erro.value.__suppress_context__
+    assert erro.value.__context__ is None and erro.value.__cause__ is None
+    assert "SENTINELA7731" not in str(erro.value)
 
 
 def test_sem_tabela_colunas(tmp_path):

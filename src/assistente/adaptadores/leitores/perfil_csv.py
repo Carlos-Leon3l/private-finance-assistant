@@ -26,7 +26,7 @@ from typing import Any
 __all__ = ["PerfilCsv", "PerfilInvalido", "PerfilNaoEncontrado", "carregar_perfil"]
 
 ENCODINGS = ("utf-8", "utf-8-sig", "latin-1")
-_NOME_PERFIL = re.compile(r"^[A-Za-z0-9_-]{1,64}$", re.ASCII)
+_NOME_PERFIL = re.compile(r"[A-Za-z0-9_-]{1,64}", re.ASCII)
 _DIRETIVA = re.compile(r"%(.)", re.DOTALL)
 _DIRETIVAS_DATA = frozenset("dmYy")
 _CHAVES = frozenset(
@@ -146,7 +146,7 @@ def perfil_de_dict(dados: dict[str, Any]) -> PerfilCsv:
 
 def carregar_perfil(nome: str, pasta: Path) -> PerfilCsv:
     """Le `<pasta>/<nome>.toml`. Rejeita nomes que poderiam sair da pasta."""
-    if not isinstance(nome, str) or not _NOME_PERFIL.match(nome):
+    if not isinstance(nome, str) or not _NOME_PERFIL.fullmatch(nome):
         raise PerfilInvalido("nome de perfil invalido (use letras, digitos, '_' ou '-')")
     base = Path(pasta).resolve()
     caminho = (base / f"{nome}.toml").resolve()
@@ -154,11 +154,19 @@ def carregar_perfil(nome: str, pasta: Path) -> PerfilCsv:
         raise PerfilInvalido("nome de perfil invalido")
     if not caminho.is_file():
         raise PerfilNaoEncontrado("perfil nao encontrado")
+    # Erros levantados fora dos `except`: sem __context__ com trechos do arquivo.
+    dados = None
     try:
         dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        raise PerfilInvalido("perfil ilegivel (TOML invalido)") from None
+        pass
+    if dados is None:
+        raise PerfilInvalido("perfil ilegivel (TOML invalido)")
+    perfil = None
     try:
-        return perfil_de_dict(dados)
+        perfil = perfil_de_dict(dados)
     except TypeError:
-        raise PerfilInvalido("perfil com chaves invalidas") from None
+        pass
+    if perfil is None:
+        raise PerfilInvalido("perfil com chaves invalidas")
+    return perfil

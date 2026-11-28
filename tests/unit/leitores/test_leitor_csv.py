@@ -163,6 +163,15 @@ def test_debito_e_credito_vazios_e_erro():
     assert (erro.value.linha, erro.value.coluna) == (2, "Debito")
 
 
+@pytest.mark.parametrize("linha", ["01/11/2026;X;1,00;2,00", "01/11/2026;X;-3,00;3,00"])
+def test_debito_e_credito_preenchidos_na_mesma_linha_e_erro(linha):
+    texto = "Data;Historico;Debito;Credito\n01/11/2026;OK;;1,00\n" + linha + "\n"
+    with pytest.raises(ExtratoInvalido) as erro:
+        ler(texto, PERFIL_DEB_CRED)
+    assert (erro.value.linha, erro.value.coluna) == (3, "Credito")
+    assert "2,00" not in str(erro.value) and "3,00" not in str(erro.value)
+
+
 def test_sem_cabecalho_por_numero_de_coluna():
     perfil = PerfilCsv(data=1, descricao=3, valor=2, tem_cabecalho=False)
     extrato = ler("01/11/2026;-5,00;PADARIA FICTICIA\n", perfil)
@@ -233,10 +242,49 @@ def test_linha_invalida_tem_linha_e_coluna_sem_conteudo(linha_ruim, coluna):
     assert (erro.value.linha, erro.value.coluna) == (3, coluna)
     mensagem = str(erro.value)
     assert "linha 3" in mensagem
+    vazado = textos_da_excecao(erro.value)
     for celula in linha_ruim.split(";"):
         if celula and celula != coluna:
-            assert celula not in mensagem
-    assert erro.value.__suppress_context__ or erro.value.__context__ is None
+            assert celula not in vazado
+    assert erro.value.__context__ is None and erro.value.__cause__ is None
+
+
+def textos_da_excecao(exc: BaseException | None, vistos: set[int] | None = None) -> str:
+    """Tudo o que a excecao carrega (str, args, atributos, __context__, __cause__)."""
+    vistos = set() if vistos is None else vistos
+    if exc is None or id(exc) in vistos:
+        return ""
+    vistos.add(id(exc))
+    partes = [str(exc), repr(exc), *map(repr, exc.args), *map(repr, vars(exc).values())]
+    partes.append(textos_da_excecao(exc.__context__, vistos))
+    partes.append(textos_da_excecao(exc.__cause__, vistos))
+    return "\n".join(partes)
+
+
+SENTINELA = "SENTINELA7731"
+CAB = "Data;Descrição;Valor;Saldo\n"
+
+
+@pytest.mark.parametrize(
+    ("conteudo", "perfil"),
+    [
+        # UnicodeDecodeError.object = arquivo inteiro
+        (f"{CAB}01/11/2026;{SENTINELA} AÇAÍ;1,00;\n".encode("latin-1"), PERFIL),
+        # ValueError do strptime cita a celula
+        (f"{CAB}{SENTINELA};A;1,00;\n".encode(), PERFIL),
+        (f"{CAB}01/11/2026;A;{SENTINELA};\n".encode(), PERFIL),
+        (f"{CAB}01/11/2026;A;1,00;{SENTINELA}\n".encode(), PERFIL),
+        (f"Data;Historico;Debito;Credito\n01/11/2026;A;{SENTINELA};\n".encode(), PERFIL_DEB_CRED),
+        # csv.Error (campo maior que o limite do modulo csv)
+        (f'{CAB}01/11/2026;"{SENTINELA}{"A" * 200_000}";1,00;\n'.encode(), PERFIL),
+    ],
+)
+def test_erro_nao_carrega_conteudo_nem_na_cadeia(conteudo, perfil):
+    assert SENTINELA.encode() in conteudo
+    with pytest.raises(ExtratoInvalido) as erro:
+        LeitorCsv(perfil).ler(conteudo)
+    assert SENTINELA not in textos_da_excecao(erro.value)
+    assert erro.value.__context__ is None and erro.value.__cause__ is None
 
 
 def test_numero_da_linha_conta_linhas_puladas():

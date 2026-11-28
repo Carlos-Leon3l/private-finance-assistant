@@ -3,6 +3,7 @@
 import json
 import re
 import socket
+import time
 from datetime import date
 from pathlib import Path
 
@@ -207,17 +208,26 @@ def test_extrato_sem_transacoes_e_valido():
     assert extrato.numero_conta == "00099999-9"
 
 
-def test_ofx_v2_xml():
-    corpo = ofx_v1(stmttrn(valor="-5.50")).split("<OFX>", 1)[1]
+def ofx_v2(*transacoes: str) -> str:
+    corpo = ofx_v1(*transacoes).split("<OFX>", 1)[1]
     xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n'
         '<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE"'
         ' NEWFILEUID="NONE"?>\n<OFX>' + corpo
     )
     # OFX 2.x e XML: toda tag de dado precisa de fechamento.
-    xml = re.sub(r"<([A-Z0-9.]+)>([^<\n]+)", r"<\1>\2</\1>", xml)
-    (t,) = LeitorOfx().ler(xml.encode("utf-8")).transacoes
+    return re.sub(r"<([A-Z0-9.]+)>([^<\n]+)", r"<\1>\2</\1>", xml)
+
+
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"])
+def test_ofx_v2_xml(bom):
+    (t,) = LeitorOfx().ler(bom + ofx_v2(stmttrn(valor="-5.50")).encode("utf-8")).transacoes
     assert (t.data, t.valor_centavos, t.descricao) == (date(2026, 11, 6), -550, "CAFE FICTICIO")
+
+
+def test_ofx_v1_com_bom():
+    (t,) = LeitorOfx().ler(b"\xef\xbb\xbf" + ofx_v1(stmttrn()).encode("cp1252")).transacoes
+    assert t.valor_centavos == -1200
 
 
 # ---------- formatos nao suportados e corrompidos ----------
@@ -269,10 +279,75 @@ def test_ofx_corrompido(corromper):
     original = (EXEMPLOS / "extrato_exemplo.ofx").read_bytes()
     with pytest.raises(ExtratoInvalido) as erro:
         LeitorOfx().ler(corromper(original))
-    mensagem = str(erro.value)
+    vazado = textos_da_excecao(erro.value)
     for sensivel in ("00012345", "SUPERMERCADO", "PADARIA", "-50.00", "1629"):
-        assert sensivel not in mensagem
-    assert erro.value.__suppress_context__ or erro.value.__context__ is None
+        assert sensivel not in vazado
+    assert erro.value.__context__ is None and erro.value.__cause__ is None
+
+
+def textos_da_excecao(exc: BaseException | None, vistos: set[int] | None = None) -> str:
+    """Tudo o que a excecao carrega (str, args, atributos, __context__, __cause__)."""
+    vistos = set() if vistos is None else vistos
+    if exc is None or id(exc) in vistos:
+        return ""
+    vistos.add(id(exc))
+    partes = [str(exc), repr(exc), *map(repr, exc.args), *map(repr, vars(exc).values())]
+    partes.append(textos_da_excecao(exc.__context__, vistos))
+    partes.append(textos_da_excecao(exc.__cause__, vistos))
+    return "\n".join(partes)
+
+
+SENTINELA = "SENTINELA7731"
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        # texto "solto" apos tag de fechamento -> ParseError do ofxtools cita o texto
+        ofx_v1(stmttrn()).replace("</STMTTRN>", f"</STMTTRN>{SENTINELA}").encode("cp1252"),
+        # cabecalho invalido -> OFXHeaderError cita o cabecalho
+        ofx_v1(stmttrn()).replace("DATA:OFXSGML", f"DATA:{SENTINELA}").encode("cp1252"),
+        # CHARSET:NONE (utf-8) com bytes cp1252 -> UnicodeDecodeError.object = arquivo inteiro
+        ofx_v1(stmttrn(memo=f"{SENTINELA} AÇAÍ"), charset="NONE").encode("cp1252"),
+        # XML 2.x malformado -> erro do expat
+        ofx_v2(stmttrn(memo=SENTINELA)).replace("</MEMO>", "</MEMOX>").encode("utf-8"),
+        ofx_v1(stmttrn(valor=f"{SENTINELA}")).encode("cp1252"),
+        ofx_v1(stmttrn(data=f"20260230{SENTINELA}")).encode("cp1252"),
+    ],
+)
+def test_erro_nao_carrega_conteudo_nem_na_cadeia(conteudo):
+    assert SENTINELA.encode() in conteudo
+    with pytest.raises(ExtratoInvalido) as erro:
+        LeitorOfx().ler(conteudo)
+    assert SENTINELA not in textos_da_excecao(erro.value)
+    assert erro.value.__context__ is None and erro.value.__cause__ is None
+
+
+# ---------- DoS: regex lentas do ofxtools (RNF-05) ----------
+
+CABECALHO_OK = CABECALHO_V1.format(charset="1252").encode("ascii")
+UM_MB = 1_000_000
+
+
+@pytest.mark.parametrize(
+    "conteudo",
+    [
+        CABECALHO_OK + b"<OFX>" + b"<A><![CDATA[" * (UM_MB // 12),  # CDATA quadratico
+        b"<A><![CDATA[" * (UM_MB // 12),
+        b"X\r\n" + b" " * UM_MB,  # \s* do cabecalho V1 (search)
+        b"X\r\n" + (b" " * 4000 + b"<>") * (UM_MB // 4002),  # espacos sob o limite de token
+        b"OFXHEADER:100\r\n" + (b" " * 4000 + b"<>") * (UM_MB // 4002),
+        b"<?xml" + (b" " * 4000 + b"<>") * (UM_MB // 4002) + b"?>",  # \s adjacentes do XML_REGEX
+        b'<?xml version = "1.0"' + b" " * 100 + b"?>" + b"<A>" * (UM_MB // 3),
+        CABECALHO_OK + b"<OFX>" + b"A" * UM_MB,  # token gigante
+        CABECALHO_OK + b"<OFX>" + b"<!" + b" " * 4000 + b"<>" * (UM_MB // 2),
+    ],
+)
+def test_entrada_maliciosa_rejeitada_rapido(conteudo):
+    inicio = time.perf_counter()
+    with pytest.raises(ExtratoInvalido):
+        LeitorOfx().ler(conteudo)
+    assert time.perf_counter() - inicio < 1.0
 
 
 # ---------- seguranca XML (RNF-05) ----------

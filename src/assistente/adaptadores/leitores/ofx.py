@@ -10,16 +10,25 @@ lidos direto da arvore (sem `convert()` do ofxtools) para:
   (sem converter para UTC, o que mudaria o dia de lancamentos noturnos);
 - converter valores para centavos `int` via `Decimal`, sem float e sem
   arredondar (mais de 2 casas decimais -> `ExtratoInvalido`);
-- tolerar desvios comuns de bancos (virgula decimal em `TRNAMT`).
+- tolerar desvios comuns de bancos (virgula decimal em `TRNAMT`, BOM UTF-8).
 
 Descricao: usa `NAME` (ou `PAYEE/NAME`) e `MEMO`. Se so um existir, usa ele;
 se um contiver o outro (ignorando maiusculas), usa o mais completo; senao junta
 `"<NAME> <MEMO>"`. Sem nenhum dos dois -> `ExtratoInvalido`.
 
-Seguranca: qualquer `<!DOCTYPE`/`<!ENTITY` e rejeitado ANTES de qualquer parse
-(nada e buscado na rede nem expandido). OFX 2.x tambem passa por `defusedxml`
-com DTD proibido. Mensagens de erro nunca incluem conteudo do arquivo, e as
-excecoes internas sao descartadas (`from None`) para nao vazarem em logs.
+Seguranca (verificacoes lineares em `_verificar_seguranca`, ANTES do ofxtools):
+
+- `<!DOCTYPE`/`<!ENTITY` rejeitados (nada e buscado na rede nem expandido); OFX 2.x
+  tambem passa por `defusedxml` com DTD proibido;
+- protecao contra regex com backtracking quadratico/polinomial do ofxtools 1.1.2:
+  `<![CDATA[` rejeitado; trechos sem `<`/`>` limitados a `MAX_TOKEN` bytes;
+  declaracao `<?xml ... ?>` limitada a `MAX_DECL_XML` bytes; e o cabecalho OFX 1.x
+  precisa casar ancorado no inicio (o ofxtools usa `search`, que em cabecalho
+  invalido testaria cada posicao).
+
+Privacidade: mensagens de erro nunca incluem conteudo do arquivo, e os erros sao
+levantados FORA dos blocos `except`, de modo que `__context__`/`__cause__` ficam
+vazios (a excecao original, com trechos do arquivo, nao vai junto).
 """
 
 import io
@@ -31,6 +40,7 @@ from xml.etree.ElementTree import Element
 
 import defusedxml.ElementTree as DefusedET
 from defusedxml import DefusedXmlException
+from ofxtools.header import XML_REGEX, OFXHeaderV1
 from ofxtools.Parser import OFXTree, ParseError, TreeBuilder
 
 from assistente.portas.leitor_extrato import (
@@ -41,22 +51,33 @@ from assistente.portas.leitor_extrato import (
     TransacaoLida,
 )
 
-__all__ = ["LeitorOfx"]
+__all__ = ["MAX_DECL_XML", "MAX_TOKEN", "LeitorOfx"]
 
 # O ofxtools registra trechos do arquivo em nivel DEBUG; nunca deixar vazar (RNF-01).
 logging.getLogger("ofxtools").setLevel(logging.WARNING)
 
+MAX_TOKEN = 4096
+"""Tamanho maximo (bytes) de qualquer trecho entre `<`/`>` (texto ou nome de tag)."""
+MAX_DECL_XML = 128
+"""Tamanho maximo (bytes) da declaracao `<?xml ... ?>` do OFX 2.x."""
+
+_BOM_UTF8 = b"\xef\xbb\xbf"
+_DELIMITADOR_TAG = re.compile(rb"[<>]")
 _DTD_OU_ENTIDADE = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
-_XML_DECL = re.compile(rb"^\s*<\?xml", re.IGNORECASE)
+_CDATA = re.compile(rb"<!\[CDATA\[", re.IGNORECASE)
+_XML_DECL = re.compile(rb"\s*<\?xml", re.IGNORECASE)
 _DATA_OFX = re.compile(
-    r"^(?P<a>\d{4})(?P<m>\d{2})(?P<d>\d{2})"
+    r"(?P<a>\d{4})(?P<m>\d{2})(?P<d>\d{2})"
     r"(?:\d{2}(?:\d{2}(?:\d{2}(?:\.\d{1,3})?)?)?)?"
-    r"\s*(?:\[[+-]?\d{1,2}(?:\.\d{1,2})?(?::[A-Za-z]{1,10})?\])?$",
+    r"\s*(?:\[[+-]?\d{1,2}(?:\.\d{1,2})?(?::[A-Za-z]{1,10})?\])?",
     re.ASCII,
 )
-_VALOR_OFX = re.compile(r"^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$", re.ASCII)
+_VALOR_OFX = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)", re.ASCII)
 _ENTIDADES_SGML = {"&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&apos;": "'"}
 _ENTIDADE_SGML = re.compile("|".join(map(re.escape, _ENTIDADES_SGML)))
+
+_CORROMPIDO = "OFX corrompido ou ilegivel"
+_COM_DTD = "OFX com DTD ou entidades nao e permitido"
 
 
 class LeitorOfx:
@@ -65,7 +86,7 @@ class LeitorOfx:
     def ler(self, conteudo: bytes) -> ExtratoLido:
         if not isinstance(conteudo, bytes | bytearray):
             raise TypeError("conteudo deve ser bytes")
-        conteudo = bytes(conteudo)
+        conteudo = bytes(conteudo).removeprefix(_BOM_UTF8)
         if not conteudo.strip():
             raise ExtratoInvalido("arquivo vazio")
         _verificar_seguranca(conteudo)
@@ -141,28 +162,71 @@ class _TreeBuilderEstrito(TreeBuilder):
         return super().close()
 
 
+def _primeira_linha_e_cabecalho_v1(conteudo: bytes) -> tuple[str, str] | None:
+    """Reproduz a leitura do `ofxtools.header.parse_header`.
+
+    Devolve a primeira linha nao vazia e o "cabecalho bruto" OFX 1.x exatamente
+    como o ofxtools os monta (linha + 8 linhas seguintes), ou None se nao houver
+    linha com conteudo nas 8 primeiras.
+    """
+    fonte = io.BytesIO(conteudo)
+    for _ in range(8):
+        bruta = fonte.readline()
+        if not bruta:
+            return None
+        linha = bruta.decode("ascii", "replace")
+        if linha.strip():
+            break
+    else:
+        return None
+    seguintes = b"".join(fonte.readline() for _ in range(8))
+    return linha, linha + "\n" + seguintes.decode("ascii", "replace")
+
+
 def _verificar_seguranca(conteudo: bytes) -> None:
+    """Verificacoes lineares que evitam XXE e regex lentas no ofxtools (RNF-05)."""
     if _DTD_OU_ENTIDADE.search(conteudo):
-        raise ExtratoInvalido("OFX com DTD ou entidades nao e permitido")
+        raise ExtratoInvalido(_COM_DTD)
+    if _CDATA.search(conteudo):
+        raise ExtratoInvalido("OFX com CDATA nao e suportado")
+    if max(map(len, _DELIMITADOR_TAG.split(conteudo))) > MAX_TOKEN:
+        raise ExtratoInvalido("OFX com campo ou tag longa demais")
+
+    inicio = _primeira_linha_e_cabecalho_v1(conteudo)
+    if inicio is None:
+        raise ExtratoInvalido(_CORROMPIDO)
+    linha, cabecalho_v1 = inicio
+    if linha.startswith("<?xml"):
+        # XML_REGEX tem quantificadores \s adjacentes: limitar a declaracao.
+        if "?>" not in linha[:MAX_DECL_XML]:
+            raise ExtratoInvalido(_CORROMPIDO)
+    if XML_REGEX.match(linha) is None and OFXHeaderV1.regex.match(cabecalho_v1) is None:
+        # O ofxtools faria `search` (cada posicao) num cabecalho invalido.
+        raise ExtratoInvalido(_CORROMPIDO)
+
     if _XML_DECL.match(conteudo):
+        motivo = None
         try:
             DefusedET.fromstring(conteudo, forbid_dtd=True)
         except DefusedXmlException:
-            raise ExtratoInvalido("OFX com DTD ou entidades nao e permitido") from None
+            motivo = _COM_DTD
         except Exception:
-            raise ExtratoInvalido("OFX corrompido ou ilegivel") from None
+            motivo = _CORROMPIDO
+        if motivo is not None:  # fora do except: sem __context__ com trechos do arquivo
+            raise ExtratoInvalido(motivo)
 
 
 def _parse(conteudo: bytes) -> Element:
     arvore = OFXTree()
+    falhou = False
     try:
         arvore.parse(io.BytesIO(conteudo), parser=_TreeBuilderEstrito())
     except Exception:
-        # Mensagens do ofxtools citam trechos do arquivo: descartar.
-        raise ExtratoInvalido("OFX corrompido ou ilegivel") from None
-    raiz = arvore.getroot()
+        # Mensagens do ofxtools citam trechos do arquivo: descartar por completo.
+        falhou = True
+    raiz = None if falhou else arvore.getroot()
     if raiz is None or raiz.tag != "OFX":
-        raise ExtratoInvalido("OFX corrompido ou ilegivel")
+        raise ExtratoInvalido(_CORROMPIDO)
     return raiz
 
 
@@ -182,22 +246,27 @@ def _obrigatorio(no: Element, caminho: str) -> str:
 
 
 def _data(texto: str, tag: str, motivo: str = "data invalida") -> date:
-    m = _DATA_OFX.match(texto)
-    if m is None:
+    m = _DATA_OFX.fullmatch(texto)
+    data = None
+    if m is not None:
+        try:
+            data = date(int(m["a"]), int(m["m"]), int(m["d"]))
+        except ValueError:
+            pass
+    if data is None:
         raise ExtratoInvalido(motivo, coluna=tag)
-    try:
-        return date(int(m["a"]), int(m["m"]), int(m["d"]))
-    except ValueError:
-        raise ExtratoInvalido(motivo, coluna=tag) from None
+    return data
 
 
 def _centavos(texto: str, tag: str, motivo: str = "valor invalido") -> int:
-    if not _VALOR_OFX.match(texto):
+    valor = None
+    if _VALOR_OFX.fullmatch(texto):
+        try:
+            valor = Decimal(texto.replace(",", ".")) * 100
+        except InvalidOperation:
+            pass
+    if valor is None:
         raise ExtratoInvalido(motivo, coluna=tag)
-    try:
-        valor = Decimal(texto.replace(",", ".")) * 100
-    except InvalidOperation:
-        raise ExtratoInvalido(motivo, coluna=tag) from None
     if valor != valor.to_integral_value():  # nunca arredondar (RNF-02)
         raise ExtratoInvalido(f"{motivo}: mais de 2 casas decimais", coluna=tag)
     return int(valor)
