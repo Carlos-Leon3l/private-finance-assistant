@@ -11,11 +11,12 @@ Uma conexao (e a `Sessao` sobre ela) nao deve ser usada por duas threads ao mesm
 tempo: use uma por thread/requisicao/worker.
 """
 
+import contextlib
 import os
 import re
 import secrets
 import sqlite3
-import time
+import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -209,11 +210,32 @@ def caminho_segredo(caminho_db: Path | str) -> Path:
     return Path(f"{caminho_db}.segredo")
 
 
+def _publicar_sem_sobrescrever(origem: Path, destino: Path) -> None:
+    """Torna `origem` visivel como `destino` de forma atomica, sem sobrescrever.
+
+    `os.link` falha com FileExistsError se `destino` existir (POSIX e NTFS). Em sistemas
+    de arquivos sem hard link, no Windows `os.rename` tambem nunca sobrescreve.
+    """
+    try:
+        os.link(origem, destino)
+    except FileExistsError:
+        raise
+    except OSError:
+        if os.name != "nt":
+            raise
+        os.rename(origem, destino)
+
+
 def carregar_segredo(caminho_db: Path | str, segredo: str | None = None) -> bytes:
     """Segredo do HMAC das contas (RNF-06). Nunca e registrado em log.
 
     Ordem: `segredo` explicito (ASSISTENTE_SEGREDO) -> arquivo `<db>.segredo` existente
     -> gera um novo (32 bytes aleatorios) e grava o arquivo uma unica vez.
+
+    A criacao e atomica: o segredo e escrito por completo (com fsync) num arquivo
+    temporario na mesma pasta e so entao publicado com link/rename sem sobrescrever.
+    Um processo morto no meio nunca deixa `<db>.segredo` vazio, e dois processos
+    concorrentes acabam usando o mesmo segredo (o primeiro a publicar vence).
     """
     if segredo:
         return segredo.encode("utf-8")
@@ -221,18 +243,23 @@ def carregar_segredo(caminho_db: Path | str, segredo: str | None = None) -> byte
         return secrets.token_hex(32).encode("ascii")
 
     arquivo = caminho_segredo(caminho_db)
-    arquivo.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        descritor = os.open(arquivo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        # Outro processo pode ter acabado de criar o arquivo e ainda estar escrevendo.
-        for _ in range(20):
-            conteudo = arquivo.read_text(encoding="ascii").strip()
-            if conteudo:
-                return conteudo.encode("ascii")
-            time.sleep(0.05)
-        raise RuntimeError("arquivo de segredo vazio") from None
-    novo = secrets.token_hex(32)
-    with os.fdopen(descritor, "w", encoding="ascii") as f:
-        f.write(novo)
-    return novo.encode("ascii")
+    if not arquivo.exists():
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        descritor, temporario = tempfile.mkstemp(
+            dir=arquivo.parent, prefix=f".{arquivo.name}.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(descritor, "w", encoding="ascii") as f:
+                f.write(secrets.token_hex(32))
+                f.flush()
+                os.fsync(f.fileno())
+            with contextlib.suppress(FileExistsError):
+                _publicar_sem_sobrescrever(Path(temporario), arquivo)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(temporario)
+
+    conteudo = arquivo.read_text(encoding="ascii").strip()
+    if not conteudo:
+        raise RuntimeError("arquivo de segredo vazio; remova-o ou defina ASSISTENTE_SEGREDO")
+    return conteudo.encode("ascii")

@@ -16,6 +16,7 @@ from assistente.dominio.transacao import Estado, Origem
 from assistente.portas.fila import (
     CODIGO_ERRO_INVALIDO,
     StatusTarefa,
+    TarefaObsoleta,
     sanitizar_codigo_erro,
 )
 from assistente.portas.repositorio import NovaTransacao
@@ -92,6 +93,24 @@ def test_enfileirar_marca_na_fila_e_ignora_ativos(banco):
     assert tarefa.itens == tuple(ids[:3])
 
 
+def test_enfileirar_ignora_transacoes_com_origem(banco):
+    ids = _transacoes(banco, 4)
+    mercado = banco.categorias.obter_por_nome("Mercado").id
+    # Regra/usuario aplicados entre a selecao (aplicacao) e o enfileiramento.
+    banco.transacoes.atualizar_categoria_se_nao_usuario(
+        ids[0], mercado, Origem.REGRA, Estado.CLASSIFICADA
+    )
+    banco.transacoes.atualizar_categoria(ids[1], mercado, Origem.USUARIO, Estado.CLASSIFICADA)
+
+    tarefa_id = banco.fila.enfileirar_lote([*ids, 9999])  # 9999 inexistente: ignorado
+    assert banco.fila.obter_tarefa(tarefa_id).itens == tuple(ids[2:])
+    assert _estados(banco, ids[:2]) == {Estado.CLASSIFICADA}
+    assert _estados(banco, ids[2:]) == {Estado.NA_FILA}
+    assert banco.fila.enfileirar_lote(ids[:2]) is None
+    assert banco.fila.enfileirar(ids[:2]) == []
+    assert banco.fila.contar_tarefas() == 1
+
+
 def test_lote_maximo_e_divisao(banco):
     ids = _transacoes(banco, 23)
     with pytest.raises(ValueError):
@@ -112,7 +131,7 @@ def test_reivindicar_incrementa_tentativas_e_registra_horario(banco, relogio):
     assert tarefa.reivindicada_em == relogio.agora
     assert tarefa.itens == tuple(ids)
     assert banco.fila.reivindicar() is None
-    banco.fila.concluir(tarefa_id)
+    banco.fila.concluir(tarefa)
     assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.CONCLUIDA
 
 
@@ -120,19 +139,21 @@ def test_tres_falhas_com_esperas_e_itens_sem_categoria(banco, relogio):
     ids = _transacoes(banco, 3)
     tarefa_id = banco.fila.enfileirar_lote(ids)
 
-    banco.fila.reivindicar()
-    assert banco.fila.registrar_falha(tarefa_id, "timeout") is StatusTarefa.PENDENTE
+    tarefa = banco.fila.reivindicar()
+    assert banco.fila.registrar_falha(tarefa, "timeout") is StatusTarefa.PENDENTE
     assert banco.fila.obter_tarefa(tarefa_id).erro == "timeout"
     relogio.avancar(seconds=29)
     assert banco.fila.reivindicar() is None
     relogio.avancar(seconds=1)
-    assert banco.fila.reivindicar().tentativas == 2
+    tarefa = banco.fila.reivindicar()
+    assert tarefa.tentativas == 2
 
-    assert banco.fila.registrar_falha(tarefa_id, "http_503") is StatusTarefa.PENDENTE
+    assert banco.fila.registrar_falha(tarefa, "http_503") is StatusTarefa.PENDENTE
     relogio.avancar(seconds=119)
     assert banco.fila.reivindicar() is None
     relogio.avancar(seconds=1)
-    assert banco.fila.reivindicar().tentativas == 3
+    tarefa = banco.fila.reivindicar()
+    assert tarefa.tentativas == 3
 
     # Uma transacao recebeu regra enquanto isso: nao volta para sem_categoria.
     mercado = banco.categorias.obter_por_nome("Mercado").id
@@ -140,7 +161,7 @@ def test_tres_falhas_com_esperas_e_itens_sem_categoria(banco, relogio):
         ids[0], mercado, Origem.REGRA, Estado.CLASSIFICADA
     )
 
-    assert banco.fila.registrar_falha(tarefa_id, "http_503") is StatusTarefa.FALHOU
+    assert banco.fila.registrar_falha(tarefa, "http_503") is StatusTarefa.FALHOU
     tarefa = banco.fila.obter_tarefa(tarefa_id)
     assert tarefa.status is StatusTarefa.FALHOU and tarefa.erro == "http_503"
     assert _estados(banco, ids[1:]) == {Estado.SEM_CATEGORIA}
@@ -155,10 +176,11 @@ def test_tres_falhas_com_esperas_e_itens_sem_categoria(banco, relogio):
 def test_json_invalido_uma_nova_tentativa_depois_revisao(banco):
     ids = _transacoes(banco, 2)
     tarefa_id = banco.fila.enfileirar_lote(ids)
-    banco.fila.reivindicar()
-    assert banco.fila.registrar_json_invalido(tarefa_id) is StatusTarefa.PENDENTE
-    assert banco.fila.reivindicar().falhas_json_invalido == 1
-    assert banco.fila.registrar_json_invalido(tarefa_id) is StatusTarefa.CONCLUIDA
+    tarefa = banco.fila.reivindicar()
+    assert banco.fila.registrar_json_invalido(tarefa) is StatusTarefa.PENDENTE
+    tarefa = banco.fila.reivindicar()
+    assert tarefa.falhas_json_invalido == 1
+    assert banco.fila.registrar_json_invalido(tarefa) is StatusTarefa.CONCLUIDA
     tarefa = banco.fila.obter_tarefa(tarefa_id)
     assert tarefa.status is StatusTarefa.CONCLUIDA
     assert tarefa.erro == "json_invalido" and tarefa.falhas_json_invalido == 2
@@ -197,6 +219,47 @@ def test_recuperar_presas_com_agora_explicito(banco, relogio):
     assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.PENDENTE
 
 
+def test_resultado_de_tarefa_ja_concluida_e_recusado(banco):
+    ids = _transacoes(banco, 2)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+    tarefa = banco.fila.reivindicar()
+    banco.fila.concluir(tarefa)
+    antes = banco.fila.obter_tarefa(tarefa_id)
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.registrar_falha(tarefa, "timeout")
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.registrar_json_invalido(tarefa)
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.concluir(tarefa)
+    assert banco.fila.obter_tarefa(tarefa_id) == antes
+    assert banco.fila.reivindicar() is None
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.concluir(banco.fila.obter_tarefa(tarefa_id))
+
+
+def test_worker_atrasado_apos_recuperar_presa_e_recusado(banco, relogio):
+    ids = _transacoes(banco, 2)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+    atrasada = banco.fila.reivindicar()
+    relogio.avancar(minutes=11)
+    assert banco.fila.recuperar_presas() == 1
+
+    # Ainda pendente (devolvida): o worker antigo nao pode concluir nem falhar.
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.concluir(atrasada)
+    nova = banco.fila.reivindicar()
+    assert nova.id == tarefa_id and nova.tentativas == 2
+    # Reivindicada por outro worker: a reivindicacao antiga continua invalida.
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.registrar_falha(atrasada, "timeout")
+    with pytest.raises(TarefaObsoleta):
+        banco.fila.registrar_json_invalido(atrasada)
+    assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.PROCESSANDO
+    assert _estados(banco, ids) == {Estado.NA_FILA}
+    banco.fila.concluir(nova)
+    assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.CONCLUIDA
+
+
 @pytest.mark.parametrize(
     ("bruto", "esperado"),
     [
@@ -216,8 +279,7 @@ def test_sanitizar_codigo_erro(bruto, esperado):
 
 def test_erro_gravado_sempre_sanitizado(banco):
     tarefa_id = banco.fila.enfileirar_lote(_transacoes(banco, 1))
-    banco.fila.reivindicar()
-    banco.fila.registrar_falha(tarefa_id, "resposta: LOJA 0 valor -1")
+    banco.fila.registrar_falha(banco.fila.reivindicar(), "resposta: LOJA 0 valor -1")
     assert banco.fila.obter_tarefa(tarefa_id).erro == CODIGO_ERRO_INVALIDO
     # Defesa no banco: CHECK recusa texto livre mesmo vindo por fora do adaptador.
     with pytest.raises(sqlite3.IntegrityError):
@@ -250,7 +312,7 @@ def test_duas_threads_nunca_reivindicam_a_mesma_tarefa(caminho, banco):
                 barreira.wait()
                 while (tarefa := proprio.fila.reivindicar()) is not None:
                     obtidas[indice].append(tarefa.id)
-                    proprio.fila.concluir(tarefa.id)
+                    proprio.fila.concluir(tarefa)
         except BaseException as erro:  # pragma: no cover - relatado abaixo
             erros.append(erro)
 
@@ -276,7 +338,7 @@ while not sinal.exists():
     time.sleep(0.01)
 while (tarefa := banco.fila.reivindicar()) is not None:
     print(tarefa.id, flush=True)
-    banco.fila.concluir(tarefa.id)
+    banco.fila.concluir(tarefa)
 banco.fechar()
 """
 

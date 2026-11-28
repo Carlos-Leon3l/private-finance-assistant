@@ -84,3 +84,10 @@ def test_chave_depende_do_segredo(tmp_path):
         chave_b = b.conexao.execute("SELECT chave FROM contas").fetchone()[0]
     assert chave_a != chave_b
     assert len(chave_a) == 64
+
+
+def test_banco_normalizado_na_identidade(banco):
+    a = banco.contas.obter_ou_criar_conta("Itaú", NUMERO_A, None)
+    b = banco.contas.obter_ou_criar_conta("  ITAU ", NUMERO_A, None)
+    assert a.id == b.id
+    assert len(banco.contas.listar_contas()) == 1

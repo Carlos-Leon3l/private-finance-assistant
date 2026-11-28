@@ -224,3 +224,47 @@ def test_abrir_banco_da_config(tmp_path):
     with abrir_banco_da_config(config) as banco:
         assert banco.categorias.listar()
     assert not caminho_segredo(config.db_path).exists()
+
+
+def test_segredo_concorrente_e_unico(tmp_path):
+    import threading
+
+    caminho = tmp_path / "t.db"
+    barreira = threading.Barrier(8)
+    resultados: list[bytes] = []
+
+    def carregar() -> None:
+        barreira.wait()
+        resultados.append(carregar_segredo(caminho))
+
+    threads = [threading.Thread(target=carregar) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert len(resultados) == 8 and len(set(resultados)) == 1
+    assert caminho_segredo(caminho).read_text(encoding="ascii").encode() == resultados[0]
+    assert [p.name for p in tmp_path.iterdir()] == ["t.db.segredo"]
+
+
+def test_segredo_interrompido_nao_deixa_arquivo_vazio(tmp_path, monkeypatch):
+    import assistente.adaptadores.sqlite.conexao as conexao
+
+    caminho = tmp_path / "t.db"
+
+    def falhar(_fd: int) -> None:
+        raise OSError("disco cheio simulado")
+
+    monkeypatch.setattr(conexao.os, "fsync", falhar)
+    with pytest.raises(OSError):
+        carregar_segredo(caminho)
+    assert list(tmp_path.iterdir()) == []
+    monkeypatch.undo()
+    assert carregar_segredo(caminho)
+
+
+def test_segredo_vazio_e_recusado(tmp_path):
+    caminho = tmp_path / "t.db"
+    caminho_segredo(caminho).write_text("")
+    with pytest.raises(RuntimeError):
+        carregar_segredo(caminho)

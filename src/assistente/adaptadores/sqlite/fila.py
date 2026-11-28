@@ -15,9 +15,9 @@ from assistente.portas.fila import (
     TIPO_CLASSIFICACAO,
     StatusTarefa,
     Tarefa,
+    TarefaObsoleta,
     sanitizar_codigo_erro,
 )
-from assistente.portas.repositorio import NaoEncontrado
 
 __all__ = ["FilaSqlite"]
 
@@ -64,6 +64,22 @@ class FilaSqlite:
         )
         return {r[0] for r in linhas}
 
+    def _elegiveis(self, ids: Sequence[int]) -> list[int]:
+        """Ids existentes, sem origem de categoria e fora de tarefas ativas (ordem preservada)."""
+        livres: set[int] = set()
+        for inicio in range(0, len(ids), 500):
+            parte = ids[inicio : inicio + 500]
+            livres |= {
+                r[0]
+                for r in self._conn.execute(
+                    "SELECT id FROM transacoes WHERE origem_categoria IS NULL"
+                    f" AND id IN ({_marcadores(len(parte))})",
+                    tuple(parte),
+                )
+            }
+            livres -= self._ativos_entre(parte)
+        return [i for i in ids if i in livres]
+
     def _criar_tarefa(self, ids: Sequence[int], tipo: str) -> int:
         agora = self._s.agora_texto()
         (tarefa_id,) = self._conn.execute(
@@ -72,15 +88,13 @@ class FilaSqlite:
             " VALUES (?, 'pendente', 0, ?, ?, ?, ?) RETURNING id",
             (tipo, MAX_TENTATIVAS, agora, agora, agora),
         ).fetchone()
-        try:
-            self._conn.executemany(
-                "INSERT INTO tarefa_itens (tarefa_id, transacao_id) VALUES (?, ?)",
-                [(tarefa_id, i) for i in ids],
-            )
-        except sqlite3.IntegrityError:
-            raise NaoEncontrado("transacao inexistente") from None
+        self._conn.executemany(
+            "INSERT INTO tarefa_itens (tarefa_id, transacao_id) VALUES (?, ?)",
+            [(tarefa_id, i) for i in ids],
+        )
         self._conn.execute(
-            f"UPDATE transacoes SET estado = ? WHERE id IN ({_marcadores(len(ids))})",
+            "UPDATE transacoes SET estado = ?"
+            f" WHERE origem_categoria IS NULL AND id IN ({_marcadores(len(ids))})",
             (Estado.NA_FILA.value, *ids),
         )
         return tarefa_id
@@ -92,8 +106,7 @@ class FilaSqlite:
         if len(ids) > TAMANHO_MAXIMO_LOTE:
             raise ValueError(f"lote com mais de {TAMANHO_MAXIMO_LOTE} itens")
         with self._s.transacao():
-            ativos = self._ativos_entre(ids)
-            restantes = [i for i in ids if i not in ativos]
+            restantes = self._elegiveis(ids)
             if not restantes:
                 return None
             return self._criar_tarefa(restantes, tipo)
@@ -102,10 +115,7 @@ class FilaSqlite:
         ids = _validar_ids(transacao_ids)
         criadas: list[int] = []
         with self._s.transacao():
-            ativos: set[int] = set()
-            for inicio in range(0, len(ids), 500):
-                ativos |= self._ativos_entre(ids[inicio : inicio + 500])
-            restantes = [i for i in ids if i not in ativos]
+            restantes = self._elegiveis(ids)
             for inicio in range(0, len(restantes), TAMANHO_MAXIMO_LOTE):
                 lote = restantes[inicio : inicio + TAMANHO_MAXIMO_LOTE]
                 criadas.append(self._criar_tarefa(lote, tipo))
@@ -131,13 +141,22 @@ class FilaSqlite:
 
     # ------------------------------------------------------------- resultados
 
-    def _estado_atual(self, tarefa_id: int) -> sqlite3.Row:
+    def _exigir_reivindicacao(self, tarefa: Tarefa) -> sqlite3.Row:
+        """Confere que `tarefa` ainda esta `processando` com a mesma reivindicacao.
+
+        `tentativas` e incrementado a cada reivindicacao, entao (id, tentativas,
+        reivindicada_em) identifica uma reivindicacao unica. Chamar dentro da transacao.
+        """
+        if tarefa.reivindicada_em is None:
+            raise TarefaObsoleta("tarefa nao foi reivindicada")
         linha = self._conn.execute(
-            "SELECT tentativas, max_tentativas, falhas_json_invalido FROM tarefas WHERE id = ?",
-            (tarefa_id,),
+            "SELECT tentativas, max_tentativas, falhas_json_invalido FROM tarefas"
+            " WHERE id = ? AND status = 'processando' AND tentativas = ?"
+            " AND reivindicada_em = ?",
+            (tarefa.id, tarefa.tentativas, formatar_instante(tarefa.reivindicada_em)),
         ).fetchone()
         if linha is None:
-            raise NaoEncontrado("tarefa inexistente")
+            raise TarefaObsoleta("reivindicacao da tarefa nao vale mais")
         return linha
 
     def _devolver_itens(self, tarefa_ids: Sequence[int], estado: Estado) -> None:
@@ -177,18 +196,20 @@ class FilaSqlite:
             },
         )
 
-    def concluir(self, tarefa_id: int) -> None:
-        cursor = self._conn.execute(
-            "UPDATE tarefas SET status = 'concluida', erro = NULL, atualizada_em = ? WHERE id = ?",
-            (self._s.agora_texto(), tarefa_id),
-        )
-        if cursor.rowcount == 0:
-            raise NaoEncontrado("tarefa inexistente")
-
-    def registrar_falha(self, tarefa_id: int, codigo: str) -> StatusTarefa:
-        codigo_seguro = sanitizar_codigo_erro(codigo)
+    def concluir(self, tarefa: Tarefa) -> None:
         with self._s.transacao():
-            atual = self._estado_atual(tarefa_id)
+            self._exigir_reivindicacao(tarefa)
+            self._conn.execute(
+                "UPDATE tarefas SET status = 'concluida', erro = NULL, atualizada_em = ?"
+                " WHERE id = ?",
+                (self._s.agora_texto(), tarefa.id),
+            )
+
+    def registrar_falha(self, tarefa: Tarefa, codigo: str) -> StatusTarefa:
+        codigo_seguro = sanitizar_codigo_erro(codigo)
+        tarefa_id = tarefa.id
+        with self._s.transacao():
+            atual = self._exigir_reivindicacao(tarefa)
             tentativas = atual["tentativas"]
             if tentativas >= atual["max_tentativas"]:
                 self._falhar([tarefa_id], codigo_seguro)
@@ -199,9 +220,10 @@ class FilaSqlite:
             )
             return StatusTarefa.PENDENTE
 
-    def registrar_json_invalido(self, tarefa_id: int) -> StatusTarefa:
+    def registrar_json_invalido(self, tarefa: Tarefa) -> StatusTarefa:
+        tarefa_id = tarefa.id
         with self._s.transacao():
-            atual = self._estado_atual(tarefa_id)
+            atual = self._exigir_reivindicacao(tarefa)
             falhas = atual["falhas_json_invalido"] + 1
             sem_tentativas = atual["tentativas"] >= atual["max_tentativas"]
             if falhas >= LIMITE_JSON_INVALIDO or sem_tentativas:

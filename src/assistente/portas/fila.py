@@ -34,6 +34,7 @@ __all__ = [
     "Fila",
     "StatusTarefa",
     "Tarefa",
+    "TarefaObsoleta",
     "sanitizar_codigo_erro",
 ]
 
@@ -57,6 +58,12 @@ class StatusTarefa(StrEnum):
 
 
 STATUS_ATIVOS: tuple[StatusTarefa, ...] = (StatusTarefa.PENDENTE, StatusTarefa.PROCESSANDO)
+
+
+class TarefaObsoleta(RuntimeError):
+    """A reivindicacao informada nao vale mais (tarefa ja concluida/falhou, devolvida por
+    `recuperar_presas` ou reivindicada de novo por outro worker). Nada foi alterado;
+    o worker deve descartar o resultado."""
 
 
 def sanitizar_codigo_erro(codigo: str) -> str:
@@ -91,31 +98,37 @@ class Tarefa:
 
 
 class Fila(Protocol):
+    """Os metodos de resultado (`concluir`, `registrar_falha`, `registrar_json_invalido`)
+    recebem a `Tarefa` devolvida por `reivindicar`: so agem se ela ainda estiver
+    `processando` com a MESMA reivindicacao (`tentativas` + `reivindicada_em`);
+    caso contrario levantam `TarefaObsoleta` sem alterar nada."""
+
     def enfileirar_lote(
         self, transacao_ids: Iterable[int], tipo: str = TIPO_CLASSIFICACAO
     ) -> int | None:
         """Cria UMA tarefa (ate `TAMANHO_MAXIMO_LOTE` itens) e marca as transacoes `na_fila`.
 
-        Ids ja presentes em tarefa `pendente`/`processando` sao ignorados; se nao
-        sobrar nenhum, nada e criado e devolve None.
+        So entram transacoes existentes com `origem_categoria IS NULL` e que nao estejam
+        em tarefa `pendente`/`processando`; as demais sao ignoradas (estado inalterado).
+        Se nao sobrar nenhuma, nada e criado e devolve None.
         """
         ...
 
     def enfileirar(self, transacao_ids: Iterable[int], tipo: str = TIPO_CLASSIFICACAO) -> list[int]:
-        """Divide em lotes de ate `TAMANHO_MAXIMO_LOTE`; devolve os ids das tarefas criadas."""
+        """Como `enfileirar_lote`, em lotes de ate `TAMANHO_MAXIMO_LOTE`; devolve as tarefas."""
         ...
 
     def reivindicar(self) -> Tarefa | None:
         """Reivindica atomicamente a proxima tarefa `pendente` cujo horario ja chegou."""
         ...
 
-    def concluir(self, tarefa_id: int) -> None: ...
+    def concluir(self, tarefa: Tarefa) -> None: ...
 
-    def registrar_falha(self, tarefa_id: int, codigo: str) -> StatusTarefa:
+    def registrar_falha(self, tarefa: Tarefa, codigo: str) -> StatusTarefa:
         """Falha transitoria (rede/timeout/5xx): agenda nova tentativa ou marca `falhou`."""
         ...
 
-    def registrar_json_invalido(self, tarefa_id: int) -> StatusTarefa:
+    def registrar_json_invalido(self, tarefa: Tarefa) -> StatusTarefa:
         """Resposta da IA sem JSON valido: 1 nova tentativa; na 2a, itens -> `pendente_revisao`."""
         ...
 

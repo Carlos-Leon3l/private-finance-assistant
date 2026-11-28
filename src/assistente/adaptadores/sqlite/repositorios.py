@@ -32,6 +32,7 @@ from assistente.portas.repositorio import (
     CategoriaProtegida,
     Conta,
     ContadoresImportacao,
+    ErroRepositorio,
     FiltroTransacoes,
     Importacao,
     ImportacaoDuplicada,
@@ -41,6 +42,7 @@ from assistente.portas.repositorio import (
     RegraDuplicada,
     SaldoInformado,
     TransacaoRegistro,
+    ViolacaoIntegridade,
 )
 
 __all__ = [
@@ -58,6 +60,27 @@ __all__ = [
 SEED_CATEGORIAS = "categorias_padrao_v1"
 TAMANHO_MAXIMO_NOME_CATEGORIA = 60
 _LOTE_IN = 500
+
+
+_APELIDO_USADO = "apelido ja usado por outra conta"
+_NOME_USADO = "ja existe categoria com esse nome"
+_UNICIDADE = ("SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY")
+
+
+def _traduzir(
+    erro: sqlite3.IntegrityError,
+    *,
+    unico: ErroRepositorio | None = None,
+    fk: ErroRepositorio | None = None,
+) -> ErroRepositorio:
+    """Mapeia so UNIQUE -> `unico` e FOREIGN KEY -> `fk`; o resto (CHECK, NOT NULL, ...)
+    vira `ViolacaoIntegridade` generica, sem o texto do SQLite (que pode citar valores)."""
+    nome = getattr(erro, "sqlite_errorname", "")
+    if unico is not None and nome in _UNICIDADE:
+        return unico
+    if fk is not None and nome == "SQLITE_CONSTRAINT_FOREIGNKEY":
+        return fk
+    return ViolacaoIntegridade("violacao de integridade do banco")
 
 
 def _marcadores(n: int) -> str:
@@ -127,8 +150,8 @@ class ContasSqlite:
                 " VALUES (?, ?, ?, ?, ?) ON CONFLICT (chave) DO NOTHING",
                 (chave, banco, mascarado, apelido, self._s.agora_texto()),
             )
-        except sqlite3.IntegrityError:
-            raise ApelidoDuplicado("apelido ja usado por outra conta") from None
+        except sqlite3.IntegrityError as erro:
+            raise _traduzir(erro, unico=ApelidoDuplicado(_APELIDO_USADO)) from None
 
     def obter_ou_criar_conta(
         self, banco: str, numero_completo: str | None, apelido: str | None
@@ -148,7 +171,7 @@ class ContasSqlite:
                 self._inserir(chave, banco_limpo, None, apelido_limpo)
                 return self._montar(self._por("chave", chave))
 
-            chave = self._chave(f"{banco_limpo.upper()}|{numero}")
+            chave = self._chave(f"{normalizar_para_hash_v1(banco_limpo)}|{numero}")
             digitos = re.sub(r"\D", "", numero)
             self._inserir(chave, banco_limpo, digitos[-4:] or None, apelido_limpo)
             conta = self._montar(self._por("chave", chave))
@@ -157,8 +180,8 @@ class ContasSqlite:
                     self._s.conn.execute(
                         "UPDATE contas SET apelido = ? WHERE id = ?", (apelido_limpo, conta.id)
                     )
-                except sqlite3.IntegrityError:
-                    raise ApelidoDuplicado("apelido ja usado por outra conta") from None
+                except sqlite3.IntegrityError as erro:
+                    raise _traduzir(erro, unico=ApelidoDuplicado(_APELIDO_USADO)) from None
                 conta = self._montar(self._por("id", conta.id))
             return conta
 
@@ -232,29 +255,34 @@ class ImportacoesSqlite:
                     ),
                 ).fetchone()
             except sqlite3.IntegrityError as erro:
-                if "UNIQUE" in str(erro):
-                    raise ImportacaoDuplicada("arquivo ja importado") from None
-                raise NaoEncontrado("conta inexistente") from None
+                raise _traduzir(
+                    erro,
+                    unico=ImportacaoDuplicada("arquivo ja importado"),
+                    fk=NaoEncontrado("conta inexistente"),
+                ) from None
         return self._montar(linha)
 
     def atualizar_contadores(
         self, importacao_id: int, contadores: ContadoresImportacao
     ) -> Importacao:
         c = contadores
-        linha = self._s.conn.execute(
-            "UPDATE importacoes SET total = ?, novas = ?, duplicadas = ?,"
-            " possiveis_duplicatas = ?, classificadas_por_regra = ?, enfileiradas = ?"
-            f" WHERE id = ? RETURNING {_COLUNAS_IMPORTACAO}",
-            (
-                c.total,
-                c.novas,
-                c.duplicadas,
-                c.possiveis_duplicatas,
-                c.classificadas_por_regra,
-                c.enfileiradas,
-                importacao_id,
-            ),
-        ).fetchone()
+        try:
+            linha = self._s.conn.execute(
+                "UPDATE importacoes SET total = ?, novas = ?, duplicadas = ?,"
+                " possiveis_duplicatas = ?, classificadas_por_regra = ?, enfileiradas = ?"
+                f" WHERE id = ? RETURNING {_COLUNAS_IMPORTACAO}",
+                (
+                    c.total,
+                    c.novas,
+                    c.duplicadas,
+                    c.possiveis_duplicatas,
+                    c.classificadas_por_regra,
+                    c.enfileiradas,
+                    importacao_id,
+                ),
+            ).fetchone()
+        except sqlite3.IntegrityError as erro:
+            raise _traduzir(erro) from None
         if linha is None:
             raise NaoEncontrado("importacao inexistente")
         return self._montar(linha)
@@ -285,8 +313,8 @@ class ImportacoesSqlite:
                 " ON CONFLICT DO NOTHING",
                 (importacao_id, transacao_id),
             )
-        except sqlite3.IntegrityError:
-            raise NaoEncontrado("importacao ou transacao inexistente") from None
+        except sqlite3.IntegrityError as erro:
+            raise _traduzir(erro, fk=NaoEncontrado("importacao ou transacao inexistente")) from None
 
     def excluir_importacao(self, importacao_id: int) -> int:
         conn = self._s.conn
@@ -376,8 +404,8 @@ class TransacoesSqlite:
                         self._s.agora_texto(),
                     ),
                 ).fetchone()
-            except sqlite3.IntegrityError:
-                raise NaoEncontrado("conta ou importacao inexistente") from None
+            except sqlite3.IntegrityError as erro:
+                raise _traduzir(erro, fk=NaoEncontrado("conta ou importacao inexistente")) from None
             if linha is not None:
                 return linha[0], True
             (existente,) = conn.execute(
@@ -510,8 +538,8 @@ class TransacoesSqlite:
                     transacao_id,
                 ),
             )
-        except sqlite3.IntegrityError:
-            raise NaoEncontrado("categoria inexistente") from None
+        except sqlite3.IntegrityError as erro:
+            raise _traduzir(erro, fk=NaoEncontrado("categoria inexistente")) from None
         return cursor.rowcount == 1
 
     def atualizar_categoria_condicional(
@@ -646,8 +674,8 @@ class CategoriasSqlite:
                     f" protegida) VALUES (?, ?, ?, 0, 1, 0) RETURNING {_COLUNAS_CATEGORIA}",
                     (limpo, normalizado, tipo_valido.value),
                 ).fetchone()
-            except sqlite3.IntegrityError:
-                raise NomeDuplicado("ja existe categoria com esse nome") from None
+            except sqlite3.IntegrityError as erro:
+                raise _traduzir(erro, unico=NomeDuplicado(_NOME_USADO)) from None
         return self._montar(linha)
 
     def renomear(self, categoria_id: int, nome: str) -> Categoria:
@@ -659,8 +687,8 @@ class CategoriasSqlite:
                     "UPDATE categorias SET nome = ?, nome_normalizado = ? WHERE id = ?",
                     (limpo, normalizado, categoria_id),
                 )
-            except sqlite3.IntegrityError:
-                raise NomeDuplicado("ja existe categoria com esse nome") from None
+            except sqlite3.IntegrityError as erro:
+                raise _traduzir(erro, unico=NomeDuplicado(_NOME_USADO)) from None
             return self._exigir(categoria_id)
 
     def ativar(self, categoria_id: int) -> Categoria:
@@ -745,8 +773,10 @@ class RegrasSqlite:
                     f" atualizada_em) VALUES (?, ?, ?, 1, ?, ?) RETURNING {_COLUNAS_REGRA}",
                     (p, s, categoria_id, agora, agora),
                 ).fetchone()
-            except sqlite3.IntegrityError:
-                raise RegraDuplicada("ja existe regra com esse padrao e sinal") from None
+            except sqlite3.IntegrityError as erro:
+                raise _traduzir(
+                    erro, unico=RegraDuplicada("ja existe regra com esse padrao e sinal")
+                ) from None
         return self._montar(linha)
 
     def criar_ou_atualizar(self, padrao: str, sinal: Sinal, categoria_id: int) -> Regra:
@@ -820,8 +850,8 @@ class SaldosSqlite:
                 " VALUES (?, ?, ?, ?) RETURNING id, conta_id, importacao_id, data, valor_centavos",
                 (conta_id, importacao_id, _exigir_data(data), _exigir_centavos(valor_centavos)),
             ).fetchone()
-        except sqlite3.IntegrityError:
-            raise NaoEncontrado("conta ou importacao inexistente") from None
+        except sqlite3.IntegrityError as erro:
+            raise _traduzir(erro, fk=NaoEncontrado("conta ou importacao inexistente")) from None
         return self._montar(linha)
 
     def ultimo_saldo_ate(self, conta_id: int, data: date) -> SaldoInformado | None:

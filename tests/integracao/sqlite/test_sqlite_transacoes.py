@@ -13,6 +13,7 @@ from assistente.portas.repositorio import (
     ImportacaoDuplicada,
     NaoEncontrado,
     NovaTransacao,
+    ViolacaoIntegridade,
 )
 
 
@@ -322,3 +323,17 @@ def test_ultimo_saldo_ate(banco, conta_id):
     assert banco.saldos.ultimo_saldo_ate(conta_id, date(2026, 3, 31)).valor_centavos == 2000
     with pytest.raises(NaoEncontrado):
         banco.saldos.inserir_saldo(9999, imp, date(2026, 3, 1), 1)
+
+
+def test_violacao_de_check_nao_vira_nao_encontrado(banco, conta_id):
+    imp = banco.importacoes.criar_importacao(conta_id, "ofx", "arq-check")
+    with pytest.raises(ViolacaoIntegridade) as erro:
+        banco.importacoes.atualizar_contadores(imp.id, ContadoresImportacao(total=-98765))
+    assert not isinstance(erro.value, NaoEncontrado)
+    assert "98765" not in str(erro.value)
+    with pytest.raises(ViolacaoIntegridade):
+        banco.importacoes.criar_importacao(
+            conta_id, "ofx", "arq-check-2", ContadoresImportacao(novas=-1)
+        )
+    with pytest.raises(NaoEncontrado):
+        banco.importacoes.criar_importacao(9999, "ofx", "arq-check-3")

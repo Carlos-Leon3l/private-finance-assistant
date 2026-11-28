@@ -48,6 +48,7 @@ __all__ = [
     "SaldoInformado",
     "TransacaoRegistro",
     "UnidadeDeTrabalho",
+    "ViolacaoIntegridade",
 ]
 
 Formato = Literal["ofx", "csv"]
@@ -105,6 +106,10 @@ class CategoriaProtegida(Invalido):
 
 class CategoriaInvalida(Invalido):
     """Nome/tipo de categoria invalido ou destino de `mover_para` invalido."""
+
+
+class ViolacaoIntegridade(Invalido):
+    """Restricao do banco violada (CHECK, NOT NULL, ...); a mensagem nunca traz valores."""
 
 
 # --------------------------------------------------------------------- registros
