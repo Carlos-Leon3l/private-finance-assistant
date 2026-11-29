@@ -1,0 +1,52 @@
+/**
+ * Chaves de cache estaveis, como dados (arrays simples), sem framework.
+ * O primeiro elemento e sempre a "raiz": invalidar `["resumo"]` alcanca todo `["resumo", mes]`.
+ */
+import type { ConsultaTarefas, FiltrosTransacoes } from "../api/endpoints";
+
+export const RAIZES = [
+  "saude",
+  "meses",
+  "resumo",
+  "transacoes",
+  "categorias",
+  "regras",
+  "contas",
+  "perfis",
+  "importacoes",
+  "tarefas",
+] as const;
+
+export type Raiz = (typeof RAIZES)[number];
+
+/** Remove `undefined`, `null` e texto vazio e ordena as chaves: filtros iguais, chave igual. */
+export function normalizarFiltros<T extends object>(filtros: T): Partial<T> {
+  const saida: Record<string, unknown> = {};
+  for (const chave of Object.keys(filtros).sort()) {
+    const valor = (filtros as Record<string, unknown>)[chave];
+    if (valor !== undefined && valor !== null && valor !== "") {
+      saida[chave] = valor;
+    }
+  }
+  return saida as Partial<T>;
+}
+
+export const chaves = {
+  saude: () => ["saude"] as const,
+  meses: () => ["meses"] as const,
+  resumo: (mes: string) => ["resumo", mes] as const,
+  transacoes: (filtros: FiltrosTransacoes = {}) =>
+    ["transacoes", normalizarFiltros(filtros)] as const,
+  categorias: (incluirInativas = false) =>
+    ["categorias", { incluir_inativas: incluirInativas }] as const,
+  regras: () => ["regras"] as const,
+  contas: () => ["contas"] as const,
+  perfis: () => ["perfis"] as const,
+  importacoes: () => ["importacoes"] as const,
+  tarefas: (consulta: ConsultaTarefas = {}) => ["tarefas", normalizarFiltros(consulta)] as const,
+} as const;
+
+/** Chave-prefixo de uma raiz (para invalidar todas as variantes). */
+export function chaveRaiz(raiz: Raiz): readonly [Raiz] {
+  return [raiz];
+}

@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  chaves,
+  chavesInvalidadas,
+  haTarefasAtivas,
+  INTERVALO_SAUDE_MS,
+  INTERVALO_TAREFAS_MS,
+  INVALIDACOES,
+  intervaloSaude,
+  intervaloTarefas,
+  type Mutacao,
+  RAIZES,
+  type StatusTarefa,
+} from "../../src/nucleo";
+
+describe("chaves de cache", () => {
+  it("sao estaveis e comecam pela raiz", () => {
+    expect(chaves.resumo("2026-03")).toEqual(["resumo", "2026-03"]);
+    expect(chaves.saude()).toEqual(["saude"]);
+    expect(chaves.categorias()).toEqual(["categorias", { incluir_inativas: false }]);
+    for (const raiz of RAIZES) {
+      expect(raiz).toMatch(/^[a-z]+$/);
+    }
+  });
+
+  it("filtros equivalentes geram a mesma chave (sem vazios, ordem fixa)", () => {
+    const a = chaves.transacoes({ mes: "2026-03", busca: "", categoria_id: null, sinal: "debito" });
+    const b = chaves.transacoes({ sinal: "debito", mes: "2026-03" });
+    expect(a).toEqual(b);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(chaves.transacoes()).toEqual(["transacoes", {}]);
+  });
+});
+
+describe("regras de invalidacao", () => {
+  const conjunto = (m: Mutacao) => new Set(INVALIDACOES[m]);
+
+  it("corrigir transacao invalida resumo, meses e transacoes", () => {
+    expect(conjunto("corrigir_transacao")).toEqual(
+      new Set(["resumo", "meses", "transacoes", "regras"]),
+    );
+    expect(chavesInvalidadas("corrigir_transacao")).toContainEqual(["resumo"]);
+  });
+
+  it("importar e desfazer invalidam resumo, meses, transacoes, importacoes, tarefas e contas", () => {
+    for (const m of ["importar", "desfazer_importacao"] as const) {
+      for (const raiz of ["resumo", "meses", "transacoes", "importacoes", "tarefas", "contas"]) {
+        expect(conjunto(m).has(raiz as never), `${m} -> ${raiz}`).toBe(true);
+      }
+    }
+  });
+
+  it("mudar categoria/regra invalida categorias, regras, resumo, meses e transacoes", () => {
+    const m: Mutacao[] = [
+      "criar_categoria",
+      "atualizar_categoria",
+      "excluir_categoria",
+      "atualizar_regra",
+      "excluir_regra",
+    ];
+    for (const mutacao of m) {
+      expect(conjunto(mutacao)).toEqual(
+        new Set(["categorias", "regras", "resumo", "meses", "transacoes"]),
+      );
+    }
+  });
+
+  it("toda raiz invalidada existe e cada chave e um prefixo de 1 elemento", () => {
+    for (const mutacao of Object.keys(INVALIDACOES) as Mutacao[]) {
+      for (const chave of chavesInvalidadas(mutacao)) {
+        expect(chave).toHaveLength(1);
+        expect(RAIZES).toContain(chave[0]);
+      }
+    }
+  });
+});
+
+describe("politica de polling", () => {
+  const t = (status: StatusTarefa) => ({ status });
+
+  it("tarefas: 3 s enquanto houver pendente/processando, senao para", () => {
+    expect(intervaloTarefas([t("pendente")])).toBe(INTERVALO_TAREFAS_MS);
+    expect(intervaloTarefas([t("concluida"), t("processando")])).toBe(3_000);
+    expect(intervaloTarefas([t("concluida"), t("falhou")])).toBe(false);
+    expect(intervaloTarefas([])).toBe(false);
+    expect(intervaloTarefas(undefined)).toBe(false);
+    expect(haTarefasAtivas([t("falhou")])).toBe(false);
+  });
+
+  it("saude: 30 s; 3 s enquanto houver fila", () => {
+    expect(intervaloSaude(undefined)).toBe(INTERVALO_SAUDE_MS);
+    expect(intervaloSaude({ tarefas_pendentes: 0 })).toBe(30_000);
+    expect(intervaloSaude({ tarefas_pendentes: 4 })).toBe(3_000);
+  });
+});
