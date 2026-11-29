@@ -20,6 +20,34 @@ export {
   validarBaseApi,
 } from "./api/cliente";
 export {
+  type AtualizacaoCategoria,
+  type Categoria,
+  type ConsultaTarefas,
+  type ConsultaTransacoes,
+  type Conta,
+  type Correcao,
+  type CorrecaoEntrada,
+  criarEndpoints,
+  type Endpoints,
+  type EntradaImportacao,
+  type FiltrosTransacoes,
+  type Importacao,
+  type Mes,
+  montarConsulta,
+  type NovaCategoria,
+  type OpcoesEndpoint,
+  type PaginaTransacoes,
+  type Perfis,
+  type Regra,
+  type Reprocessamento,
+  type Resumo,
+  type ResumoImportacao,
+  type Saude,
+  type StatusTarefa,
+  type Tarefa,
+  type Transacao,
+} from "./api/endpoints";
+export {
   compararDatasCivis,
   type DataCivil,
   dataCivilParaIso,
@@ -38,6 +66,22 @@ export {
   formatarCentavosCompacto,
   paraCentavosInteiros,
 } from "./dominio/dinheiro";
+export { chaveRaiz, chaves, normalizarFiltros, RAIZES, type Raiz } from "./estado/chaves";
+export {
+  chavesInvalidadas,
+  type Evento,
+  filaConcluiu,
+  type Gatilho,
+  INVALIDACOES,
+  type Mutacao,
+} from "./estado/invalidacao";
+export {
+  haTarefasAtivas,
+  INTERVALO_SAUDE_MS,
+  INTERVALO_TAREFAS_MS,
+  intervaloSaude,
+  intervaloTarefas,
+} from "./estado/polling";
 export {
   type ArmazenamentoTema,
   CHAVE_TEMA,

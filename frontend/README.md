@@ -14,16 +14,34 @@ npm run dev        # http://127.0.0.1:5173 (proxy /api -> http://127.0.0.1:8000)
 A API precisa estar rodando em `127.0.0.1:8000` (veja `backend/`). Abra o site por
 `127.0.0.1`, não por outro IP: a API recusa outras origens.
 
-| Comando              | O que faz                                          |
-| -------------------- | -------------------------------------------------- |
-| `npm run check`      | `tsc --noEmit` + `biome check` (lint e formatação) |
-| `npm test`           | Vitest (núcleo, componentes, MSW, axe)             |
-| `npm run test:watch` | Vitest em modo observação                          |
-| `npm run build`      | tipos + build de produção em `dist/`               |
-| `npm run preview`    | serve o `dist/` em `127.0.0.1:4173`                |
+| Comando                        | O que faz                                                    |
+| ------------------------------ | ------------------------------------------------------------ |
+| `npm run check`                | contrato (`gerar:api -- --check`) + `tsc --noEmit` + `biome` |
+| `npm test`                     | Vitest (núcleo, componentes, hooks, MSW, axe)                |
+| `npm run test:watch`           | Vitest em modo observação                                    |
+| `npm run build`                | tipos + build de produção em `dist/`                         |
+| `npm run preview`              | serve o `dist/` em `127.0.0.1:4173`                          |
+| `npm run gerar:api`            | gera `src/nucleo/api/schema.d.ts` a partir de `openapi.json` |
+| `npm run gerar:api -- --check` | falha se `schema.d.ts` estiver desatualizado                 |
 
 `npx biome check --write .` corrige a formatação. O pre-commit da raiz roda `check` e
 `test` só quando algo em `frontend/` muda.
+
+## Contrato com o backend
+
+`openapi.json` é gerado pelo backend sem subir servidor; `schema.d.ts` é gerado dele
+(`openapi-typescript`, saída determinística, ignorado pelo Biome). Ao mudar uma rota:
+
+```sh
+cd backend  && .venv/Scripts/python scripts/exportar_openapi.py   # atualiza frontend/openapi.json
+cd frontend && npm run gerar:api                                   # atualiza schema.d.ts
+```
+
+Comite os dois arquivos. `exportar_openapi.py --verificar` e `npm run gerar:api -- --check`
+(dentro de `npm run check`) falham se algum estiver velho. As funções de
+`nucleo/api/endpoints.ts` usam esses tipos: mudança incompatível quebra o `tsc`.
+Chaves de cache, invalidação e polling ficam em `nucleo/estado/` (dados puros); os hooks
+de `ui/hooks/` só adaptam isso ao TanStack Query.
 
 ## Camadas
 
