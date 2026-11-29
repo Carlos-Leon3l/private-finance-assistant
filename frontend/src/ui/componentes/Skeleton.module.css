@@ -1,0 +1,31 @@
+.skeleton {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  background: var(--cor-superficie-3);
+  animation: pulsar 1.6s ease-in-out infinite;
+}
+
+.linha {
+  border-radius: var(--raio-1);
+}
+
+.bloco {
+  border-radius: var(--raio-2);
+}
+
+.circulo {
+  border-radius: 50%;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

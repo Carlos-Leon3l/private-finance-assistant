@@ -1,0 +1,135 @@
+.camada {
+  position: fixed;
+  inset: 0;
+  z-index: var(--camada-folha);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.veu {
+  position: absolute;
+  inset: 0;
+  background: var(--cor-veu);
+  animation: aparecer var(--duracao-media) var(--curva-saida);
+}
+
+.folha {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(88dvh, 100%);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  border-radius: var(--raio-3) var(--raio-3) 0 0;
+  box-shadow: var(--sombra-3);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: subir var(--duracao-lenta) var(--curva-saida);
+}
+
+.folha:focus {
+  outline: none;
+}
+
+.alca {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-borda-forte);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4) var(--espaco-2);
+}
+
+.titulo {
+  font-size: var(--texto-xl);
+}
+
+.descricao {
+  margin-top: var(--espaco-1);
+  color: var(--cor-texto-suave);
+  font-size: var(--texto-sm);
+}
+
+.fechar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--alvo-toque);
+  height: var(--alvo-toque);
+  margin: calc(var(--espaco-2) * -1) calc(var(--espaco-2) * -1) 0 0;
+  border: 0;
+  border-radius: var(--raio-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.fechar:hover {
+  background: var(--cor-superficie-2);
+}
+
+.corpo {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--espaco-2) var(--espaco-4) var(--espaco-4);
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+}
+
+@media (min-width: 1024px) {
+  .camada {
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+
+  .folha {
+    width: min(440px, 100%);
+    max-height: none;
+    border-radius: 0;
+    animation-name: entrarLado;
+  }
+
+  .alca {
+    display: none;
+  }
+
+  .cabecalho {
+    padding-top: var(--espaco-5);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes entrarLado {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

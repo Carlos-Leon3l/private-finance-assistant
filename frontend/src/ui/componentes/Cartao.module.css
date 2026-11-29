@@ -1,0 +1,90 @@
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 0;
+  padding: var(--espaco-4);
+  background: var(--cor-superficie-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+@media (min-width: 768px) {
+  .cartao {
+    padding: var(--espaco-5);
+  }
+}
+
+.cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  flex-wrap: wrap;
+}
+
+.titulo {
+  font-size: var(--texto-lg);
+}
+
+/* --- CartaoMetrica --- */
+
+.metrica {
+  gap: var(--espaco-2);
+}
+
+.rotulo {
+  font-family: var(--fonte-texto);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  letter-spacing: var(--tracking-rotulo);
+  color: var(--cor-texto-suave);
+}
+
+.valor {
+  font-family: var(--fonte-numero);
+  font-size: var(--texto-3xl);
+  font-weight: var(--peso-numero);
+  line-height: var(--altura-linha-numero);
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+}
+
+.heroi .valor {
+  font-size: var(--texto-display);
+}
+
+.valorSaida {
+  color: var(--cor-saida);
+}
+
+.rodape {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.variacao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.variacaoEntrada {
+  color: var(--cor-entrada);
+}
+
+.variacaoSaida {
+  color: var(--cor-saida);
+}
+
+.variacaoNeutra {
+  color: var(--cor-texto-suave);
+}

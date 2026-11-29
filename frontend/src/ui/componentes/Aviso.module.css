@@ -1,0 +1,119 @@
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-2);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-left-width: 4px;
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+}
+
+.icone {
+  flex: none;
+  margin-top: 0.1em;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.info {
+  border-left-color: var(--cor-texto-suave);
+}
+
+.info .icone {
+  color: var(--cor-texto-suave);
+}
+
+.sucesso {
+  border-left-color: var(--cor-entrada);
+  background: var(--cor-entrada-fundo);
+}
+
+.sucesso .icone {
+  color: var(--cor-entrada);
+}
+
+.alerta {
+  border-left-color: var(--cor-alerta);
+  background: var(--cor-alerta-fundo);
+}
+
+.alerta .icone {
+  color: var(--cor-alerta);
+}
+
+.erro {
+  border-left-color: var(--cor-saida);
+  background: var(--cor-saida-fundo);
+}
+
+.erro .icone {
+  color: var(--cor-saida);
+}
+
+.fechar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--alvo-toque);
+  height: var(--alvo-toque);
+  margin: calc(var(--espaco-3) * -1) calc(var(--espaco-3) * -1) calc(var(--espaco-3) * -1) 0;
+  border: 0;
+  border-radius: var(--raio-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.fechar:hover {
+  background: var(--cor-superficie-2);
+}
+
+.flutuante {
+  position: fixed;
+  z-index: var(--camada-aviso);
+  left: var(--margem-tela);
+  right: var(--margem-tela);
+  bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom) + var(--espaco-3));
+  box-shadow: var(--sombra-3);
+  animation: entrar var(--duracao-media) var(--curva-saida);
+}
+
+@media (min-width: 768px) {
+  .flutuante {
+    left: auto;
+    right: var(--espaco-5);
+    bottom: var(--espaco-5);
+    width: min(24rem, calc(100vw - 2 * var(--espaco-5)));
+  }
+}
+
+.regiaoBanner:empty {
+  display: none;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  max-width: none;
+  padding: var(--espaco-2) var(--margem-tela);
+  background: var(--cor-alerta-fundo);
+  color: var(--cor-alerta);
+  font-size: var(--texto-sm);
+  border-bottom: var(--borda-fina) solid var(--cor-alerta);
+}
+
+.banner svg {
+  flex: none;
+}
+
+@keyframes entrar {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}

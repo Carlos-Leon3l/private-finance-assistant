@@ -1,0 +1,105 @@
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  min-width: var(--alvo-toque);
+  padding: 0 var(--espaco-4);
+  border: var(--borda-fina) solid transparent;
+  border-radius: var(--raio-2);
+  font-family: var(--fonte-texto);
+  font-size: var(--texto-md);
+  font-weight: var(--peso-forte);
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-rapida) var(--curva-saida),
+    border-color var(--duracao-rapida) var(--curva-saida),
+    transform var(--duracao-rapida) var(--curva-saida);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.botao:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.botao:disabled {
+  cursor: not-allowed;
+}
+
+.botao:disabled:not([aria-busy]) {
+  opacity: 0.55;
+}
+
+.largo {
+  width: 100%;
+}
+
+.rotulo {
+  white-space: nowrap;
+}
+
+.primario {
+  background: var(--cor-acento);
+  color: var(--cor-acento-texto);
+}
+
+.primario:hover:not(:disabled) {
+  background: var(--cor-acento-forte);
+}
+
+.secundario {
+  background: var(--cor-superficie-1);
+  border-color: var(--cor-borda-forte);
+  color: var(--cor-texto);
+}
+
+.secundario:hover:not(:disabled) {
+  background: var(--cor-superficie-2);
+}
+
+.perigo {
+  background: var(--cor-saida-fundo);
+  border-color: var(--cor-saida);
+  color: var(--cor-saida);
+}
+
+.perigo:hover:not(:disabled) {
+  background: var(--cor-superficie-1);
+}
+
+.fantasma {
+  background: transparent;
+  color: var(--cor-texto);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.fantasma:hover:not(:disabled) {
+  background: var(--cor-superficie-2);
+}
+
+.giro {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .giro {
+    animation: none;
+    border-right-color: currentColor;
+    border-style: dotted;
+  }
+}

@@ -1,0 +1,281 @@
+/*
+ * Celular primeiro: cabecalho no topo, conteudo, barra de destinos fixa embaixo.
+ * >= 768 px: trilho lateral (icone + rotulo curto). >= 1024 px: barra lateral larga.
+ */
+.casca {
+  min-height: 100dvh;
+}
+
+.pular {
+  position: absolute;
+  top: var(--espaco-2);
+  left: var(--espaco-2);
+  z-index: calc(var(--camada-folha) + 1);
+  padding: var(--espaco-2) var(--espaco-4);
+  background: var(--cor-acento);
+  color: var(--cor-acento-texto);
+  border-radius: var(--raio-2);
+  font-weight: var(--peso-forte);
+  transform: translateY(-200%);
+}
+
+.pular:focus {
+  transform: none;
+}
+
+.cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: var(--camada-navegacao);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  min-height: 56px;
+  padding: var(--espaco-2) var(--margem-tela);
+  padding-top: max(var(--espaco-2), env(safe-area-inset-top));
+  background: var(--cor-fundo);
+  border-bottom: var(--borda-fina) solid var(--cor-borda);
+}
+
+.marca {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.marcaNome {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-titulo);
+  letter-spacing: var(--tracking-titulo);
+}
+
+.marcaSub {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+  letter-spacing: var(--tracking-rotulo);
+}
+
+.ferramentas {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.ferramentas > :first-child {
+  min-width: 0;
+}
+
+.botaoTema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  flex: none;
+  min-width: var(--alvo-toque);
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  border: var(--borda-fina) solid transparent;
+  border-radius: var(--raio-2);
+  background: transparent;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.botaoTema:hover {
+  background: var(--cor-superficie-2);
+}
+
+/* No celular so o icone aparece; o nome continua para leitores de tela. */
+@media (max-width: 767px) {
+  .rotuloBotaoTema {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 768px) {
+  .botaoTema {
+    padding: 0 var(--espaco-3);
+    border-color: var(--cor-borda);
+  }
+}
+
+.coluna {
+  min-width: 0;
+}
+
+.conteudo {
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-5) var(--margem-tela);
+  padding-bottom: calc(
+    var(--altura-barra-inferior) +
+    env(safe-area-inset-bottom) +
+    var(--espaco-6)
+  );
+}
+
+.conteudo:focus {
+  outline: none;
+}
+
+.carregando {
+  color: var(--cor-texto-suave);
+}
+
+/* --- Navegacao: barra inferior (celular) --- */
+
+.navegacao {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--camada-navegacao);
+  background: var(--cor-superficie-1);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.destinos {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.destino {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--altura-barra-inferior);
+  padding: var(--espaco-1);
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-forte);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.destino:focus-visible {
+  outline-offset: -4px;
+}
+
+.destino:hover {
+  color: var(--cor-texto);
+}
+
+.destinoAtivo {
+  color: var(--cor-texto);
+}
+
+/* Indicador do destino atual: forma + peso, nao so cor. */
+.destinoAtivo::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 32px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--cor-acento);
+  transform: translateX(-50%);
+}
+
+.rotuloDestino {
+  white-space: nowrap;
+}
+
+/* --- Trilho lateral (tablet) --- */
+
+@media (min-width: 768px) {
+  .casca {
+    display: grid;
+    grid-template-columns: var(--largura-trilho) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .cabecalho {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .navegacao {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    height: 100dvh;
+    padding: var(--espaco-4) var(--espaco-2);
+    border-top: 0;
+    border-right: var(--borda-fina) solid var(--cor-borda);
+  }
+
+  .destinos {
+    grid-template-columns: 1fr;
+    gap: var(--espaco-1);
+  }
+
+  .destino {
+    min-height: 64px;
+    border-radius: var(--raio-2);
+  }
+
+  .destinoAtivo {
+    background: var(--cor-superficie-2);
+  }
+
+  .destinoAtivo::before {
+    top: 50%;
+    left: 0;
+    width: 3px;
+    height: 28px;
+    border-radius: 0 3px 3px 0;
+    transform: translateY(-50%);
+  }
+
+  .coluna {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .conteudo {
+    padding: var(--espaco-6) var(--espaco-5);
+  }
+}
+
+/* --- Barra lateral larga (PC) --- */
+
+@media (min-width: 1024px) {
+  .casca {
+    grid-template-columns: var(--largura-lateral) minmax(0, 1fr);
+  }
+
+  .navegacao {
+    padding: var(--espaco-5) var(--espaco-3);
+  }
+
+  .destino {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--espaco-3);
+    min-height: 48px;
+    padding: 0 var(--espaco-3);
+    font-size: var(--texto-md);
+  }
+
+  .conteudo {
+    padding: var(--espaco-6) var(--espaco-6);
+  }
+}

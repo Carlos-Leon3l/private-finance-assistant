@@ -33,4 +33,23 @@ export {
   tentarLerDataCivil,
   validarDataCivil,
 } from "./dominio/datas";
-export { formatarCentavos, paraCentavosInteiros } from "./dominio/dinheiro";
+export {
+  formatarCentavos,
+  formatarCentavosCompacto,
+  paraCentavosInteiros,
+} from "./dominio/dinheiro";
+export {
+  type ArmazenamentoTema,
+  CHAVE_TEMA,
+  ehTema,
+  gravarPreferenciaTema,
+  lerPreferenciaTema,
+  obterArmazenamento,
+  proximoTema,
+  ROTULOS_TEMA,
+  resolverTema,
+  TEMA_PADRAO,
+  TEMAS,
+  type Tema,
+  type TemaEfetivo,
+} from "./tema";
