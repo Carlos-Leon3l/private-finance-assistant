@@ -1,0 +1,171 @@
+/*
+ * Temas: claro, escuro e bege + "seguir o sistema" (padrao).
+ *
+ * - Sem data-tema (ou data-tema="sistema"): claro, ou escuro se prefers-color-scheme: dark.
+ * - data-tema="claro|escuro|bege" vale no <html> e tambem em qualquer elemento (a prancha
+ *   mostra os 3 lado a lado assim).
+ *
+ * Tokens semanticos (todos os temas definem todos):
+ *   fundo, superficie-1/2/3 (camadas), borda, borda-forte (controles), texto, texto-suave,
+ *   acento (+ forte, + texto sobre acento), entrada/saida/alerta (texto) e seus -fundo (selo),
+ *   foco, grafico-entrada/grafico-saida (marcas do grafico mensal), grafico-grade, grafico-eixo,
+ *   serie-1..8 (identidade de categoria, ordem fixa), sombra, veu.
+ *
+ * Regras verificadas em tests/estilo/temas.test.ts: contraste AA (texto >= 4,5:1; marcas e
+ * controles >= 3:1); bege sem azul dominante (B < R); escuro sem preto puro e sem
+ * superficie azulada (B <= R + 8); o bloco "sistema escuro" e identico ao escuro.
+ *
+ * Series: 8 matizes QUENTES em ordem fixa (terracota, verde, vinho, ocre, malva, laranja,
+ * oliva, rosa), sem azul em nenhum tema, ajustados por tema com o validador da skill dataviz
+ * (ordem = seguranca para daltonismo; vizinhos com Delta E >= 8 sob protanopia/deuteranopia;
+ * >= 3:1 sobre fundo e superficies 1-2). A serie 1 (terracota) e a cor das series unicas.
+ */
+
+:root,
+[data-tema="claro"] {
+  color-scheme: light;
+  --cor-fundo: #faf8f4;
+  --cor-superficie-1: #fffefb;
+  --cor-superficie-2: #f3efe7;
+  --cor-superficie-3: #e9e3d8;
+  --cor-borda: #e0d9cc;
+  --cor-borda-forte: #857d71;
+  --cor-texto: #1c1a17;
+  --cor-texto-suave: #5e584f;
+  --cor-acento: #1c1a17;
+  --cor-acento-forte: #3a362f;
+  --cor-acento-texto: #fffefb;
+  --cor-entrada: #1e6b47;
+  --cor-saida: #b1361e;
+  --cor-alerta: #8a5300;
+  --cor-entrada-fundo: #e3f0e6;
+  --cor-saida-fundo: #f8e4de;
+  --cor-alerta-fundo: #f6ead3;
+  --cor-foco: #8a4a12;
+  --cor-grafico-entrada: #119a70;
+  --cor-grafico-saida: #883601;
+  --cor-grafico-grade: #ece6db;
+  --cor-grafico-eixo: #8f877b;
+  --cor-serie-1: #8b3906;
+  --cor-serie-2: #56963d;
+  --cor-serie-3: #932a37;
+  --cor-serie-4: #967107;
+  --cor-serie-5: #a54c8b;
+  --cor-serie-6: #844b07;
+  --cor-serie-7: #818c0c;
+  --cor-serie-8: #ae4976;
+  --cor-sombra: rgb(40 30 15 / 0.08);
+  --cor-veu: rgb(28 26 23 / 0.45);
+}
+
+[data-tema="escuro"] {
+  color-scheme: dark;
+  --cor-fundo: #1d1b19;
+  --cor-superficie-1: #262321;
+  --cor-superficie-2: #2f2c29;
+  --cor-superficie-3: #3a3633;
+  --cor-borda: #45403a;
+  --cor-borda-forte: #958c80;
+  --cor-texto: #eee9e1;
+  --cor-texto-suave: #b5aea3;
+  --cor-acento: #eee9e1;
+  --cor-acento-forte: #faf6ef;
+  --cor-acento-texto: #1d1b19;
+  --cor-entrada: #7dc497;
+  --cor-saida: #f2917c;
+  --cor-alerta: #e3b35e;
+  --cor-entrada-fundo: #24352a;
+  --cor-saida-fundo: #432a24;
+  --cor-alerta-fundo: #3d3222;
+  --cor-foco: #e3b35e;
+  --cor-grafico-entrada: #37b78a;
+  --cor-grafico-saida: #bb5e2e;
+  --cor-grafico-grade: #34302c;
+  --cor-grafico-eixo: #857c71;
+  --cor-serie-1: #b85e31;
+  --cor-serie-2: #75b15f;
+  --cor-serie-3: #bb565d;
+  --cor-serie-4: #bd9121;
+  --cor-serie-5: #b25e98;
+  --cor-serie-6: #d78a3f;
+  --cor-serie-7: #737c06;
+  --cor-serie-8: #bb5c84;
+  --cor-sombra: rgb(0 0 0 / 0.35);
+  --cor-veu: rgb(10 9 8 / 0.6);
+}
+
+[data-tema="bege"] {
+  color-scheme: light;
+  --cor-fundo: #f2e8d5;
+  --cor-superficie-1: #f8f0e0;
+  --cor-superficie-2: #eaddc5;
+  --cor-superficie-3: #e0d0b4;
+  --cor-borda: #d9c8aa;
+  --cor-borda-forte: #84715a;
+  --cor-texto: #38291b;
+  --cor-texto-suave: #65503b;
+  --cor-acento: #4a3320;
+  --cor-acento-forte: #2f2013;
+  --cor-acento-texto: #f8f0e0;
+  --cor-entrada: #3b5e1f;
+  --cor-saida: #a1361a;
+  --cor-alerta: #7a4e00;
+  --cor-entrada-fundo: #e1e3c4;
+  --cor-saida-fundo: #f0d6c6;
+  --cor-alerta-fundo: #efddb6;
+  --cor-foco: #7a3e12;
+  --cor-grafico-entrada: #3d5e06;
+  --cor-grafico-saida: #b86838;
+  --cor-grafico-grade: #e3d5bc;
+  --cor-grafico-eixo: #8e7a5e;
+  --cor-serie-1: #8b3906;
+  --cor-serie-2: #4e8938;
+  --cor-serie-3: #892934;
+  --cor-serie-4: #87660c;
+  --cor-serie-5: #9b4a83;
+  --cor-serie-6: #844b07;
+  --cor-serie-7: #7b850d;
+  --cor-serie-8: #a34770;
+  --cor-sombra: rgb(60 40 15 / 0.1);
+  --cor-veu: rgb(56 41 27 / 0.4);
+}
+
+/* "Seguir o sistema" no escuro: COPIA EXATA do bloco [data-tema="escuro"] (teste compara). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]),
+  :root[data-tema="sistema"] {
+    color-scheme: dark;
+    --cor-fundo: #1d1b19;
+    --cor-superficie-1: #262321;
+    --cor-superficie-2: #2f2c29;
+    --cor-superficie-3: #3a3633;
+    --cor-borda: #45403a;
+    --cor-borda-forte: #958c80;
+    --cor-texto: #eee9e1;
+    --cor-texto-suave: #b5aea3;
+    --cor-acento: #eee9e1;
+    --cor-acento-forte: #faf6ef;
+    --cor-acento-texto: #1d1b19;
+    --cor-entrada: #7dc497;
+    --cor-saida: #f2917c;
+    --cor-alerta: #e3b35e;
+    --cor-entrada-fundo: #24352a;
+    --cor-saida-fundo: #432a24;
+    --cor-alerta-fundo: #3d3222;
+    --cor-foco: #e3b35e;
+    --cor-grafico-entrada: #37b78a;
+    --cor-grafico-saida: #bb5e2e;
+    --cor-grafico-grade: #34302c;
+    --cor-grafico-eixo: #857c71;
+    --cor-serie-1: #b85e31;
+    --cor-serie-2: #75b15f;
+    --cor-serie-3: #bb565d;
+    --cor-serie-4: #bd9121;
+    --cor-serie-5: #b25e98;
+    --cor-serie-6: #d78a3f;
+    --cor-serie-7: #737c06;
+    --cor-serie-8: #bb5c84;
+    --cor-sombra: rgb(0 0 0 / 0.35);
+    --cor-veu: rgb(10 9 8 / 0.6);
+  }
+}

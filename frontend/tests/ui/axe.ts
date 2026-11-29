@@ -3,7 +3,8 @@ import axe from "axe-core";
 /** Roda o axe no documento (jsdom) e devolve as violacoes em texto legivel. */
 export async function violacoesAxe(alvo: Element | Document = document): Promise<string[]> {
   const resultado = await axe.run(alvo, {
-    // jsdom nao calcula layout/cores: contraste e verificado na prancha da #12.
+    // jsdom nao calcula layout/cores: o contraste dos tokens e verificado em
+    // tests/estilo/temas.test.ts (WCAG AA nos 3 temas).
     rules: { "color-contrast": { enabled: false } },
   });
   return resultado.violations.map(

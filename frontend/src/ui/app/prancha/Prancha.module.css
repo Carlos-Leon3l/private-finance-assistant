@@ -1,0 +1,290 @@
+.prancha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-7);
+}
+
+.abertura {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding-bottom: var(--espaco-5);
+  border-bottom: var(--borda-fina) solid var(--cor-borda);
+}
+
+.sobretitulo {
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  color: var(--cor-texto-suave);
+}
+
+.tituloPrancha {
+  font-size: var(--texto-display);
+  line-height: 1.02;
+  max-width: 14ch;
+}
+
+.manifesto {
+  font-size: var(--texto-lg);
+  line-height: 1.55;
+}
+
+.controlesTema {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-2);
+}
+
+.temaAtual {
+  color: var(--cor-texto-suave);
+}
+
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.tituloSecao {
+  font-size: var(--texto-2xl);
+  padding-bottom: var(--espaco-2);
+  border-bottom: var(--borda-fina) solid var(--cor-borda);
+}
+
+.explica,
+.nota {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+/* Tipografia */
+
+.tipos {
+  display: grid;
+  gap: var(--espaco-6);
+}
+
+@media (min-width: 1024px) {
+  .tipos {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+.escala,
+.numeros {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.rotuloEscala {
+  margin-top: var(--espaco-3);
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-forte);
+  letter-spacing: var(--tracking-rotulo);
+  color: var(--cor-texto-suave);
+}
+
+.amostraH1 {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-2xl);
+  font-weight: var(--peso-titulo);
+  line-height: var(--altura-linha-titulo);
+}
+
+.amostraH2 {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-xl);
+  font-weight: var(--peso-titulo);
+}
+
+.heroi {
+  font-family: var(--fonte-numero);
+  font-size: var(--texto-display);
+  font-weight: var(--peso-numero);
+  line-height: var(--altura-linha-numero);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.colunaNumeros {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  list-style: none;
+  font-family: var(--fonte-numero);
+  font-size: var(--texto-xl);
+  background: var(--cor-superficie-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+/* Paleta */
+
+.temas {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 900px) {
+  .temas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.painelTema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+}
+
+.nomeTema {
+  font-size: var(--texto-xl);
+}
+
+.provaTexto {
+  color: var(--cor-texto-suave);
+}
+
+.provaTexto strong {
+  font-family: var(--fonte-numero);
+  font-size: var(--texto-xl);
+  font-weight: var(--peso-numero);
+  color: var(--cor-texto);
+}
+
+.listaCores {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amostra {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: var(--texto-sm);
+}
+
+.cor {
+  width: 32px;
+  height: 24px;
+  border-radius: var(--raio-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+}
+
+.nomeCor {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hex {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+}
+
+.series {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+  text-align: center;
+}
+
+.serie {
+  display: block;
+  height: 32px;
+  border-radius: 4px 4px 0 0;
+}
+
+/* Componentes */
+
+.grade {
+  display: grid;
+  gap: var(--espaco-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+}
+
+.graficos {
+  display: grid;
+  gap: var(--espaco-4);
+}
+
+@media (min-width: 1024px) {
+  .graficos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tabelaEstados {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.linhaEstados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.linhaEstados .rotuloEscala {
+  width: 6rem;
+  margin: 0;
+}
+
+.linhaLivre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.seletorTema {
+  max-width: 28rem;
+}
+
+.pilha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.linhaSkeleton {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3);
+  background: var(--cor-superficie-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-2);
+}
+
+.pilhaSkeleton {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-width: 0;
+}

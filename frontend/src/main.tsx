@@ -2,6 +2,9 @@
  * Unico ponto que liga nucleo + estilo + ui.
  * Trocar React/Vite = reescrever ui/ e este arquivo; nucleo/ e estilo/ ficam.
  */
+import "./estilo/fontes.css";
+import "./estilo/tokens.css";
+import "./estilo/temas.css";
 import "./estilo/base.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

@@ -1,0 +1,53 @@
+.camada {
+  position: fixed;
+  inset: 0;
+  z-index: var(--camada-folha);
+  display: grid;
+  place-items: center;
+  padding: var(--margem-tela);
+}
+
+.veu {
+  position: absolute;
+  inset: 0;
+  background: var(--cor-veu);
+}
+
+.dialogo {
+  position: relative;
+  width: min(28rem, 100%);
+  padding: var(--espaco-5);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-3);
+  animation: surgir var(--duracao-media) var(--curva-saida);
+}
+
+.dialogo:focus {
+  outline: none;
+}
+
+.titulo {
+  font-size: var(--texto-xl);
+}
+
+.descricao {
+  margin-top: var(--espaco-2);
+  color: var(--cor-texto-suave);
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-5);
+}
+
+@keyframes surgir {
+  from {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}

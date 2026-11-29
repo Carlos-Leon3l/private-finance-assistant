@@ -1,0 +1,44 @@
+.indicador {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  border: var(--borda-fina) solid var(--cor-borda);
+  background: var(--cor-superficie-1);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  white-space: nowrap;
+}
+
+.indicador svg {
+  flex: none;
+}
+
+.texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neutro {
+  color: var(--cor-texto-suave);
+}
+
+.ok {
+  color: var(--cor-entrada);
+}
+
+.alerta {
+  color: var(--cor-alerta);
+  background: var(--cor-alerta-fundo);
+  border-color: transparent;
+}
+
+.erro {
+  color: var(--cor-saida);
+  background: var(--cor-saida-fundo);
+  border-color: transparent;
+}

@@ -1,0 +1,44 @@
+/*
+ * Fontes servidas pelo proprio site (pacotes @fontsource, licenca OFL): zero requisicao externa.
+ * So woff2, so o subconjunto "latin" (cobre todo o portugues: a, a, c, e, o, o... e - ... R$)
+ * e so os pesos usados. font-display: swap para nunca esconder texto.
+ *
+ * Newsreader (Production Type): serifa editorial com eixo otico, feita para leitura em tela;
+ *   titulos e numeros grandes. Tem algarismos tabulares (tnum).
+ * Atkinson Hyperlegible Next (Braille Institute): sans humanista desenhada para distinguir
+ *   0/O, 1/l/I, 5/S, 8/B, o que importa em valores e descricoes de extrato. Tem tnum.
+ */
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/newsreader/files/newsreader-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/newsreader/files/newsreader-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-600-normal.woff2")
+    format("woff2");
+}

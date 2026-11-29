@@ -1,0 +1,87 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.rotulo {
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  color: var(--cor-texto);
+}
+
+.controle {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-2);
+  font-size: var(--texto-md); /* >= 16px: o iOS nao da zoom ao focar */
+  transition: border-color var(--duracao-rapida) var(--curva-saida);
+}
+
+.controle::placeholder {
+  color: var(--cor-texto-suave);
+  opacity: 1;
+}
+
+.controle:hover:not(:disabled) {
+  border-color: var(--cor-texto-suave);
+}
+
+.controle:focus-visible {
+  outline-offset: 0;
+  border-color: var(--cor-foco);
+}
+
+.controle:disabled {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto-suave);
+  cursor: not-allowed;
+}
+
+.controle[aria-invalid="true"] {
+  border-color: var(--cor-saida);
+  border-width: 2px;
+}
+
+.envoltorioSeletor {
+  position: relative;
+}
+
+.seletor {
+  appearance: none;
+  padding-right: calc(var(--espaco-3) * 2 + 16px);
+  cursor: pointer;
+}
+
+.seta {
+  position: absolute;
+  top: 50%;
+  right: var(--espaco-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--cor-texto-suave);
+}
+
+.dica {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.erro {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-1);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  color: var(--cor-saida);
+}
+
+.erro svg {
+  flex: none;
+  margin-top: 0.15em;
+}

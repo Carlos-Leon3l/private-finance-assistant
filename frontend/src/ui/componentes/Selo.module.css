@@ -1,0 +1,32 @@
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  padding: 0.125rem var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  line-height: 1.4;
+  letter-spacing: var(--tracking-rotulo);
+  white-space: nowrap;
+}
+
+.neutro {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto);
+}
+
+.entrada {
+  background: var(--cor-entrada-fundo);
+  color: var(--cor-entrada);
+}
+
+.saida {
+  background: var(--cor-saida-fundo);
+  color: var(--cor-saida);
+}
+
+.alerta {
+  background: var(--cor-alerta-fundo);
+  color: var(--cor-alerta);
+}
