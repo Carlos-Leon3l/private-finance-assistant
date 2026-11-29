@@ -18,7 +18,7 @@ import { BarrasHorizontais, BarrasMensais } from "../../src/ui/graficos";
 import { violacoesAxe } from "./axe";
 
 describe("Botao", () => {
-  it("carregando: desabilitado, aria-busy e nao dispara clique", () => {
+  it("carregando: aria-disabled (sem disabled, o foco fica), aria-busy e bloqueia clique", () => {
     const onClick = vi.fn();
     render(
       <Botao carregando onClick={onClick}>
@@ -26,10 +26,26 @@ describe("Botao", () => {
       </Botao>,
     );
     const botao = screen.getByRole("button", { name: /Salvar/ });
-    expect(botao).toHaveProperty("disabled", true);
+    expect(botao).toHaveProperty("disabled", false);
+    expect(botao.getAttribute("aria-disabled")).toBe("true");
     expect(botao.getAttribute("aria-busy")).toBe("true");
+    botao.focus();
     fireEvent.click(botao);
     expect(onClick).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(botao);
+  });
+
+  it("carregando: nao envia o formulario", () => {
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Botao type="submit" carregando>
+          Enviar
+        </Botao>
+      </form>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("type padrao e 'button' (nunca envia formulario sem querer)", () => {
@@ -118,11 +134,22 @@ describe("Folha", () => {
     expect(document.activeElement).toBe(abrir);
     expect(document.body.style.overflow).toBe("");
   });
+
+  it("deixa o fundo inert enquanto aberta e devolve ao fechar", () => {
+    const { container } = render(<FolhaDeTeste />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    const folha = screen.getByRole("dialog");
+    expect(container.hasAttribute("inert")).toBe(true);
+    expect(folha.closest("[inert]")).toBeNull();
+    fireEvent.keyDown(folha, { key: "Escape" });
+    expect(container.hasAttribute("inert")).toBe(false);
+  });
 });
 
 describe("Dialogo", () => {
-  it("alertdialog com foco inicial em Cancelar; confirmando desabilita a acao", () => {
+  it("alertdialog com foco inicial em Cancelar; confirmando bloqueia acao, Esc e Cancelar", () => {
     const onConfirmar = vi.fn();
+    const onCancelar = vi.fn();
     render(
       <Dialogo
         aberto
@@ -132,14 +159,37 @@ describe("Dialogo", () => {
         descricao="Nao pode ser desfeito."
         rotuloConfirmar="Excluir regra"
         onConfirmar={onConfirmar}
-        onCancelar={() => undefined}
+        onCancelar={onCancelar}
       />,
     );
     const dialogo = screen.getByRole("alertdialog", { name: "Excluir?" });
     expect(dialogo.getAttribute("aria-describedby")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Cancelar");
-    fireEvent.click(within(dialogo).getByRole("button", { name: /Excluir regra/ }));
+    const confirmar = within(dialogo).getByRole("button", { name: /Excluir regra/ });
+    confirmar.focus();
+    fireEvent.click(confirmar);
     expect(onConfirmar).not.toHaveBeenCalled();
+    // O foco continua dentro do modal (nao cai no <body>).
+    expect(document.activeElement).toBe(confirmar);
+    fireEvent.keyDown(dialogo, { key: "Escape" });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    expect(onCancelar).not.toHaveBeenCalled();
+  });
+
+  it("sem confirmar em andamento, Esc cancela", () => {
+    const onCancelar = vi.fn();
+    render(
+      <Dialogo
+        aberto
+        titulo="Excluir?"
+        descricao="x"
+        rotuloConfirmar="Excluir"
+        onConfirmar={() => undefined}
+        onCancelar={onCancelar}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    expect(onCancelar).toHaveBeenCalledOnce();
   });
 });
 
@@ -220,6 +270,41 @@ describe("graficos", () => {
     expect(outubro.textContent).toContain("Sem extrato");
     expect(figura.textContent).toContain("R$ 5 mil");
     expect(figura.querySelector("pattern")).not.toBeNull();
+  });
+
+  it("BarrasMensais: negativo desce abaixo da linha do zero e aparece com sinal", () => {
+    render(
+      <BarrasMensais
+        titulo="Evolução"
+        meses={[
+          {
+            chave: "2026-09",
+            rotulo: "set",
+            rotuloCompleto: "setembro de 2026",
+            valores: { entradas: 500_000, saidas: -30_000 },
+          },
+        ]}
+      />,
+    );
+    const figura = screen.getByRole("figure", { name: "Evolução" });
+    expect(figura.querySelectorAll('[data-sinal="negativo"]')).toHaveLength(1);
+    expect(figura.querySelectorAll('[data-sinal="positivo"]')).toHaveLength(1);
+    expect(within(figura).getByRole("table").textContent).toContain("-R$ 300,00");
+    expect(figura.textContent).toContain("-R$ 1 mil");
+  });
+
+  it("BarrasHorizontais: negativo marcado em texto, barra pelo valor absoluto", () => {
+    render(
+      <BarrasHorizontais
+        titulo="Gastos"
+        itens={[
+          { chave: "a", rotulo: "Mercado", centavos: 100_000 },
+          { chave: "b", rotulo: "Estornos", centavos: -25_000 },
+        ]}
+      />,
+    );
+    expect(screen.getByText("· negativo", { exact: false })).toBeTruthy();
+    expect(screen.getAllByText("-R$ 250,00").length).toBeGreaterThan(0);
   });
 
   it("BarrasMensais sem lacuna nao mostra a chave 'Sem extrato'", () => {

@@ -18,6 +18,7 @@ import { Selo } from "../../componentes/Selo";
 import { Skeleton } from "../../componentes/Skeleton";
 import { BarrasHorizontais } from "../../graficos/BarrasHorizontais";
 import { BarrasMensais } from "../../graficos/BarrasMensais";
+import { useAvisos } from "../avisos";
 import { IndicadorSaude } from "../IndicadorSaude";
 import { SeletorTema } from "../SeletorTema";
 import { useTema } from "../tema";
@@ -120,9 +121,9 @@ const VARIANTES: ReadonlyArray<[VarianteBotao, string]> = [
 
 export default function Prancha() {
   const { tema, efetivo, definirTema } = useTema();
+  const { mostrar } = useAvisos();
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [dialogoAberto, setDialogoAberto] = useState(false);
-  const [toast, setToast] = useState(false);
   const [offline, setOffline] = useState(false);
   const [tentando, setTentando] = useState(false);
 
@@ -371,7 +372,10 @@ export default function Prancha() {
           <Botao variante="perigo" onClick={() => setDialogoAberto(true)}>
             Excluir regra…
           </Botao>
-          <Botao variante="secundario" onClick={() => setToast(true)}>
+          <Botao
+            variante="secundario"
+            onClick={() => mostrar("Extrato importado: 128 transações.")}
+          >
             Mostrar aviso
           </Botao>
           <Botao variante="fantasma" onClick={() => setOffline((o) => !o)}>
@@ -415,12 +419,6 @@ export default function Prancha() {
         onConfirmar={() => setDialogoAberto(false)}
         onCancelar={() => setDialogoAberto(false)}
       />
-
-      {toast ? (
-        <Aviso tom="sucesso" flutuante onFechar={() => setToast(false)}>
-          Extrato importado: 128 transações.
-        </Aviso>
-      ) : null}
     </div>
   );
 }

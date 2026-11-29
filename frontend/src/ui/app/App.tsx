@@ -2,6 +2,7 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, useState } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router";
 import type { ArmazenamentoTema, ClienteApi } from "../../nucleo";
+import { ProvedorAvisos } from "./avisos";
 import { Casca } from "./Casca";
 import { criarClienteConsultas } from "./consultas";
 import { ContextoCliente } from "./contexto";
@@ -52,18 +53,20 @@ export function App({ cliente, consultas, armazenamentoTema, saude }: PropsApp) 
         <ProvedorTema
           {...(armazenamentoTema === undefined ? {} : { armazenamento: armazenamentoTema })}
         >
-          <BrowserRouter>
-            <Routes>
-              <Route element={<Casca saude={saude ?? SAUDE_PROVISORIA} />}>
-                <Route index element={<Painel />} />
-                <Route path="transacoes" element={<Transacoes />} />
-                <Route path="importar" element={<Importar />} />
-                <Route path="categorias" element={<Categorias />} />
-                {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
-                <Route path="*" element={<NaoEncontrado />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
+          <ProvedorAvisos>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<Casca saude={saude ?? SAUDE_PROVISORIA} />}>
+                  <Route index element={<Painel />} />
+                  <Route path="transacoes" element={<Transacoes />} />
+                  <Route path="importar" element={<Importar />} />
+                  <Route path="categorias" element={<Categorias />} />
+                  {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
+                  <Route path="*" element={<NaoEncontrado />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </ProvedorAvisos>
         </ProvedorTema>
       </QueryClientProvider>
     </ContextoCliente.Provider>

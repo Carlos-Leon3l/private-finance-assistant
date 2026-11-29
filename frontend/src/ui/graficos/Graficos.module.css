@@ -48,6 +48,16 @@
   white-space: nowrap;
 }
 
+.marcaNegativo {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.barraNegativa {
+  fill: transparent;
+  stroke-width: 1.5;
+}
+
 .valorRanking {
   font-weight: var(--peso-forte);
 }
@@ -107,15 +117,19 @@
 }
 
 .eixoY {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
+  position: relative;
   height: 168px;
+  min-width: 4.5em;
   font-size: var(--texto-xs);
   color: var(--cor-texto-suave);
   line-height: 1;
-  transform: translateY(-0.5em);
+}
+
+.eixoY span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  transform: translateY(-50%);
 }
 
 .rolagem {
@@ -141,7 +155,6 @@
 .area {
   width: 100%;
   height: 168px;
-  border-bottom: var(--borda-fina) solid var(--cor-grafico-eixo);
 }
 
 .barras {
@@ -153,6 +166,11 @@
 
 .grade {
   stroke: var(--cor-grafico-grade);
+  stroke-width: 1;
+}
+
+.linhaZero {
+  stroke: var(--cor-grafico-eixo);
   stroke-width: 1;
 }
 

@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { formatarCentavos, formatarCentavosCompacto } from "../../nucleo";
-import { idSvg, percentual, tetoRedondo } from "./escala";
+import { type Dominio, dominio, idSvg, marcasDoEixo, posicaoNoEixo } from "./escala";
 import estilos from "./Graficos.module.css";
 
 export interface MesGrafico {
@@ -23,22 +23,30 @@ export interface PropsBarrasMensais {
   readonly meses: readonly MesGrafico[];
 }
 
-function Barra({ x, p, cor }: { x: string; p: number; cor: string }) {
-  if (p <= 0) {
+/**
+ * Coluna a partir da linha do zero: positivo sobe (ponta arredondada em cima), negativo
+ * desce (ponta arredondada embaixo). Zero nao desenha nada.
+ */
+function Barra({ x, valor, d, cor }: { x: string; valor: number; d: Dominio; cor: string }) {
+  if (valor === 0) {
     return null;
   }
-  const altura = Math.max(p, 0.75);
+  const zero = posicaoNoEixo(0, d);
+  const ponta = posicaoNoEixo(valor, d);
+  const altura = Math.max(Math.abs(zero - ponta), 0.75);
+  const negativo = valor < 0;
   return (
     <svg
       x={x}
-      y={`${100 - altura}%`}
+      y={`${negativo ? zero : zero - altura}%`}
       width="42%"
       height={`${altura}%`}
       overflow="visible"
       aria-hidden="true"
+      data-sinal={negativo ? "negativo" : "positivo"}
     >
       <rect width="100%" height="100%" rx="4" style={{ fill: cor }} />
-      <rect y="50%" width="100%" height="50%" style={{ fill: cor }} />
+      <rect y={negativo ? "0" : "50%"} width="100%" height="50%" style={{ fill: cor }} />
     </svg>
   );
 }
@@ -51,12 +59,11 @@ function Barra({ x, p, cor }: { x: string; p: number; cor: string }) {
 export function BarrasMensais({ titulo, descricao, meses }: PropsBarrasMensais) {
   const base = idSvg(useId());
   const idHachura = `${base}-hachura`;
-  const maximo = Math.max(
-    0,
-    ...meses.flatMap((m) => (m.valores === null ? [] : [m.valores.entradas, m.valores.saidas])),
+  const d = dominio(
+    meses.flatMap((m) => (m.valores === null ? [] : [m.valores.entradas, m.valores.saidas])),
   );
-  const teto = tetoRedondo(maximo);
-  const marcas = [teto, Math.round(teto / 2), 0];
+  const marcas = marcasDoEixo(d);
+  const zero = posicaoNoEixo(0, d);
   const temLacuna = meses.some((m) => m.valores === null);
 
   return (
@@ -109,8 +116,8 @@ export function BarrasMensais({ titulo, descricao, meses }: PropsBarrasMensais) 
         </svg>
         <div className={estilos.eixoY}>
           {marcas.map((m) => (
-            <span key={m} className="numero">
-              {formatarCentavosCompacto(m)}
+            <span key={m.valor} className="numero" style={{ top: `${m.posicao}%` }}>
+              {formatarCentavosCompacto(m.valor)}
             </span>
           ))}
         </div>
@@ -125,8 +132,18 @@ export function BarrasMensais({ titulo, descricao, meses }: PropsBarrasMensais) 
                         ? `${mes.rotuloCompleto}: sem extrato`
                         : `${mes.rotuloCompleto}: entradas ${formatarCentavos(mes.valores.entradas)}, saídas ${formatarCentavos(mes.valores.saidas)}`}
                     </title>
-                    <line x1="0" x2="100%" y1="0.5" y2="0.5" className={estilos.grade} />
-                    <line x1="0" x2="100%" y1="50%" y2="50%" className={estilos.grade} />
+                    {marcas
+                      .filter((m) => m.valor !== 0)
+                      .map((m) => (
+                        <line
+                          key={m.valor}
+                          x1="0"
+                          x2="100%"
+                          y1={`${m.posicao}%`}
+                          y2={`${m.posicao}%`}
+                          className={estilos.grade}
+                        />
+                      ))}
                     {mes.valores === null ? (
                       <rect
                         x="6%"
@@ -141,16 +158,25 @@ export function BarrasMensais({ titulo, descricao, meses }: PropsBarrasMensais) 
                       <>
                         <Barra
                           x="6%"
-                          p={percentual(mes.valores.entradas, teto)}
+                          valor={mes.valores.entradas}
+                          d={d}
                           cor="var(--cor-grafico-entrada)"
                         />
                         <Barra
                           x="52%"
-                          p={percentual(mes.valores.saidas, teto)}
+                          valor={mes.valores.saidas}
+                          d={d}
                           cor="var(--cor-grafico-saida)"
                         />
                       </>
                     )}
+                    <line
+                      x1="0"
+                      x2="100%"
+                      y1={`${zero}%`}
+                      y2={`${zero}%`}
+                      className={estilos.linhaZero}
+                    />
                   </svg>
                 </div>
                 <span className={estilos.rotuloMes}>{mes.rotulo}</span>

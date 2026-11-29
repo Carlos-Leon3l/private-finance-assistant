@@ -1,24 +1,81 @@
-/** Teto "redondo" para o eixo (1, 2, 2,5, 5 x 10^n), em centavos inteiros. */
-export function tetoRedondo(valor: number): number {
-  if (!(valor > 0)) {
+/**
+ * Escala dos graficos: so proporcao visual (numeros em % para desenhar), nunca dinheiro.
+ * Os valores entram em centavos inteiros; o texto mostrado usa o nucleo.
+ */
+
+/** Teto "redondo" (1, 2, 2,5, 5 x 10^n) >= `magnitude`. Zero, negativo ou NaN -> 100 (R$ 1). */
+export function tetoRedondo(magnitude: number): number {
+  if (!(magnitude > 0) || !Number.isFinite(magnitude)) {
     return 100;
   }
-  const magnitude = 10 ** Math.floor(Math.log10(valor));
+  const ordem = 10 ** Math.floor(Math.log10(magnitude));
   for (const m of [1, 2, 2.5, 5, 10]) {
-    const teto = Math.round(m * magnitude);
-    if (teto >= valor) {
+    const teto = m * ordem;
+    // 2,5 x 1 = 2,5 centavos nao e um teto inteiro: pula.
+    if (Number.isInteger(teto) && teto >= magnitude) {
       return teto;
     }
   }
-  return Math.round(10 * magnitude);
+  return Math.round(10 * ordem);
 }
 
-/** Fracao 0..100 (para largura/altura em %). So proporcao visual, nunca dinheiro. */
+/** Fracao COM SINAL de `valor` sobre `teto`, em %, limitada a [-100, 100]. */
 export function percentual(valor: number, teto: number): number {
-  if (!(teto > 0) || !(valor > 0)) {
+  if (!(teto > 0) || !Number.isFinite(valor) || valor === 0) {
     return 0;
   }
-  return Math.min(100, (valor / teto) * 100);
+  return Math.max(-100, Math.min(100, (valor / teto) * 100));
+}
+
+/** Dominio do eixo: teto acima de zero e teto abaixo de zero (ambos >= 0). */
+export interface Dominio {
+  readonly positivo: number;
+  readonly negativo: number;
+}
+
+/**
+ * Se houver negativos e positivos, o lado negativo ocupa pelo menos 1/5 do positivo, para a
+ * linha do zero nunca colar no rotulo de baixo. Sem negativos: `negativo` = 0.
+ */
+export function dominio(valores: readonly number[]): Dominio {
+  let maior = 0;
+  let menor = 0;
+  for (const v of valores) {
+    if (Number.isFinite(v)) {
+      maior = Math.max(maior, v);
+      menor = Math.min(menor, v);
+    }
+  }
+  if (menor === 0) {
+    return { positivo: tetoRedondo(maior), negativo: 0 };
+  }
+  if (maior === 0) {
+    return { positivo: 0, negativo: tetoRedondo(-menor) };
+  }
+  const positivo = tetoRedondo(maior);
+  return { positivo, negativo: tetoRedondo(Math.max(-menor, positivo / 5)) };
+}
+
+/** Posicao (em %, a partir do topo) de um valor no eixo vertical do dominio. */
+export function posicaoNoEixo(valor: number, d: Dominio): number {
+  const total = d.positivo + d.negativo;
+  if (!(total > 0)) {
+    return 100;
+  }
+  return Math.max(0, Math.min(100, ((d.positivo - valor) / total) * 100));
+}
+
+/** Marcas do eixo Y (valor em centavos + posicao em %), sem repetir o zero. */
+export function marcasDoEixo(d: Dominio): Array<{ valor: number; posicao: number }> {
+  let valores: number[];
+  if (d.negativo === 0) {
+    valores = [d.positivo, Math.round(d.positivo / 2), 0];
+  } else if (d.positivo === 0) {
+    valores = [0, -Math.round(d.negativo / 2), -d.negativo];
+  } else {
+    valores = [d.positivo, 0, -d.negativo];
+  }
+  return valores.map((valor) => ({ valor, posicao: posicaoNoEixo(valor, d) }));
 }
 
 /** `useId()` do React tem ":" (invalido dentro de url(#...)). */

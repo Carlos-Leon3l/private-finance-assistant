@@ -1,4 +1,10 @@
-export { Aviso, BannerOffline, type PropsAviso, type TomAviso } from "./Aviso";
+export {
+  Aviso,
+  BannerOffline,
+  type PropsAviso,
+  RegiaoAvisos,
+  type TomAviso,
+} from "./Aviso";
 export { Botao, type PropsBotao, type VarianteBotao } from "./Botao";
 export { Campo, type OpcaoSeletor, type PropsCampo, type PropsSeletor, Seletor } from "./Campo";
 export { Cartao, type PropsCartao } from "./Cartao";

@@ -19,7 +19,10 @@ export interface PropsDialogo {
   readonly onCancelar: () => void;
 }
 
-/** Dialogo de confirmacao (alertdialog). O foco inicial vai para "Cancelar" (mais seguro). */
+/**
+ * Dialogo de confirmacao (alertdialog). O foco inicial vai para "Cancelar" (mais seguro).
+ * Clicar fora nao fecha; Esc cancela, exceto durante `confirmando`.
+ */
 export function Dialogo({
   aberto,
   titulo,
@@ -34,7 +37,13 @@ export function Dialogo({
   const ref = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const idDescricao = useId();
-  const onKeyDown = usePrenderFoco(aberto, ref, onCancelar);
+  // Enquanto confirma, nem Esc nem "Cancelar" interrompem (a acao ja foi enviada).
+  const cancelar = () => {
+    if (!confirmando) {
+      onCancelar();
+    }
+  };
+  const onKeyDown = usePrenderFoco(aberto, ref, cancelar);
 
   if (!aberto) {
     return null;
@@ -59,7 +68,12 @@ export function Dialogo({
           {descricao}
         </p>
         <div className={estilos.acoes}>
-          <Botao variante="secundario" onClick={onCancelar} data-autofoco="">
+          <Botao
+            variante="secundario"
+            onClick={cancelar}
+            aria-disabled={confirmando || undefined}
+            data-autofoco=""
+          >
             {rotuloCancelar}
           </Botao>
           <Botao

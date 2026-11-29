@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { deltaE } from "./cor";
 
 const CSS = readFileSync(resolve(__dirname, "../../src/estilo/temas.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
@@ -133,26 +134,71 @@ describe("temas.css: contraste WCAG AA", () => {
     ).toEqual([]);
   });
 
-  it("acento (botao primario) >= 3:1 contra o fundo; foco >= 3:1 em todas as superficies", () => {
+  it("acento (botao primario) >= 3:1 em fundo e superficies; foco >= 3:1 em todas", () => {
     expect(
       verificar([
-        ["acento", ["fundo", "superficie-1"], 3],
+        ["acento", SUPERFICIES, 3],
         ["foco", SUPERFICIES, 3],
       ]),
     ).toEqual([]);
   });
 
-  it("borda de controle (borda-forte) >= 3:1 sobre fundo e superficies 1-2", () => {
-    expect(verificar([["borda-forte", ["fundo", "superficie-1", "superficie-2"], 3]])).toEqual([]);
+  it("borda de controle (borda-forte) >= 3:1 sobre fundo e todas as superficies", () => {
+    expect(verificar([["borda-forte", SUPERFICIES, 3]])).toEqual([]);
   });
 
-  it("series e marcas do grafico >= 3:1 contra o fundo e a superficie do cartao", () => {
+  it("series e marcas do grafico >= 3:1 contra o fundo e as superficies 1-2", () => {
     const marcas = [...SERIES, "grafico-entrada", "grafico-saida"];
-    expect(verificar(marcas.map((m) => [m, ["fundo", "superficie-1"], 3]))).toEqual([]);
+    const fundos = ["fundo", "superficie-1", "superficie-2"];
+    expect(verificar(marcas.map((m) => [m, fundos, 3]))).toEqual([]);
+  });
+
+  it("eixo do grafico (linha de base e hachura da lacuna) >= 3:1 sobre fundo e superficies 1-2", () => {
+    expect(verificar([["grafico-eixo", ["fundo", "superficie-1", "superficie-2"], 3]])).toEqual([]);
+  });
+});
+
+describe("temas.css: series distinguiveis (metodo da skill dataviz)", () => {
+  it("vizinhas: Delta E OKLab >= 8 sob protanopia/deuteranopia e >= 15 com visao normal", () => {
+    const falhas: string[] = [];
+    for (const [nome, tokens] of Object.entries(TEMAS)) {
+      const series = SERIES.map((s) => cor(tokens, s));
+      for (let i = 0; i + 1 < series.length; i++) {
+        const [a, b] = [series[i] ?? "", series[i + 1] ?? ""];
+        const cvd = Math.min(deltaE(a, b, "protan"), deltaE(a, b, "deutan"));
+        const normal = deltaE(a, b);
+        if (cvd < 8 || normal < 15) {
+          falhas.push(
+            `${nome}: serie-${i + 1}/${i + 2} cvd=${cvd.toFixed(1)} normal=${normal.toFixed(1)}`,
+          );
+        }
+      }
+    }
+    expect(falhas).toEqual([]);
+  });
+  it("grafico-entrada x grafico-saida separaveis em daltonismo (Delta E >= 8)", () => {
+    for (const tokens of Object.values(TEMAS)) {
+      const [a, b] = [cor(tokens, "grafico-entrada"), cor(tokens, "grafico-saida")];
+      expect(Math.min(deltaE(a, b, "protan"), deltaE(a, b, "deutan"))).toBeGreaterThanOrEqual(8);
+    }
   });
 });
 
 describe("temas.css: temperatura", () => {
+  it("series sem azul: bege B < R em todas; escuro B <= R + 40; serie 1 quente em todos", () => {
+    const problemas: string[] = [];
+    for (const [nome, tokens] of Object.entries(TEMAS)) {
+      for (const s of SERIES) {
+        const [r, , b] = rgb(cor(tokens, s));
+        if (nome === "bege" && b >= r) problemas.push(`bege ${s}`);
+        if (nome === "escuro" && b > r + 40) problemas.push(`escuro ${s}`);
+      }
+      const [r1, , b1] = rgb(cor(tokens, "serie-1"));
+      if (b1 >= r1) problemas.push(`${nome} serie-1 fria`);
+    }
+    expect(problemas).toEqual([]);
+  });
+
   /** Tokens de superficie e texto (tudo menos as series de grafico). */
   function superficiesETextos(tokens: Tokens): Array<[string, string]> {
     return Object.entries(tokens).filter(

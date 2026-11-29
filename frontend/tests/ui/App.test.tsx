@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type ArmazenamentoTema, CHAVE_TEMA, criarCliente, ErroApi } from "../../src/nucleo";
 import { App, type PropsApp } from "../../src/ui/app/App";
@@ -108,6 +108,34 @@ describe("casca (RF-02)", () => {
     fireEvent.keyDown(folha, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tema" }));
+  });
+
+  it("casca monta a regiao viva dos toasts vazia (para anunciar o que entrar depois)", async () => {
+    renderizar();
+    await screen.findByRole("heading", { level: 1 });
+    const regioes = Array.from(document.querySelectorAll('[role="status"][aria-live="polite"]'));
+    expect(regioes.some((r) => r.textContent === "")).toBe(true);
+  });
+
+  it("acompanha a troca de tema feita em outra aba (evento storage)", async () => {
+    renderizar("/", { armazenamentoTema: memoria({ [CHAVE_TEMA]: "claro" }) });
+    await screen.findByRole("heading", { level: 1 });
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAVE_TEMA, newValue: "bege" }));
+    });
+    expect(document.documentElement.dataset.tema).toBe("bege");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "outra", newValue: "escuro" }));
+    });
+    expect(document.documentElement.dataset.tema).toBe("bege");
+  });
+
+  it("so promete salvar quando o armazenamento funciona", async () => {
+    renderizar("/", { armazenamentoTema: null });
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Tema" }));
+    expect(screen.getByText(/não deixa salvar/)).toBeTruthy();
+    expect(screen.queryByText("A escolha fica salva neste navegador.")).toBeNull();
   });
 
   it("le a preferencia salva e funciona sem localStorage (modo privado)", async () => {

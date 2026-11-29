@@ -72,18 +72,28 @@
   background: var(--cor-superficie-2);
 }
 
-.flutuante {
+/*
+ * Regiao dos toasts: sempre montada (vazia nao ocupa espaco nem bloqueia toque).
+ * Fica acima da barra inferior no celular e no canto inferior direito no PC.
+ */
+.regiaoAvisos {
   position: fixed;
   z-index: var(--camada-aviso);
   left: var(--margem-tela);
   right: var(--margem-tela);
   bottom: calc(var(--altura-barra-inferior) + env(safe-area-inset-bottom) + var(--espaco-3));
-  box-shadow: var(--sombra-3);
-  animation: entrar var(--duracao-media) var(--curva-saida);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  pointer-events: none;
+}
+
+.regiaoAvisos > * {
+  pointer-events: auto;
 }
 
 @media (min-width: 768px) {
-  .flutuante {
+  .regiaoAvisos {
     left: auto;
     right: var(--espaco-5);
     bottom: var(--espaco-5);
@@ -91,8 +101,9 @@
   }
 }
 
-.regiaoBanner:empty {
-  display: none;
+.flutuante {
+  box-shadow: var(--sombra-3);
+  animation: entrar var(--duracao-media) var(--curva-saida);
 }
 
 .banner {

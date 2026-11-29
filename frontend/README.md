@@ -104,9 +104,17 @@ o tema segue o sistema. Se mudar a chave ou os nomes dos temas, mude também ess
 
 Testes automáticos dos tokens (`tests/estilo/`): contraste WCAG AA nos 3 temas (texto,
 texto suave, entrada/saída/alerta ≥ 4,5:1 sobre fundo e superfícies; séries de gráfico,
-foco e bordas de controle ≥ 3:1), bege sem azul dominante (B < R), escuro sem preto puro
-e sem superfície azulada (B ≤ R + 8), e fontes com algarismos tabulares (`tnum`). As 8
-cores de série seguem uma ordem fixa validada para daltonismo (protanopia/deuteranopia).
+eixo/hachura da lacuna, foco e bordas de controle ≥ 3:1), bege sem azul dominante
+(B < R, inclusive nas séries), escuro sem preto puro e sem superfície azulada
+(B ≤ R + 8; séries com B ≤ R + 40), e fontes com algarismos tabulares (`tnum`).
+
+As 8 cores de série são **quentes e sem azul** em todos os temas (terracota, verde, vinho,
+ocre, malva, laranja, oliva, rosa), em ordem fixa: vizinhas com ΔE OKLab ≥ 8 sob
+protanopia/deuteranopia e ≥ 15 com visão normal (método da skill `dataviz`, também
+testado). Gráfico de série única usa a série 1 (terracota).
+
+Avisos rápidos (toasts) entram na região viva `role="status"` que a casca monta vazia
+(`useAvisos().mostrar(...)` em `ui/app/avisos.tsx`), para o leitor de tela anunciá-los.
 
 ## Orçamento
 

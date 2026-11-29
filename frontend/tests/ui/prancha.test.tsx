@@ -88,8 +88,11 @@ describe("prancha /estilo (dev)", () => {
   it("sem violacoes com folha, dialogo, aviso flutuante e offline abertos", async () => {
     await abrirPrancha();
     fireEvent.click(screen.getByRole("button", { name: "Simular offline" }));
+    // A regiao viva dos toasts ja existe (vazia) antes do aviso entrar nela.
+    const regiao = document.querySelector('[role="status"][aria-live="polite"]:empty');
+    expect(regiao).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Mostrar aviso" }));
-    expect(screen.getByText("Extrato importado: 128 transações.")).toBeTruthy();
+    expect(regiao?.textContent).toContain("Extrato importado: 128 transações.");
     fireEvent.click(screen.getByRole("button", { name: "Abrir folha" }));
     expect(screen.getByRole("dialog", { name: "Corrigir categoria" })).toBeTruthy();
     expect(await violacoesAxe()).toEqual([]);

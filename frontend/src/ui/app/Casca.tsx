@@ -3,10 +3,12 @@ import { NavLink, Outlet } from "react-router";
 import { BannerOffline } from "../componentes/Aviso";
 import { Folha } from "../componentes/Folha";
 import { Icone, type NomeIcone } from "../componentes/Icone";
+import { AvisosDaCasca } from "./avisos";
 import estilos from "./Casca.module.css";
 import { IndicadorSaude, type PropsIndicadorSaude } from "./IndicadorSaude";
 import { useOffline } from "./online";
 import { SeletorTema } from "./SeletorTema";
+import { useTema } from "./tema";
 
 export const DESTINOS: ReadonlyArray<{
   readonly caminho: string;
@@ -38,6 +40,7 @@ export interface PropsCasca {
 export function Casca({ saude }: PropsCasca) {
   const offline = useOffline();
   const [temaAberto, setTemaAberto] = useState(false);
+  const { salvo } = useTema();
   return (
     <div className={estilos.casca}>
       <a className={estilos.pular} href="#conteudo">
@@ -67,7 +70,11 @@ export function Casca({ saude }: PropsCasca) {
         aberta={temaAberto}
         onFechar={() => setTemaAberto(false)}
         titulo="Aparência"
-        descricao="A escolha fica salva neste navegador."
+        descricao={
+          salvo
+            ? "A escolha fica salva neste navegador."
+            : "Este navegador não deixa salvar preferências: a escolha vale só nesta visita."
+        }
       >
         <SeletorTema />
       </Folha>
@@ -99,6 +106,8 @@ export function Casca({ saude }: PropsCasca) {
           </Suspense>
         </main>
       </div>
+
+      <AvisosDaCasca />
     </div>
   );
 }

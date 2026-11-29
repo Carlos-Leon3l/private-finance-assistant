@@ -16,7 +16,9 @@ function focaveis(raiz: HTMLElement): HTMLElement[] {
 /**
  * Foco preso numa camada modal (Folha, Dialogo): ao abrir foca `[data-autofoco]` (ou o 1o
  * focavel, ou o proprio container); Tab/Shift+Tab circulam dentro; Esc fecha; ao fechar
- * devolve o foco para quem abriu. Tambem trava a rolagem do fundo.
+ * devolve o foco para quem abriu. Tambem trava a rolagem do fundo e marca `inert` em todo o
+ * resto do <body> (a camada e um portal direto no <body>), para o fundo nao receber foco,
+ * clique nem leitura enquanto a camada estiver aberta.
  *
  * Devolve o `onKeyDown` para pendurar no container.
  */
@@ -40,7 +42,18 @@ export function usePrenderFoco(
     }
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const inertes: Element[] = [];
+    const camada = raiz?.closest("body > *") ?? null;
+    for (const filho of Array.from(document.body.children)) {
+      if (filho !== camada && !filho.hasAttribute("inert")) {
+        filho.setAttribute("inert", "");
+        inertes.push(filho);
+      }
+    }
     return () => {
+      for (const el of inertes) {
+        el.removeAttribute("inert");
+      }
       document.body.style.overflow = overflow;
       if (anterior?.isConnected) {
         anterior.focus();

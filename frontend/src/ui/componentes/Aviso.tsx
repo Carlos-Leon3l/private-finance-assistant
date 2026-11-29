@@ -18,16 +18,27 @@ export interface PropsAviso {
   readonly onFechar?: () => void;
   /** Toast: flutua acima da navegacao, no canto (PC) ou no rodape (celular). */
   readonly flutuante?: boolean;
+  /**
+   * `false` quando o aviso e inserido numa regiao viva que ja existe (ex.: RegiaoAvisos da
+   * casca): leitores de tela so anunciam o que entra numa regiao montada ANTES.
+   */
+  readonly anunciar?: boolean;
 }
 
 /**
  * Aviso em linha ou toast. role="status" (educado): nao interrompe o leitor de tela.
  * Erros que bloqueiam usam ErroComRetentativa (role="alert").
  */
-export function Aviso({ tom = "info", children, onFechar, flutuante = false }: PropsAviso) {
+export function Aviso({
+  tom = "info",
+  children,
+  onFechar,
+  flutuante = false,
+  anunciar = true,
+}: PropsAviso) {
   return (
     <div
-      role="status"
+      role={anunciar ? "status" : undefined}
       className={[estilos.aviso, estilos[tom], flutuante ? estilos.flutuante : ""].join(" ")}
     >
       <Icone nome={ICONE[tom]} tamanho={20} className={estilos.icone} />
@@ -46,7 +57,10 @@ export interface PropsBannerOffline {
   readonly offline: boolean;
 }
 
-/** Faixa fixa enquanto o navegador estiver sem rede (o site e local, mas a API pode cair). */
+/**
+ * Faixa enquanto o navegador estiver sem rede. A regiao viva fica sempre montada (vazia
+ * quando online) para a mensagem ser anunciada quando entrar.
+ */
 export function BannerOffline({ offline }: PropsBannerOffline) {
   return (
     <div role="status" className={estilos.regiaoBanner}>
@@ -58,6 +72,22 @@ export function BannerOffline({ offline }: PropsBannerOffline) {
           </span>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+export interface PropsRegiaoAvisos {
+  readonly children?: ReactNode;
+}
+
+/**
+ * Regiao viva PERSISTENTE dos toasts (role="status"): montada vazia junto com a casca; os
+ * avisos entram depois (com `anunciar={false}`), e so assim o leitor de tela os anuncia.
+ */
+export function RegiaoAvisos({ children }: PropsRegiaoAvisos) {
+  return (
+    <div role="status" aria-live="polite" className={estilos.regiaoAvisos}>
+      {children}
     </div>
   );
 }

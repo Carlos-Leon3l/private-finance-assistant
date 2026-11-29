@@ -15,9 +15,10 @@
  * controles >= 3:1); bege sem azul dominante (B < R); escuro sem preto puro e sem
  * superficie azulada (B <= R + 8); o bloco "sistema escuro" e identico ao escuro.
  *
- * Series: 8 matizes em ordem fixa (azul, laranja, verde-agua, ocre, magenta, verde, violeta,
- * vermelho), ajustados por tema com o validador da skill dataviz (ordem = seguranca para
- * daltonismo; vizinhos com Delta E >= 8 sob protanopia/deuteranopia).
+ * Series: 8 matizes QUENTES em ordem fixa (terracota, verde, vinho, ocre, malva, laranja,
+ * oliva, rosa), sem azul em nenhum tema, ajustados por tema com o validador da skill dataviz
+ * (ordem = seguranca para daltonismo; vizinhos com Delta E >= 8 sob protanopia/deuteranopia;
+ * >= 3:1 sobre fundo e superficies 1-2). A serie 1 (terracota) e a cor das series unicas.
  */
 
 :root,
@@ -28,7 +29,7 @@
   --cor-superficie-2: #f3efe7;
   --cor-superficie-3: #e9e3d8;
   --cor-borda: #e0d9cc;
-  --cor-borda-forte: #8c8478;
+  --cor-borda-forte: #857d71;
   --cor-texto: #1c1a17;
   --cor-texto-suave: #5e584f;
   --cor-acento: #1c1a17;
@@ -44,15 +45,15 @@
   --cor-grafico-entrada: #119a70;
   --cor-grafico-saida: #883601;
   --cor-grafico-grade: #ece6db;
-  --cor-grafico-eixo: #b5ac9e;
-  --cor-serie-1: #3475c4;
-  --cor-serie-2: #b35713;
-  --cor-serie-3: #08a28f;
-  --cor-serie-4: #816000;
-  --cor-serie-5: #c35f92;
-  --cor-serie-6: #428731;
-  --cor-serie-7: #5d4099;
-  --cor-serie-8: #b84d49;
+  --cor-grafico-eixo: #8f877b;
+  --cor-serie-1: #8b3906;
+  --cor-serie-2: #56963d;
+  --cor-serie-3: #932a37;
+  --cor-serie-4: #967107;
+  --cor-serie-5: #a54c8b;
+  --cor-serie-6: #844b07;
+  --cor-serie-7: #818c0c;
+  --cor-serie-8: #ae4976;
   --cor-sombra: rgb(40 30 15 / 0.08);
   --cor-veu: rgb(28 26 23 / 0.45);
 }
@@ -64,7 +65,7 @@
   --cor-superficie-2: #2f2c29;
   --cor-superficie-3: #3a3633;
   --cor-borda: #45403a;
-  --cor-borda-forte: #8a8176;
+  --cor-borda-forte: #958c80;
   --cor-texto: #eee9e1;
   --cor-texto-suave: #b5aea3;
   --cor-acento: #eee9e1;
@@ -78,17 +79,17 @@
   --cor-alerta-fundo: #3d3222;
   --cor-foco: #e3b35e;
   --cor-grafico-entrada: #37b78a;
-  --cor-grafico-saida: #ae5528;
+  --cor-grafico-saida: #bb5e2e;
   --cor-grafico-grade: #34302c;
-  --cor-grafico-eixo: #5e5750;
-  --cor-serie-1: #346fb8;
-  --cor-serie-2: #bc662f;
-  --cor-serie-3: #1ba995;
-  --cor-serie-4: #a1790c;
-  --cor-serie-5: #a84e7c;
-  --cor-serie-6: #539344;
-  --cor-serie-7: #866ec5;
-  --cor-serie-8: #c25d58;
+  --cor-grafico-eixo: #857c71;
+  --cor-serie-1: #b85e31;
+  --cor-serie-2: #75b15f;
+  --cor-serie-3: #bb565d;
+  --cor-serie-4: #bd9121;
+  --cor-serie-5: #b25e98;
+  --cor-serie-6: #d78a3f;
+  --cor-serie-7: #737c06;
+  --cor-serie-8: #bb5c84;
   --cor-sombra: rgb(0 0 0 / 0.35);
   --cor-veu: rgb(10 9 8 / 0.6);
 }
@@ -100,7 +101,7 @@
   --cor-superficie-2: #eaddc5;
   --cor-superficie-3: #e0d0b4;
   --cor-borda: #d9c8aa;
-  --cor-borda-forte: #8e7a5e;
+  --cor-borda-forte: #84715a;
   --cor-texto: #38291b;
   --cor-texto-suave: #65503b;
   --cor-acento: #4a3320;
@@ -116,15 +117,15 @@
   --cor-grafico-entrada: #3d5e06;
   --cor-grafico-saida: #b86838;
   --cor-grafico-grade: #e3d5bc;
-  --cor-grafico-eixo: #a89474;
-  --cor-serie-1: #3d73b6;
-  --cor-serie-2: #a85a28;
-  --cor-serie-3: #149483;
-  --cor-serie-4: #816000;
-  --cor-serie-5: #b4608a;
-  --cor-serie-6: #48823b;
-  --cor-serie-7: #5b4590;
-  --cor-serie-8: #ad524d;
+  --cor-grafico-eixo: #8e7a5e;
+  --cor-serie-1: #8b3906;
+  --cor-serie-2: #4e8938;
+  --cor-serie-3: #892934;
+  --cor-serie-4: #87660c;
+  --cor-serie-5: #9b4a83;
+  --cor-serie-6: #844b07;
+  --cor-serie-7: #7b850d;
+  --cor-serie-8: #a34770;
   --cor-sombra: rgb(60 40 15 / 0.1);
   --cor-veu: rgb(56 41 27 / 0.4);
 }
@@ -139,7 +140,7 @@
     --cor-superficie-2: #2f2c29;
     --cor-superficie-3: #3a3633;
     --cor-borda: #45403a;
-    --cor-borda-forte: #8a8176;
+    --cor-borda-forte: #958c80;
     --cor-texto: #eee9e1;
     --cor-texto-suave: #b5aea3;
     --cor-acento: #eee9e1;
@@ -153,17 +154,17 @@
     --cor-alerta-fundo: #3d3222;
     --cor-foco: #e3b35e;
     --cor-grafico-entrada: #37b78a;
-    --cor-grafico-saida: #ae5528;
+    --cor-grafico-saida: #bb5e2e;
     --cor-grafico-grade: #34302c;
-    --cor-grafico-eixo: #5e5750;
-    --cor-serie-1: #346fb8;
-    --cor-serie-2: #bc662f;
-    --cor-serie-3: #1ba995;
-    --cor-serie-4: #a1790c;
-    --cor-serie-5: #a84e7c;
-    --cor-serie-6: #539344;
-    --cor-serie-7: #866ec5;
-    --cor-serie-8: #c25d58;
+    --cor-grafico-eixo: #857c71;
+    --cor-serie-1: #b85e31;
+    --cor-serie-2: #75b15f;
+    --cor-serie-3: #bb565d;
+    --cor-serie-4: #bd9121;
+    --cor-serie-5: #b25e98;
+    --cor-serie-6: #d78a3f;
+    --cor-serie-7: #737c06;
+    --cor-serie-8: #bb5c84;
     --cor-sombra: rgb(0 0 0 / 0.35);
     --cor-veu: rgb(10 9 8 / 0.6);
   }
