@@ -52,6 +52,8 @@ _TIPOS = {
 
 
 def _reservado(caminho: str) -> bool:
+    # Sem diferenciar maiusculas: `/API/v1/...` tambem e da API (404 RFC 7807, nunca o site).
+    caminho = caminho.lower()
     return any(caminho == p or caminho.startswith(p + "/") for p in PREFIXOS_RESERVADOS)
 
 
@@ -77,7 +79,8 @@ def _tipo(arquivo: Path) -> str:
 def _resolver(base: Path, relativo: str) -> Path | None:
     """Arquivo dentro de `base` correspondente a `relativo`, ou None."""
     partes = [p for p in relativo.replace("\\", "/").split("/") if p]
-    if any(p.startswith(".") or ":" in p or "\x00" in p for p in partes):
+    # Ponto/espaco no fim viram apelidos do mesmo arquivo no Windows: recusados.
+    if any(p.startswith(".") or p.endswith((".", " ")) or ":" in p or "\x00" in p for p in partes):
         return None
     if not partes:
         return None

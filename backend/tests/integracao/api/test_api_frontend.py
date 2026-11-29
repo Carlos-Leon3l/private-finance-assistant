@@ -119,6 +119,13 @@ def test_arquivo_inexistente_com_extensao_e_404(site):
     assert_problema(site.get("/assets/nao-existe.js"), 404)
 
 
+@pytest.mark.parametrize("rota", ["/assets/app-1a2b.js.", "/assets/app-1a2b.js%20"])
+def test_apelido_windows_com_ponto_ou_espaco_no_fim_nao_serve_asset(site, rota):
+    r = site.get(rota)
+    assert "immutable" not in r.headers.get("cache-control", "")
+    assert r.text != "console.log(1)\n"
+
+
 @pytest.mark.parametrize(
     "rota",
     [
@@ -129,6 +136,9 @@ def test_arquivo_inexistente_com_extensao_e_404(site):
         "/docs/x",
         "/redoc/x",
         "/openapi.json/x",
+        "/API/v1/meses",
+        "/Api",
+        "/DOCS/x",
     ],
 )
 def test_prefixos_reservados_continuam_rfc7807(site, rota):
