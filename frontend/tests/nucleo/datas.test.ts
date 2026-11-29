@@ -8,6 +8,7 @@ import {
   NOMES_MESES,
   nomeMes,
   tentarLerDataCivil,
+  validarDataCivil,
 } from "../../src/nucleo";
 
 describe("datas civis independem do fuso (RNF-05)", () => {
@@ -96,5 +97,32 @@ describe("formatacao e nomes de mes", () => {
     expect(compararDatasCivis(a, b)).toBeLessThan(0);
     expect(compararDatasCivis(b, a)).toBeGreaterThan(0);
     expect(compararDatasCivis(a, a)).toBe(0);
+  });
+});
+
+describe("formatarDataCivil com objeto valida o calendario", () => {
+  it.each([
+    { ano: 2026, mes: 0, dia: 1 },
+    { ano: 2026, mes: 13, dia: 1 },
+    { ano: 2026, mes: 2, dia: 29 },
+    { ano: 2026, mes: 4, dia: 31 },
+    { ano: 2026, mes: 11, dia: 0 },
+    { ano: 2026, mes: 11, dia: 32 },
+    { ano: 2026, mes: 1.5, dia: 1 },
+    { ano: 2026, mes: 1, dia: 1.5 },
+    { ano: 0, mes: 1, dia: 1 },
+    { ano: 10000, mes: 1, dia: 1 },
+    { ano: Number.NaN, mes: 1, dia: 1 },
+  ])("rejeita %j", (data) => {
+    expect(() => formatarDataCivil(data)).toThrow(RangeError);
+    expect(() => dataCivilParaIso(data)).toThrow(RangeError);
+    expect(() => validarDataCivil(data)).toThrow(RangeError);
+  });
+
+  it("aceita 29/02 so em ano bissexto", () => {
+    expect(formatarDataCivil({ ano: 2024, mes: 2, dia: 29 })).toBe("29/02/2024");
+    expect(formatarDataCivil({ ano: 2000, mes: 2, dia: 29 })).toBe("29/02/2000");
+    expect(() => formatarDataCivil({ ano: 1900, mes: 2, dia: 29 })).toThrow(RangeError);
+    expect(formatarDataCivil({ ano: 2026, mes: 12, dia: 31 })).toBe("31/12/2026");
   });
 });

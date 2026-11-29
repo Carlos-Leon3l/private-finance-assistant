@@ -2,7 +2,7 @@ import { delay } from "msw";
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { criarCliente, ErroApi, ehErroApi, erroDeProblema } from "../../src/nucleo";
+import { criarCliente, ErroApi, ehErroApi, erroDeProblema, validarBaseApi } from "../../src/nucleo";
 
 const PROBLEMA = { "Content-Type": "application/problem+json" };
 const SEGREDO = "PADARIA-SEGREDO-4321 valor 98765";
@@ -226,5 +226,94 @@ describe("cliente da API", () => {
     for (const espiao of espioes) {
       expect(espiao).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("base da API", () => {
+  it.each(["/api/v1", "/api/v1/", "/outra/base"])("aceita caminho relativo %s", (base) => {
+    expect(() => criarCliente({ baseUrl: base })).not.toThrow();
+    expect(validarBaseApi(base)).toBe(base.replace(/\/$/, ""));
+  });
+
+  it.each([
+    "http://127.0.0.1:8000/api/v1",
+    "https://exemplo.invalido/api",
+    "//exemplo.invalido/api",
+    "/\\exemplo.invalido/api",
+    "javascript:alert(1)",
+    "api/v1",
+    "",
+    "/api v1",
+    "/api?x=1",
+  ])("rejeita base %j", (base) => {
+    expect(() => criarCliente({ baseUrl: base })).toThrow(RangeError);
+  });
+});
+
+describe("erros transitorios e corpos problematicos", () => {
+  const cliente = criarCliente();
+
+  it.each([408, 429])("%s nao e erro definitivo do cliente (pode retentar)", async (status) => {
+    servidor.use(http.get("*/api/v1/saude", () => problema(status, "http")));
+    const erro = await capturar(cliente.get("/saude"));
+    expect(erro.status).toBe(status);
+    expect(erro.ehErroDoCliente).toBe(false);
+    semVazamento(erro);
+  });
+
+  it("404 e 422 continuam definitivos", () => {
+    expect(erroDeProblema(404, undefined).ehErroDoCliente).toBe(true);
+    expect(erroDeProblema(422, undefined).ehErroDoCliente).toBe(true);
+  });
+
+  it("4xx com problem+json malformado vira ErroApi pelo status, sem vazar o corpo", async () => {
+    servidor.use(
+      http.post(
+        "*/api/v1/importacoes",
+        () =>
+          new HttpResponse(`{"type": "urn:assistente:problema:x", ${SEGREDO}`, {
+            status: 422,
+            headers: PROBLEMA,
+          }),
+      ),
+    );
+    const erro = await capturar(cliente.post("/importacoes", { descricao: SEGREDO }));
+    expect(erro.status).toBe(422);
+    expect(erro.codigo).toBe("http_422");
+    expect(erro.mensagem).toBe("Os dados enviados são inválidos.");
+    semVazamento(erro);
+  });
+
+  it("problem+json com type estranho ou campos de tipo errado usa so o status", () => {
+    const erro = erroDeProblema(409, {
+      type: "urn:assistente:problema:Codigo Com Espaco",
+      linha: "12",
+      coluna: 3,
+    });
+    expect(erro.codigo).toBe("http_409");
+    expect(erro.linha).toBeUndefined();
+    expect(erro.coluna).toBeUndefined();
+    expect(erroDeProblema(400, ["lista"]).codigo).toBe("http_400");
+    expect(erroDeProblema(403, "texto").codigo).toBe("http_403");
+  });
+
+  it("timeout durante a leitura do corpo vira codigo 'timeout'", async () => {
+    // fetch falso: cabecalhos chegam na hora, o corpo trava ate o sinal abortar.
+    const fetchLento: typeof fetch = async (_url, init) => {
+      const sinal = init?.signal;
+      const corpo = new ReadableStream<Uint8Array>({
+        start(controle) {
+          controle.enqueue(new TextEncoder().encode('{"parcial": '));
+          sinal?.addEventListener("abort", () =>
+            controle.error(new DOMException("abortado", "AbortError")),
+          );
+        },
+      });
+      return new Response(corpo, { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    const rapido = criarCliente({ timeoutMs: 30, fetch: fetchLento });
+    const erro = await capturar(rapido.get("/resumo"));
+    expect(erro.codigo).toBe("timeout");
+    expect(erro.status).toBe(0);
   });
 });

@@ -15,6 +15,7 @@ const MEDIA_TYPE_PROBLEMA = "application/problem+json";
 const PREFIXO_TIPO = "urn:assistente:problema:";
 const PADRAO_CODIGO = /^[a-z0-9_]{1,64}$/;
 const PADRAO_COLUNA = /^[\p{L}\p{N} _.-]{1,40}$/u;
+const STATUS_TRANSITORIOS: ReadonlySet<number> = new Set([408, 429]);
 
 /** Codigos gerados pelo proprio cliente (sem resposta HTTP valida). */
 export type CodigoErroLocal = "rede" | "offline" | "timeout" | "cancelado" | "resposta_invalida";
@@ -51,9 +52,12 @@ export class ErroApi extends Error implements DadosErroApi {
     }
   }
 
-  /** Erro de cliente (4xx): repetir a mesma requisicao nao adianta. */
+  /**
+   * Erro de cliente (4xx) definitivo: repetir a mesma requisicao nao adianta.
+   * 408 (timeout do servidor) e 429 (limite de taxa) sao transitorios e ficam de fora.
+   */
   get ehErroDoCliente(): boolean {
-    return this.status >= 400 && this.status < 500;
+    return this.status >= 400 && this.status < 500 && !STATUS_TRANSITORIOS.has(this.status);
   }
 }
 
@@ -92,10 +96,12 @@ const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
   403: "Acesso negado.",
   404: "Não encontrado.",
   405: "Operação não permitida.",
+  408: "O assistente demorou demais para responder. Tente de novo.",
   409: "Conflito: o item foi alterado ou já existe. Atualize e tente de novo.",
   413: "O arquivo é grande demais para o assistente aceitar.",
   415: "Tipo de arquivo não suportado. Envie um extrato em OFX ou CSV.",
   422: "Os dados enviados são inválidos.",
+  429: "Muitas requisições seguidas. Aguarde um pouco e tente de novo.",
   500: "Erro interno no assistente. Tente de novo.",
   502: "O assistente está indisponível no momento. Tente de novo.",
   503: "O assistente está indisponível no momento. Tente de novo.",
@@ -195,17 +201,30 @@ export interface ClienteApi {
   delete<T>(caminho: string, opcoes?: Omit<OpcoesRequisicao, "corpo">): Promise<T>;
 }
 
+/**
+ * Valida a base da API: precisa ser um caminho relativo a origem (`/api/v1`).
+ * Rejeita esquema (`http:`), protocolo-relativa (`//host`, `/\\host`) e o que nao
+ * comecar com "/": o site so fala com a propria origem (RNF-02).
+ */
+export function validarBaseApi(base: string): string {
+  if (
+    !base.startsWith("/") ||
+    /^\/[/\\]/.test(base) ||
+    /^[a-z][a-z0-9+.-]*:/i.test(base) ||
+    /[\s?#\\]/.test(base)
+  ) {
+    throw new RangeError('base da API deve ser um caminho relativo como "/api/v1"');
+  }
+  return base.endsWith("/") ? base.slice(0, -1) : base;
+}
+
 function juntarUrl(base: string, caminho: string): string {
-  const b = base.endsWith("/") ? base.slice(0, -1) : base;
   const c = caminho.startsWith("/") ? caminho : `/${caminho}`;
-  const relativa = `${b}${c}`;
+  const relativa = `${base}${c}`;
   // No navegador o fetch resolve URL relativa sozinho; fora dele (testes) resolvemos
   // contra a origem atual quando existir.
   const href = (globalThis as { location?: { href?: string } }).location?.href;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(relativa) || href === undefined) {
-    return relativa;
-  }
-  return new URL(relativa, href).toString();
+  return href === undefined ? relativa : new URL(relativa, href).toString();
 }
 
 function estaOffline(): boolean {
@@ -230,7 +249,7 @@ async function lerJson(resposta: Response): Promise<unknown> {
 }
 
 export function criarCliente(config: ConfigCliente = {}): ClienteApi {
-  const baseUrl = config.baseUrl ?? BASE_API_PADRAO;
+  const baseUrl = validarBaseApi(config.baseUrl ?? BASE_API_PADRAO);
   const timeoutPadrao = config.timeoutMs ?? TIMEOUT_PADRAO_MS;
 
   async function requisitar<T>(

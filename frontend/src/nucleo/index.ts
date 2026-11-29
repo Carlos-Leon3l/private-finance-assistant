@@ -17,6 +17,7 @@ export {
   type MetodoHttp,
   type OpcoesRequisicao,
   TIMEOUT_PADRAO_MS,
+  validarBaseApi,
 } from "./api/cliente";
 export {
   compararDatasCivis,
@@ -30,5 +31,6 @@ export {
   type NomeMes,
   nomeMes,
   tentarLerDataCivil,
+  validarDataCivil,
 } from "./dominio/datas";
 export { formatarCentavos, paraCentavosInteiros } from "./dominio/dinheiro";

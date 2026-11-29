@@ -65,6 +65,26 @@ export function lerDataCivil(texto: string): DataCivil {
   return { ano, mes, dia };
 }
 
+/**
+ * Garante que `{ano, mes, dia}` e um dia real do calendario (ano 1..9999, mes 1..12,
+ * dia dentro do mes, considerando bissexto).
+ *
+ * @throws RangeError caso contrario.
+ */
+export function validarDataCivil(data: DataCivil): DataCivil {
+  const { ano, mes, dia } = data;
+  if (!Number.isInteger(ano) || ano < 1 || ano > 9999) {
+    throw new RangeError("ano deve ser inteiro entre 1 e 9999");
+  }
+  if (!Number.isInteger(mes) || mes < 1 || mes > 12) {
+    throw new RangeError("mes deve estar entre 1 e 12");
+  }
+  if (!Number.isInteger(dia) || dia < 1 || dia > diasNoMes(ano, mes)) {
+    throw new RangeError("data inexistente no calendario");
+  }
+  return data;
+}
+
 /** Versao sem excecao: `null` quando o texto nao e uma data civil valida. */
 export function tentarLerDataCivil(texto: string): DataCivil | null {
   try {
@@ -80,12 +100,13 @@ function doisDigitos(n: number): string {
 
 /** `{2026, 11, 1}` ou `"2026-11-01"` -> `"01/11/2026"`. */
 export function formatarDataCivil(data: DataCivil | string): string {
-  const d = typeof data === "string" ? lerDataCivil(data) : data;
+  const d = typeof data === "string" ? lerDataCivil(data) : validarDataCivil(data);
   return `${doisDigitos(d.dia)}/${doisDigitos(d.mes)}/${d.ano.toString().padStart(4, "0")}`;
 }
 
 /** `{ano, mes, dia}` -> `"AAAA-MM-DD"` (formato da API). */
 export function dataCivilParaIso(data: DataCivil): string {
+  validarDataCivil(data);
   return `${data.ano.toString().padStart(4, "0")}-${doisDigitos(data.mes)}-${doisDigitos(data.dia)}`;
 }
 

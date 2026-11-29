@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.nucleo.json && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit && biome check .",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.nucleo.json && biome check .",
     "test": "vitest run",
     "test:watch": "vitest"
   },

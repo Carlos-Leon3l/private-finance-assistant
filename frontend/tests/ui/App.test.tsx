@@ -38,4 +38,12 @@ describe("politica de retentativa", () => {
     expect(deveRetentar(0, e500)).toBe(true);
     expect(deveRetentar(2, e500)).toBe(false);
   });
+
+  it("408 e 429 sao transitorios: retenta", () => {
+    for (const status of [408, 429]) {
+      const erro = new ErroApi({ status, codigo: "http", mensagem: "x" });
+      expect(deveRetentar(0, erro)).toBe(true);
+      expect(deveRetentar(2, erro)).toBe(false);
+    }
+  });
 });

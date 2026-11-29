@@ -1,0 +1,8 @@
+{
+  "//": "Programa so do nucleo, SEM tipos do Vite/Node: import.meta.env nao tipa aqui (tsc falha).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src/nucleo/**/*.ts"]
+}
