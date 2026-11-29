@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   chaves,
   chavesInvalidadas,
+  filaConcluiu,
+  type Gatilho,
   haTarefasAtivas,
   INTERVALO_SAUDE_MS,
   INTERVALO_TAREFAS_MS,
@@ -29,6 +31,22 @@ describe("chaves de cache", () => {
     expect(a).toEqual(b);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(chaves.transacoes()).toEqual(["transacoes", {}]);
+  });
+});
+
+describe("evento fila_concluida", () => {
+  it("invalida transacoes, resumo, meses, tarefas e saude", () => {
+    expect(new Set(INVALIDACOES.fila_concluida)).toEqual(
+      new Set(["transacoes", "resumo", "meses", "tarefas", "saude"]),
+    );
+  });
+
+  it("dispara so na transicao ativa -> inativa", () => {
+    expect(filaConcluiu(true, false)).toBe(true);
+    expect(filaConcluiu(true, true)).toBe(false);
+    expect(filaConcluiu(false, false)).toBe(false);
+    expect(filaConcluiu(false, true)).toBe(false);
+    expect(filaConcluiu(undefined, false)).toBe(false);
   });
 });
 
@@ -66,7 +84,7 @@ describe("regras de invalidacao", () => {
   });
 
   it("toda raiz invalidada existe e cada chave e um prefixo de 1 elemento", () => {
-    for (const mutacao of Object.keys(INVALIDACOES) as Mutacao[]) {
+    for (const mutacao of Object.keys(INVALIDACOES) as Gatilho[]) {
       for (const chave of chavesInvalidadas(mutacao)) {
         expect(chave).toHaveLength(1);
         expect(RAIZES).toContain(chave[0]);

@@ -10,7 +10,9 @@ import {
   POR_PAGINA_TRANSACOES,
   useCorrigirTransacao,
   useImportacoes,
+  useImportar,
   useMeses,
+  useResumo,
   useSaude,
   useTarefas,
   useTransacoes,
@@ -140,13 +142,14 @@ describe("polling de tarefas", () => {
       vi.advanceTimersByTime(3_000);
     });
     await vi.waitFor(() => expect(result.current.data?.[0]?.status).toBe("concluida"));
-    expect(tarefas.n).toBe(2);
+    // A transicao para "sem pendentes" dispara fila_concluida: 1 releitura, depois para.
+    await vi.waitFor(() => expect(tarefas.n).toBe(3));
 
     await act(async () => {
       vi.advanceTimersByTime(30_000);
       await esperarRede();
     });
-    expect(tarefas.n).toBe(2);
+    expect(tarefas.n).toBe(3);
   });
 
   it("sem pendentes desde o inicio nao faz polling", async () => {
@@ -207,5 +210,171 @@ describe("mutations aplicam as regras de invalidacao", () => {
     });
     expect(result.current.isError).toBe(true);
     expect(qc.getQueryState(chaves.resumo("2026-03"))?.isInvalidated).toBe(false);
+  });
+});
+
+const tarefa = (status: string) => ({
+  id: 1,
+  tipo: "classificar",
+  status,
+  tentativas: 1,
+  erro: null,
+  itens: 10,
+});
+
+describe("polling ao desmontar", () => {
+  it("para de buscar /tarefas quando o componente sai da tela", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const tarefas = contador("/tarefas", () => HttpResponse.json([tarefa("processando")]));
+    const { wrapper } = montar();
+    const { result, unmount } = renderHook(() => useTarefas(), { wrapper });
+    await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await esperarRede();
+    });
+    expect(tarefas.n).toBe(2);
+    unmount();
+    vi.advanceTimersByTime(30_000);
+    await esperarRede();
+    expect(tarefas.n).toBe(2);
+  });
+});
+
+describe("evento fila_concluida", () => {
+  it("apos importar, quando as tarefas concluem, invalida resumo e transacoes sem foco", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    // Fila: vazia -> (apos importar) pendente -> concluida.
+    let fase: "vazia" | "pendente" | "concluida" = "vazia";
+    const tarefas = contador("/tarefas", () =>
+      HttpResponse.json(fase === "vazia" ? [] : [tarefa(fase)]),
+    );
+    const resumo = contador("/resumo", () => HttpResponse.json({}));
+    servidor.use(
+      // Nao le o corpo (multipart no jsdom); o envio e testado no nucleo.
+      http.post("*/api/v1/importacoes", () => HttpResponse.json({}, { status: 201 })),
+    );
+    const { qc, wrapper } = montar();
+    const fila = renderHook(() => useTarefas(), { wrapper });
+    const painel = renderHook(() => useResumo("2026-03"), { wrapper });
+    const importar = renderHook(() => useImportar(), { wrapper });
+    await vi.waitFor(() => expect(fila.result.current.isSuccess).toBe(true));
+    await vi.waitFor(() => expect(painel.result.current.isSuccess).toBe(true));
+
+    fase = "pendente";
+    await act(() => importar.result.current.mutateAsync({ entrada: { arquivo: new Blob(["x"]) } }));
+    await vi.waitFor(() => expect(fila.result.current.data?.[0]?.status).toBe("pendente"));
+    await vi.waitFor(() => expect(resumo.n).toBe(2)); // invalidado pela importacao
+    qc.setQueryData(chaves.transacoes({}), { pages: [], pageParams: [] });
+    expect(qc.getQueryState(chaves.transacoes({}))?.isInvalidated).toBe(false);
+
+    // Ainda pendente: o polling nao dispara o evento.
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await esperarRede();
+    });
+    expect(resumo.n).toBe(2);
+    expect(qc.getQueryState(chaves.transacoes({}))?.isInvalidated).toBe(false);
+
+    fase = "concluida";
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await esperarRede();
+    });
+    await vi.waitFor(() => expect(fila.result.current.data?.[0]?.status).toBe("concluida"));
+    await vi.waitFor(() => expect(resumo.n).toBe(3));
+    expect(qc.getQueryState(chaves.transacoes({}))?.isInvalidated).toBe(true);
+
+    // Transicao, nao estado: nao repete a cada render/refetch.
+    const depois = tarefas.n;
+    fila.rerender();
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await esperarRede();
+    });
+    expect(resumo.n).toBe(3);
+    expect(tarefas.n).toBeLessThanOrEqual(depois + 1);
+  });
+
+  it("primeira carga ja concluida nao dispara o evento", async () => {
+    contador("/tarefas", () => HttpResponse.json([tarefa("concluida")]));
+    const { qc, wrapper } = montar();
+    qc.setQueryData(chaves.resumo("2026-03"), {});
+    const { result } = renderHook(() => useTarefas(), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await esperarRede();
+    expect(qc.getQueryState(chaves.resumo("2026-03"))?.isInvalidated).toBe(false);
+  });
+});
+
+describe("mutations cancelaveis", () => {
+  it("repassa o signal: abortar cancela a correcao e nao invalida", async () => {
+    let chegou = false;
+    servidor.use(
+      http.patch("*/api/v1/transacoes/:id", async () => {
+        chegou = true;
+        await new Promise((r) => setTimeout(r, 1_000));
+        return HttpResponse.json({});
+      }),
+    );
+    const { qc, wrapper } = montar();
+    qc.setQueryData(chaves.resumo("2026-03"), {});
+    const { result } = renderHook(() => useCorrigirTransacao(), { wrapper });
+    const controle = new AbortController();
+    let erro: unknown;
+    await act(async () => {
+      const promessa = result.current.mutateAsync({
+        transacaoId: 5,
+        entrada: { categoria_id: 2 },
+        signal: controle.signal,
+      });
+      await vi.waitFor(() => expect(chegou).toBe(true));
+      controle.abort();
+      erro = await promessa.catch((e: unknown) => e);
+    });
+    expect(erro).toMatchObject({ codigo: "cancelado" });
+    expect(qc.getQueryState(chaves.resumo("2026-03"))?.isInvalidated).toBe(false);
+  });
+
+  it("upload com signal ja abortado nem sai do navegador", async () => {
+    let chamadas = 0;
+    servidor.use(
+      http.post("*/api/v1/importacoes", () => {
+        chamadas += 1;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    const { wrapper } = montar();
+    const { result } = renderHook(() => useImportar(), { wrapper });
+    const controle = new AbortController();
+    controle.abort();
+    let erro: unknown;
+    await act(async () => {
+      erro = await result.current
+        .mutateAsync({ entrada: { arquivo: new Blob(["x"]) }, signal: controle.signal })
+        .catch((e: unknown) => e);
+    });
+    expect(erro).toMatchObject({ codigo: "cancelado" });
+    expect(chamadas).toBe(0);
+  });
+
+  it("o signal nao vai no corpo JSON", async () => {
+    let corpo: unknown;
+    servidor.use(
+      http.patch("*/api/v1/transacoes/:id", async ({ request }) => {
+        corpo = await request.json();
+        return HttpResponse.json({});
+      }),
+    );
+    const { wrapper } = montar();
+    const { result } = renderHook(() => useCorrigirTransacao(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({
+        transacaoId: 5,
+        entrada: { categoria_id: 2 },
+        signal: new AbortController().signal,
+      }),
+    );
+    expect(corpo).toEqual({ categoria_id: 2 });
   });
 });

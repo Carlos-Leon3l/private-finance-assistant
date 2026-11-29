@@ -33,7 +33,16 @@ const APOS_CATEGORIA_OU_REGRA: readonly Raiz[] = [
   "transacoes",
 ];
 
-export const INVALIDACOES: Readonly<Record<Mutacao, readonly Raiz[]>> = {
+/** Eventos que nao sao mutacoes do usuario, mas tambem deixam o cache velho. */
+export type Evento =
+  /** A fila de classificacao esvaziou (havia tarefa pendente/processando e nao ha mais). */
+  "fila_concluida";
+
+export type Gatilho = Mutacao | Evento;
+
+export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
+  // A classificacao em segundo plano mudou categorias/estados das transacoes.
+  fila_concluida: ["transacoes", "resumo", "meses", "tarefas", "saude"],
   // A correcao pode criar regra e reaplicar em outras transacoes.
   corrigir_transacao: ["resumo", "meses", "transacoes", "regras"],
   importar: APOS_IMPORTACAO,
@@ -47,7 +56,15 @@ export const INVALIDACOES: Readonly<Record<Mutacao, readonly Raiz[]>> = {
   reprocessar: ["tarefas", "saude", "transacoes", "resumo", "meses"],
 };
 
-/** Chaves-prefixo a invalidar apos `mutacao`. */
-export function chavesInvalidadas(mutacao: Mutacao): ReadonlyArray<readonly [Raiz]> {
-  return INVALIDACOES[mutacao].map(chaveRaiz);
+/** Chaves-prefixo a invalidar apos `gatilho` (mutacao ou evento). */
+export function chavesInvalidadas(gatilho: Gatilho): ReadonlyArray<readonly [Raiz]> {
+  return INVALIDACOES[gatilho].map(chaveRaiz);
+}
+
+/**
+ * Transicao (nao estado): so `true -> false` dispara `fila_concluida`. `undefined` (sem
+ * leitura anterior, ex.: primeira carga) nunca dispara.
+ */
+export function filaConcluiu(antes: boolean | undefined, agora: boolean): boolean {
+  return antes === true && !agora;
 }

@@ -2,20 +2,23 @@
  * Hooks FINOS de leitura: so adaptam o nucleo (endpoints, chaves, polling) ao TanStack Query.
  * Nenhuma regra de negocio mora aqui.
  */
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
 import {
   type ConsultaTarefas,
   chaves,
   criarEndpoints,
   type Endpoints,
   type FiltrosTransacoes,
+  filaConcluiu,
+  haTarefasAtivas,
   intervaloSaude,
   intervaloTarefas,
   type PaginaTransacoes,
 } from "../../nucleo";
 import { deveRetentar } from "../app/consultas";
 import { useClienteApi } from "../app/contexto";
+import { invalidarApos } from "./invalidar";
 
 export const POR_PAGINA_TRANSACOES = 50;
 
@@ -120,13 +123,31 @@ export function useImportacoes() {
   });
 }
 
-/** Polling de 3 s so enquanto houver tarefa pendente/processando; para ao desmontar. */
+/**
+ * Polling de 3 s so enquanto houver tarefa pendente/processando; para ao desmontar.
+ * Quando a fila esvazia (transicao ativa -> inativa), aplica o evento `fila_concluida`
+ * do nucleo: painel e transacoes atualizam sem precisar focar a aba.
+ */
 export function useTarefas(consulta: ConsultaTarefas = {}) {
   const api = useEndpoints();
-  return useQuery({
+  const qc = useQueryClient();
+  const resultado = useQuery({
     queryKey: chaves.tarefas(consulta),
     queryFn: ({ signal }) => api.tarefas(consulta, { signal }),
     retry: deveRetentar,
     refetchInterval: (q) => intervaloTarefas(q.state.data),
   });
+  const temDados = resultado.data !== undefined;
+  const ativo = haTarefasAtivas(resultado.data);
+  const anterior = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (!temDados) {
+      return;
+    }
+    if (filaConcluiu(anterior.current, ativo)) {
+      void invalidarApos(qc, "fila_concluida");
+    }
+    anterior.current = ativo;
+  }, [ativo, temDados, qc]);
+  return resultado;
 }

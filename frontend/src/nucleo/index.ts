@@ -63,7 +63,14 @@ export {
 } from "./dominio/datas";
 export { formatarCentavos, paraCentavosInteiros } from "./dominio/dinheiro";
 export { chaveRaiz, chaves, normalizarFiltros, RAIZES, type Raiz } from "./estado/chaves";
-export { chavesInvalidadas, INVALIDACOES, type Mutacao } from "./estado/invalidacao";
+export {
+  chavesInvalidadas,
+  type Evento,
+  filaConcluiu,
+  type Gatilho,
+  INVALIDACOES,
+  type Mutacao,
+} from "./estado/invalidacao";
 export {
   haTarefasAtivas,
   INTERVALO_SAUDE_MS,

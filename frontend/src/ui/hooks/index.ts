@@ -13,8 +13,9 @@ export {
   useTarefas,
   useTransacoes,
 } from "./consultas";
+export { comSinal, invalidarApos } from "./invalidar";
 export {
-  invalidarApos,
+  type ComSinal,
   useAtualizarCategoria,
   useAtualizarRegra,
   useCorrigirTransacao,

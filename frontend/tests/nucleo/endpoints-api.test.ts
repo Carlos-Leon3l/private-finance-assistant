@@ -69,6 +69,25 @@ describe("montarConsulta", () => {
     expect(montarConsulta({ b: 2, a: "x y", c: undefined, d: null, e: "" })).toBe("?a=x+y&b=2");
     expect(montarConsulta({ busca: "a&b=c" })).toBe("?busca=a%26b%3Dc");
   });
+
+  it("codifica #, acentos e espaco (o # nao vira fragmento)", () => {
+    expect(montarConsulta({ busca: "café #1 pão" })).toBe("?busca=caf%C3%A9+%231+p%C3%A3o");
+  });
+
+  it("o servidor recebe o texto de busca intacto", async () => {
+    let recebido: { busca: string | null; bruto: string; hash: string } | undefined;
+    servidor.use(
+      http.get("*/api/v1/transacoes", ({ request }) => {
+        const url = new URL(request.url);
+        recebido = { busca: url.searchParams.get("busca"), bruto: url.search, hash: url.hash };
+        return HttpResponse.json({ itens: [], total: 0, pagina: 1, por_pagina: 50 });
+      }),
+    );
+    await api.transacoes({ busca: "Açaí #2 & café", mes: "2026-03" });
+    expect(recebido?.busca).toBe("Açaí #2 & café");
+    expect(recebido?.hash).toBe("");
+    expect(recebido?.bruto).toBe("?busca=A%C3%A7a%C3%AD+%232+%26+caf%C3%A9&mes=2026-03");
+  });
 });
 
 describe("endpoints /api/v1", () => {
