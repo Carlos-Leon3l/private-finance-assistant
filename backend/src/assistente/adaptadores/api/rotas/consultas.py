@@ -1,4 +1,5 @@
-"""Consultas: `/contas`, `/transacoes` (lista + correcao, RF-04/RF-06) e `/resumo` (RF-08)."""
+"""Consultas: `/contas`, `/transacoes` (lista + correcao, RF-04/RF-06), `/resumo` (RF-08)
+e `/meses` (meses com transacoes, para o seletor do site)."""
 
 from typing import Annotated
 
@@ -9,6 +10,7 @@ from assistente.adaptadores.api.dtos import (
     ContaDto,
     CorrecaoDto,
     CorrecaoEntrada,
+    MesDto,
     PaginaTransacoesDto,
     ResumoDto,
     TransacaoDto,
@@ -16,6 +18,7 @@ from assistente.adaptadores.api.dtos import (
 from assistente.adaptadores.api.erros import Problema
 from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
 from assistente.aplicacao.corrigir_categoria import corrigir_categoria
+from assistente.aplicacao.meses import listar_meses
 from assistente.aplicacao.resumo import resumo_do_mes
 from assistente.dominio.transacao import Estado, Sinal
 from assistente.portas.repositorio import MAX_POR_PAGINA, FiltroTransacoes
@@ -93,3 +96,13 @@ def corrigir(transacao_id: int, entrada: CorrecaoEntrada, repo: RepoDep) -> Corr
 )
 def resumo(repo: RepoDep, mes: Mes) -> ResumoDto:
     return ResumoDto.de(resumo_do_mes(repo, mes))
+
+
+@router.get(
+    "/meses",
+    response_model=list[MesDto],
+    tags=["resumo"],
+    summary="Meses com transacoes (mais recente primeiro) e seus totais (centavos)",
+)
+def meses(repo: RepoDep) -> list[MesDto]:
+    return [MesDto.de(m) for m in listar_meses(repo)]

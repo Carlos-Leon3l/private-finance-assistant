@@ -26,7 +26,15 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.transacao import Sinal, Transacao
 
-__all__ = ["ResumoCategoria", "ResumoMensal", "ResumoSemCategoria", "calcular_resumo"]
+__all__ = [
+    "AgregadoMes",
+    "ResumoCategoria",
+    "ResumoMensal",
+    "ResumoSemCategoria",
+    "TotaisMes",
+    "calcular_resumo",
+    "calcular_totais",
+]
 
 _MES = re.compile(r"^(?P<ano>\d{4})-(?P<mes>0[1-9]|1[0-2])$", re.ASCII)
 _ORDEM_TIPO = {TipoCategoria.SAIDA: 0, TipoCategoria.ENTRADA: 1, TipoCategoria.NEUTRA: 2}
@@ -61,6 +69,73 @@ class ResumoMensal:
     por_categoria: tuple[ResumoCategoria, ...]
     sem_categoria: ResumoSemCategoria
     possiveis_duplicatas: int
+
+
+@dataclass(frozen=True, slots=True)
+class AgregadoMes:
+    """Soma (com o sinal do extrato) dos lancamentos de um mes com a mesma categoria e sinal.
+
+    `sinal` segue `Transacao.sinal` (valor zero conta como credito).
+    """
+
+    categoria_id: int | None
+    sinal: Sinal
+    soma_centavos: int
+    quantidade: int
+
+
+@dataclass(frozen=True, slots=True)
+class TotaisMes:
+    entradas: int
+    saidas: int
+    saldo_mes: int
+    no_vermelho: bool
+    neutras: int
+
+
+def _parcela(tipo: TipoCategoria | None, sinal: Sinal, valor: int) -> tuple[int, int, int]:
+    """(entradas, saidas, neutras) que `valor` (com sinal do extrato) soma ao mes.
+
+    Regra unica usada por `calcular_resumo` e `calcular_totais`. E linear em `valor`
+    dentro do mesmo (tipo, sinal), por isso vale tambem para somas agregadas.
+    """
+    if tipo is None:  # sem categoria: decide pelo sinal
+        return (0, -valor, 0) if sinal is Sinal.DEBITO else (valor, 0, 0)
+    if tipo is TipoCategoria.SAIDA:
+        return 0, -valor, 0
+    if tipo is TipoCategoria.ENTRADA:
+        return valor, 0, 0
+    return 0, 0, valor
+
+
+def _tipo_de(categorias_por_id: Mapping[int, Categoria], categoria_id: int) -> TipoCategoria:
+    categoria = categorias_por_id.get(categoria_id)
+    if categoria is None:
+        raise ValueError(f"categoria_id desconhecido: {categoria_id}")
+    return categoria.tipo
+
+
+def calcular_totais(
+    agregados: Iterable[AgregadoMes], categorias_por_id: Mapping[int, Categoria]
+) -> TotaisMes:
+    """Entradas/saidas/neutras de UM mes a partir de somas por (categoria, sinal).
+
+    Mesmo resultado que os campos homonimos de `calcular_resumo` para as mesmas transacoes.
+    """
+    entradas = saidas = neutras = 0
+    for a in agregados:
+        tipo = None if a.categoria_id is None else _tipo_de(categorias_por_id, a.categoria_id)
+        e, s, n = _parcela(tipo, a.sinal, a.soma_centavos)
+        entradas += e
+        saidas += s
+        neutras += n
+    return TotaisMes(
+        entradas=entradas,
+        saidas=saidas,
+        saldo_mes=entradas - saidas,
+        no_vermelho=saidas > entradas,
+        neutras=neutras,
+    )
 
 
 def _validar_mes(mes: str) -> tuple[int, int]:
@@ -98,25 +173,17 @@ def calcular_resumo(
 
         if t.categoria_id is None:
             sem_qtd += 1
-            if t.sinal is Sinal.DEBITO:
-                sem_saidas -= t.valor_centavos
-            else:
-                sem_entradas += t.valor_centavos
+            e, s, _ = _parcela(None, t.sinal, t.valor_centavos)
+            sem_entradas += e
+            sem_saidas += s
             continue
 
-        categoria = categorias_por_id.get(t.categoria_id)
-        if categoria is None:
-            raise ValueError(f"categoria_id desconhecido: {t.categoria_id}")
-
-        if categoria.tipo is TipoCategoria.SAIDA:
-            liquido = -t.valor_centavos
-            saidas += liquido
-        elif categoria.tipo is TipoCategoria.ENTRADA:
-            liquido = t.valor_centavos
-            entradas += liquido
-        else:
-            liquido = t.valor_centavos
-            neutras += liquido
+        tipo = _tipo_de(categorias_por_id, t.categoria_id)
+        e, s, n = _parcela(tipo, t.sinal, t.valor_centavos)
+        entradas += e
+        saidas += s
+        neutras += n
+        liquido = e + s + n  # so uma parcela e nao nula: a da orientacao do tipo
         totais[t.categoria_id] = totais.get(t.categoria_id, 0) + liquido
         quantidades[t.categoria_id] = quantidades.get(t.categoria_id, 0) + 1
 

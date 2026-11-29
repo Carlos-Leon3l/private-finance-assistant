@@ -19,6 +19,7 @@ from assistente.adaptadores.api.rotas import (
     FabricaRepo,
     categorias,
     consultas,
+    frontend,
     importacoes,
     sistema,
 )
@@ -93,5 +94,6 @@ def criar_app(
     registrar_tratadores(app)
     for modulo in (importacoes, consultas, categorias, sistema):
         app.include_router(modulo.router)
+    frontend.registrar(app, config.frontend_dir)  # por ultimo: so pega o que sobrou
     app.add_middleware(MiddlewareBorda, hosts_permitidos=hosts_permitidos(config))
     return app

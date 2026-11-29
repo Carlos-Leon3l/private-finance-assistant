@@ -144,6 +144,32 @@ def perfil_de_dict(dados: dict[str, Any]) -> PerfilCsv:
     return PerfilCsv(**colunas, **gerais)
 
 
+def listar_perfis(pasta: Path) -> list[str]:
+    """Nomes (sem `.toml`) dos perfis em `pasta`, ordenados. Nunca le o conteudo.
+
+    Ignora ocultos (`.` ou `_` no inicio), nomes que `carregar_perfil` recusaria,
+    subpastas e links simbolicos. Pasta inexistente ou ilegivel -> lista vazia.
+    """
+    try:
+        entradas = list(Path(pasta).iterdir())
+    except OSError:
+        return []
+    nomes = []
+    for entrada in entradas:
+        if not entrada.name.endswith(".toml"):
+            continue
+        nome = entrada.name[: -len(".toml")]
+        if nome[:1] in (".", "_") or not _NOME_PERFIL.fullmatch(nome):
+            continue
+        try:
+            if entrada.is_symlink() or not entrada.is_file():
+                continue
+        except OSError:
+            continue
+        nomes.append(nome)
+    return sorted(nomes)
+
+
 def carregar_perfil(nome: str, pasta: Path) -> PerfilCsv:
     """Le `<pasta>/<nome>.toml`. Rejeita nomes que poderiam sair da pasta."""
     if not isinstance(nome, str) or not _NOME_PERFIL.fullmatch(nome):

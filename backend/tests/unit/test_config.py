@@ -16,6 +16,7 @@ def test_padroes_seguros():
     assert c.host == "127.0.0.1"
     assert c.porta == 8000
     assert c.segredo is None
+    assert c.frontend_dir is None  # sem padrao: a API nao serve o site
     assert not c.db_path.is_absolute() and not c.perfis_dir.is_absolute()
 
 
@@ -28,6 +29,7 @@ def test_le_variaveis_de_ambiente():
         "ASSISTENTE_HOST": "0.0.0.0",
         "ASSISTENTE_PORTA": "9000",
         "ASSISTENTE_SEGREDO": "s3gredo-falso",
+        "ASSISTENTE_FRONTEND_DIR": "frontend/dist",
     }
     c = carregar_config(env)
     assert c.db_path == Path("var/app.db")
@@ -39,11 +41,19 @@ def test_le_variaveis_de_ambiente():
     )
     assert c.perfis_dir == Path("perfis")
     assert c.segredo == "s3gredo-falso"
+    assert c.frontend_dir == Path("frontend/dist")
 
 
 def test_vazias_usam_padrao():
-    c = carregar_config({"ASSISTENTE_PORTA": " ", "ASSISTENTE_SEGREDO": "", "ASSISTENTE_HOST": ""})
-    assert (c.porta, c.segredo, c.host) == (8000, None, "127.0.0.1")
+    c = carregar_config(
+        {
+            "ASSISTENTE_PORTA": " ",
+            "ASSISTENTE_SEGREDO": "",
+            "ASSISTENTE_HOST": "",
+            "ASSISTENTE_FRONTEND_DIR": "  ",
+        }
+    )
+    assert (c.porta, c.segredo, c.host, c.frontend_dir) == (8000, None, "127.0.0.1", None)
 
 
 def test_segredo_fora_do_repr():

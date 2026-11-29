@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from datetime import date
+from itertools import groupby
 from pathlib import Path
 
 from assistente.adaptadores.sqlite.conexao import (
@@ -21,11 +22,13 @@ from assistente.adaptadores.sqlite.conexao import (
 from assistente.adaptadores.sqlite.fila import FilaSqlite
 from assistente.config import Config
 from assistente.dominio.categoria import CATEGORIAS_PADRAO, Categoria, TipoCategoria
+from assistente.dominio.metricas import AgregadoMes
 from assistente.dominio.normalizacao import normalizar_para_hash_v1
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
 from assistente.portas.repositorio import (
     FORMATOS,
+    AgregadosDoMes,
     ApelidoDuplicado,
     CategoriaEmUso,
     CategoriaInvalida,
@@ -490,6 +493,36 @@ class TransacoesSqlite:
             (inicio, fim),
         )
         return [self._montar(r).para_dominio() for r in linhas]
+
+    def agregados_por_mes(self) -> list[AgregadosDoMes]:
+        # Agregacao no SQLite (uma varredura, sem montar linhas): custo ~constante por mes.
+        linhas = self._s.conn.execute(
+            "SELECT substr(data, 1, 7) AS mes, categoria_id, valor_centavos < 0 AS debito,"
+            " sum(valor_centavos), count(*), min(data), max(data)"
+            " FROM transacoes GROUP BY mes, categoria_id, debito"
+            " ORDER BY mes DESC, categoria_id IS NOT NULL, categoria_id, debito"
+        ).fetchall()
+        meses: list[AgregadosDoMes] = []
+        for mes, grupo in groupby(linhas, key=lambda linha: linha[0]):
+            itens = list(grupo)
+            meses.append(
+                AgregadosDoMes(
+                    mes=mes,
+                    quantidade=sum(linha[4] for linha in itens),
+                    primeira_data=date.fromisoformat(min(linha[5] for linha in itens)),
+                    ultima_data=date.fromisoformat(max(linha[6] for linha in itens)),
+                    agregados=tuple(
+                        AgregadoMes(
+                            categoria_id=categoria_id,
+                            sinal=Sinal.DEBITO if debito else Sinal.CREDITO,
+                            soma_centavos=soma,
+                            quantidade=quantidade,
+                        )
+                        for _, categoria_id, debito, soma, quantidade, _, _ in itens
+                    ),
+                )
+            )
+        return meses
 
     def ids_por_estado(self, estados: Sequence[Estado]) -> list[int]:
         valores = [Estado(e).value for e in estados]

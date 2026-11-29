@@ -2,6 +2,7 @@
 
 Todos os caminhos padrao sao relativos ao diretorio de trabalho; nenhum caminho
 absoluto e embutido no codigo. O host padrao e `127.0.0.1` (apenas local).
+`ASSISTENTE_FRONTEND_DIR` nao tem padrao: ausente -> a API nao serve o site.
 """
 
 import os
@@ -26,6 +27,7 @@ class Config:
     host: str
     porta: int
     segredo: str | None = field(default=None, repr=False)
+    frontend_dir: Path | None = None
 
 
 def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
@@ -50,9 +52,10 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
     """Monta a `Config` a partir de `env` (por padrao, `os.environ`).
 
     Variaveis ausentes ou vazias usam o padrao seguro. `ASSISTENTE_SEGREDO`
-    e opcional (None quando ausente).
+    e `ASSISTENTE_FRONTEND_DIR` sao opcionais (None quando ausentes).
     """
     segredo = env.get("ASSISTENTE_SEGREDO", "").strip() or None
+    frontend = env.get("ASSISTENTE_FRONTEND_DIR", "").strip()
     return Config(
         db_path=Path(_ler(env, "ASSISTENTE_DB_PATH", PADRAO_DB_PATH)),
         ia_url=_ler(env, "ASSISTENTE_IA_URL", PADRAO_IA_URL),
@@ -61,4 +64,5 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
         host=_ler(env, "ASSISTENTE_HOST", PADRAO_HOST),
         porta=_ler_porta(env),
         segredo=segredo,
+        frontend_dir=Path(frontend) if frontend else None,
     )

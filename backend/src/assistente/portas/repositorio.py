@@ -15,6 +15,7 @@ from datetime import date, datetime
 from typing import Literal, Protocol
 
 from assistente.dominio.categoria import Categoria, TipoCategoria
+from assistente.dominio.metricas import AgregadoMes
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
 from assistente.portas.fila import Fila
@@ -22,6 +23,7 @@ from assistente.portas.fila import Fila
 __all__ = [
     "FORMATOS",
     "MAX_POR_PAGINA",
+    "AgregadosDoMes",
     "ApelidoDuplicado",
     "CategoriaEmUso",
     "CategoriaInvalida",
@@ -239,6 +241,17 @@ class SaldoInformado:
     valor_centavos: int = field(repr=False)
 
 
+@dataclass(frozen=True, slots=True)
+class AgregadosDoMes:
+    """Somas de um mes com transacoes (`mes` = `AAAA-MM`), sem nenhuma linha individual."""
+
+    mes: str
+    quantidade: int
+    primeira_data: date
+    ultima_data: date
+    agregados: tuple[AgregadoMes, ...] = field(repr=False)
+
+
 # ------------------------------------------------------------------- repositorios
 
 
@@ -315,6 +328,11 @@ class RepositorioTransacoes(Protocol):
         ...
 
     def transacoes_do_mes(self, mes: str) -> list[Transacao]: ...
+
+    def agregados_por_mes(self) -> list[AgregadosDoMes]:
+        """Um item por mes com ao menos uma transacao, mais recente primeiro; dentro do
+        mes, somas por (categoria, sinal); sem categoria primeiro."""
+        ...
 
     def ids_por_estado(self, estados: Sequence[Estado]) -> list[int]: ...
 

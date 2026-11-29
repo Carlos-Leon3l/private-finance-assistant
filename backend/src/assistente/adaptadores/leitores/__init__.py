@@ -7,6 +7,7 @@ from assistente.adaptadores.leitores.perfil_csv import (
     PerfilInvalido,
     PerfilNaoEncontrado,
     carregar_perfil,
+    listar_perfis,
 )
 from assistente.portas.leitor_extrato import LeitoresExtrato
 
@@ -18,6 +19,7 @@ __all__ = [
     "PerfilNaoEncontrado",
     "carregar_perfil",
     "leitores_extrato",
+    "listar_perfis",
 ]
 
 
