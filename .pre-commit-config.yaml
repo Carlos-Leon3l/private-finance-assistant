@@ -19,7 +19,9 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
+        exclude: ^frontend/package-lock\.json$
       - id: trailing-whitespace
+        exclude: ^frontend/package-lock\.json$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
@@ -38,3 +40,19 @@ repos:
         language: system
         pass_filenames: false
         files: ^backend/
+
+  - repo: local
+    hooks:
+      # Frontend: so roda quando algo em frontend/ muda. Requer `npm install` em frontend/.
+      - id: frontend-check
+        name: frontend check (tsc + biome)
+        entry: npm --prefix frontend run check
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: frontend-test
+        name: frontend test (vitest)
+        entry: npm --prefix frontend test
+        language: system
+        pass_filenames: false
+        files: ^frontend/

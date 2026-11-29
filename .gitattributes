@@ -1,5 +1,8 @@
 # Extratos de exemplo sao comparados byte a byte (backend/scripts/gerar_exemplos.py --verificar):
 # o Git nao deve converter fim de linha nesses arquivos.
 backend/exemplos/** -text diff
+
+# Frontend: Biome exige LF (core.autocrlf=true no Windows converteria para CRLF).
+frontend/** text=auto eol=lf
 # Contrato gerado (backend/scripts/exportar_openapi.py --verificar): sempre LF.
 frontend/openapi.json text eol=lf

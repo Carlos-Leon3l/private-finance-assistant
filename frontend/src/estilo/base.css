@@ -1,0 +1,82 @@
+/*
+ * Base provisoria: reset minimo + poucos tokens neutros.
+ * Os temas (claro, escuro, bege) e a prancha de estilo sao da tarefa #12.
+ * CSS puro, sem fontes remotas: usa a pilha de fontes do sistema.
+ */
+
+:root {
+  --cor-fundo: #fafaf9;
+  --cor-texto: #1c1917;
+  --cor-texto-suave: #57534e;
+  --cor-borda: #d6d3d1;
+  --cor-foco: #1c1917;
+  --fonte-base:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --espaco-1: 0.25rem;
+  --espaco-2: 0.5rem;
+  --espaco-3: 1rem;
+  --espaco-4: 1.5rem;
+  --raio: 0.5rem;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte-base);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+/* biome-ignore-start lint/complexity/noImportantStyles: reduzir movimento precisa vencer qualquer regra (RNF-04). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: fim do bloco de movimento reduzido. */

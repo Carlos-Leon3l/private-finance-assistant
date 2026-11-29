@@ -1,0 +1,93 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": false
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/coverage",
+      "!openapi.json",
+      "!src/nucleo/api/schema.d.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "security": {
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error"
+      },
+      "suspicious": {
+        "noConsole": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/nucleo/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "nucleo/ e TypeScript puro: nao importe React.",
+                  "react-dom": "nucleo/ e TypeScript puro: nao importe React DOM.",
+                  "vite": "nucleo/ nao pode depender do Vite."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "react/**",
+                      "react-dom/**",
+                      "react-router",
+                      "react-router/**",
+                      "react-router-dom",
+                      "react-router-dom/**",
+                      "@tanstack/**",
+                      "vite/**",
+                      "vite-*",
+                      "vitest",
+                      "vitest/**",
+                      "@vitejs/**",
+                      "virtual:*",
+                      "**/ui/**",
+                      "**/estilo/**"
+                    ],
+                    "message": "nucleo/ e independente de framework: sem React, TanStack, Vite, ui/ ou estilo/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
