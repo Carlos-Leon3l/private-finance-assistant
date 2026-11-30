@@ -70,6 +70,19 @@
   --duracao-lenta: 320ms;
   --curva-saida: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /*
+   * Movimento de janelas e paginas (#12b): mais lento e expressivo, sem quique.
+   * Entrada desacelera longamente (--curva-suave); saida e mais curta e acelera para fora
+   * (--curva-entrada = ease-in), para nunca atrasar quem quer seguir em frente.
+   */
+  --duracao-janela: 420ms;
+  --duracao-janela-saida: 260ms;
+  --duracao-pagina: 300ms;
+  --duracao-pagina-saida: 180ms;
+  --duracao-menu: 320ms;
+  --curva-suave: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
+
   /* Alvos e layout */
   --alvo-toque: 44px;
   --altura-barra-inferior: 64px;

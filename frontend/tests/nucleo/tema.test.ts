@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   type ArmazenamentoTema,
+  CHAVE_MENU,
   CHAVE_TEMA,
+  ESTADOS_MENU,
   ehTema,
   gravarPreferenciaTema,
   lerPreferenciaTema,
@@ -92,12 +94,16 @@ describe("public/tema-inicial.js (aplicado antes da 1a pintura)", () => {
   const caminho = resolve(__dirname, "../../public/tema-inicial.js");
   const codigo = readFileSync(caminho, "utf8");
 
-  function executar(acessoStorage: () => unknown): string | undefined {
+  function aplicar(acessoStorage: () => unknown): Record<string, string> {
     const raiz = { dataset: {} as Record<string, string> };
     const janela = {};
     Object.defineProperty(janela, "localStorage", { get: acessoStorage });
     new Function("window", "document", codigo)(janela, { documentElement: raiz });
-    return raiz.dataset.tema;
+    return raiz.dataset;
+  }
+
+  function executar(acessoStorage: () => unknown): string | undefined {
+    return aplicar(acessoStorage).tema;
   }
 
   it("usa a mesma chave e os mesmos temas do nucleo", () => {
@@ -105,6 +111,26 @@ describe("public/tema-inicial.js (aplicado antes da 1a pintura)", () => {
     for (const tema of TEMAS) {
       expect(codigo).toContain(`"${tema}"`);
     }
+  });
+
+  it("usa a mesma chave e os mesmos estados de menu do nucleo", () => {
+    expect(codigo).toContain(`"${CHAVE_MENU}"`);
+    for (const estado of ESTADOS_MENU) {
+      expect(codigo).toContain(`"${estado}"`);
+    }
+  });
+
+  it("aplica data-menu valido antes da 1a pintura e ignora invalido", () => {
+    for (const estado of ESTADOS_MENU) {
+      expect(aplicar(() => memoria({ [CHAVE_MENU]: estado })).menu).toBe(estado);
+    }
+    expect(aplicar(() => memoria({ [CHAVE_MENU]: "aberto" })).menu).toBeUndefined();
+    expect(aplicar(() => memoria()).menu).toBeUndefined();
+    expect(aplicar(() => quebrado)).toEqual({});
+    expect(aplicar(() => memoria({ [CHAVE_TEMA]: "escuro", [CHAVE_MENU]: "recolhido" }))).toEqual({
+      tema: "escuro",
+      menu: "recolhido",
+    });
   });
 
   it("aplica um tema valido, ignora invalido e nao lanca sem localStorage", () => {

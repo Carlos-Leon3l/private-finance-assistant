@@ -11,6 +11,7 @@
   position: absolute;
   inset: 0;
   background: var(--cor-veu);
+  animation: aparecer var(--duracao-janela) var(--curva-suave);
 }
 
 .dialogo {
@@ -21,7 +22,20 @@
   color: var(--cor-texto);
   border-radius: var(--raio-3);
   box-shadow: var(--sombra-3);
-  animation: surgir var(--duracao-media) var(--curva-saida);
+  animation: surgir var(--duracao-janela) var(--curva-suave);
+}
+
+/* Saida: mais curta, acelera para fora e fica no estado final ate desmontar. */
+.camada[data-fase="saindo"] {
+  pointer-events: none;
+}
+
+.camada[data-fase="saindo"] .veu {
+  animation: sumir var(--duracao-janela-saida) var(--curva-entrada) forwards;
+}
+
+.camada[data-fase="saindo"] .dialogo {
+  animation: recolher var(--duracao-janela-saida) var(--curva-entrada) forwards;
 }
 
 .dialogo:focus {
@@ -45,9 +59,28 @@
   margin-top: var(--espaco-5);
 }
 
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sumir {
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes surgir {
   from {
-    transform: scale(0.98);
+    transform: translateY(8px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@keyframes recolher {
+  to {
+    transform: scale(0.97);
     opacity: 0;
   }
 }

@@ -6,6 +6,7 @@ import "./estilo/fontes.css";
 import "./estilo/tokens.css";
 import "./estilo/temas.css";
 import "./estilo/base.css";
+import "./estilo/movimento.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BASE_API_PADRAO, criarCliente } from "./nucleo";

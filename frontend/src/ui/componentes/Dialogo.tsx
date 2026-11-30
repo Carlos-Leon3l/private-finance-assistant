@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Botao } from "./Botao";
 import estilos from "./Dialogo.module.css";
 import { usePrenderFoco } from "./foco";
+import { useInerteNaSaida, usePresenca } from "./presenca";
 
 export interface PropsDialogo {
   readonly aberto: boolean;
@@ -22,6 +23,7 @@ export interface PropsDialogo {
 /**
  * Dialogo de confirmacao (alertdialog). O foco inicial vai para "Cancelar" (mais seguro).
  * Clicar fora nao fecha; Esc cancela, exceto durante `confirmando`.
+ * Entra e sai com escala + esmaecer suaves (usePresenca); com movimento reduzido, na hora.
  */
 export function Dialogo({
   aberto,
@@ -35,6 +37,7 @@ export function Dialogo({
   onCancelar,
 }: PropsDialogo) {
   const ref = useRef<HTMLDivElement>(null);
+  const camada = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const idDescricao = useId();
   // Enquanto confirma, nem Esc nem "Cancelar" interrompem (a acao ja foi enviada).
@@ -44,12 +47,19 @@ export function Dialogo({
     }
   };
   const onKeyDown = usePrenderFoco(aberto, ref, cancelar);
+  const { montado, fase } = usePresenca(aberto, ref);
+  useInerteNaSaida(camada, fase);
 
-  if (!aberto) {
+  if (!montado) {
     return null;
   }
   return createPortal(
-    <div className={estilos.camada}>
+    <div
+      ref={camada}
+      className={estilos.camada}
+      data-fase={fase}
+      aria-hidden={fase === "saindo" ? true : undefined}
+    >
       <div className={estilos.veu} aria-hidden="true" />
       <div
         ref={ref}

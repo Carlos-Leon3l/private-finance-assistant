@@ -11,7 +11,7 @@
   position: absolute;
   inset: 0;
   background: var(--cor-veu);
-  animation: aparecer var(--duracao-media) var(--curva-saida);
+  animation: aparecer var(--duracao-janela) var(--curva-suave);
 }
 
 .folha {
@@ -25,7 +25,20 @@
   border-radius: var(--raio-3) var(--raio-3) 0 0;
   box-shadow: var(--sombra-3);
   padding-bottom: env(safe-area-inset-bottom);
-  animation: subir var(--duracao-lenta) var(--curva-saida);
+  animation: subir var(--duracao-janela) var(--curva-suave);
+}
+
+/* Saida: mais curta, acelera para fora e fica no estado final ate desmontar. */
+.camada[data-fase="saindo"] {
+  pointer-events: none;
+}
+
+.camada[data-fase="saindo"] .veu {
+  animation: sumir var(--duracao-janela-saida) var(--curva-entrada) forwards;
+}
+
+.camada[data-fase="saindo"] .folha {
+  animation: descer var(--duracao-janela-saida) var(--curva-entrada) forwards;
 }
 
 .folha:focus {
@@ -105,6 +118,10 @@
     animation-name: entrarLado;
   }
 
+  .camada[data-fase="saindo"] .folha {
+    animation-name: sairLado;
+  }
+
   .alca {
     display: none;
   }
@@ -120,16 +137,36 @@
   }
 }
 
-@keyframes subir {
-  from {
-    transform: translateY(24px);
+@keyframes sumir {
+  to {
     opacity: 0;
   }
 }
 
+/* Celular: sobe de baixo, inteira, desacelerando devagar. */
+@keyframes subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes descer {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* PC: desliza da direita com um leve esmaecer. */
 @keyframes entrarLado {
   from {
-    transform: translateX(24px);
-    opacity: 0;
+    transform: translateX(100%);
+    opacity: 0.6;
+  }
+}
+
+@keyframes sairLado {
+  to {
+    transform: translateX(100%);
+    opacity: 0.6;
   }
 }

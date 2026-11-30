@@ -1,0 +1,52 @@
+/*
+ * Transicao entre paginas com a View Transitions API (melhoria progressiva).
+ * CSS puro e trocavel: so a area de conteudo ganha nome; navegacao e cabecalho ficam parados.
+ * Navegador sem suporte simplesmente troca a pagina sem animacao.
+ * Ordem de import em main.tsx: fontes -> tokens -> temas -> base -> movimento.
+ */
+
+/* Aplicada ao <main>: e o unico elemento que anima ao trocar de pagina. */
+.transicao-pagina {
+  view-transition-name: pagina;
+}
+
+/* O resto da tela (raiz) troca na hora: nada de cruzar o cabecalho ou a barra. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(pagina) {
+  animation-duration: var(--duracao-pagina);
+  animation-timing-function: var(--curva-suave);
+}
+
+::view-transition-old(pagina) {
+  animation: pagina-sai var(--duracao-pagina-saida) var(--curva-entrada) both;
+}
+
+::view-transition-new(pagina) {
+  animation: pagina-entra var(--duracao-pagina) var(--curva-suave) 60ms both;
+}
+
+@keyframes pagina-sai {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@keyframes pagina-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

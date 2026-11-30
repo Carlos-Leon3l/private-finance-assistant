@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import estilos from "./Folha.module.css";
 import { usePrenderFoco } from "./foco";
 import { Icone } from "./Icone";
+import { useInerteNaSaida, usePresenca } from "./presenca";
 
 export interface PropsFolha {
   readonly aberta: boolean;
@@ -17,18 +18,28 @@ export interface PropsFolha {
 /**
  * Folha modal: sobe de baixo no celular (bottom sheet) e vira painel lateral a direita
  * a partir de 1024 px. Foco preso, Esc fecha, clique no veu fecha, foco volta ao fechar.
+ * Entra e sai animada (usePresenca): ao fechar o foco volta na hora e a folha termina de
+ * descer/deslizar sem aceitar foco nem clique; com movimento reduzido some na hora.
  */
 export function Folha({ aberta, onFechar, titulo, descricao, children, rodape }: PropsFolha) {
   const ref = useRef<HTMLDivElement>(null);
+  const camada = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   const idDescricao = useId();
   const onKeyDown = usePrenderFoco(aberta, ref, onFechar);
+  const { montado, fase } = usePresenca(aberta, ref);
+  useInerteNaSaida(camada, fase);
 
-  if (!aberta) {
+  if (!montado) {
     return null;
   }
   return createPortal(
-    <div className={estilos.camada}>
+    <div
+      ref={camada}
+      className={estilos.camada}
+      data-fase={fase}
+      aria-hidden={fase === "saindo" ? true : undefined}
+    >
       <div className={estilos.veu} aria-hidden="true" onClick={onFechar} />
       <div
         ref={ref}

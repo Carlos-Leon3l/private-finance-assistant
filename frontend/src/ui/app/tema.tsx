@@ -77,7 +77,10 @@ export function ProvedorTema({ children, armazenamento }: PropsProvedorTema) {
   // Outra aba trocou o tema: acompanha (o evento `storage` so dispara nas OUTRAS abas).
   useEffect(() => {
     const aoMudar = (evento: StorageEvent) => {
-      if (evento.key === CHAVE_TEMA) {
+      // key === null: outra aba limpou o armazenamento; volta ao padrao.
+      if (evento.key === null) {
+        setTema("sistema");
+      } else if (evento.key === CHAVE_TEMA) {
         setTema(ehTema(evento.newValue) ? evento.newValue : "sistema");
       }
     };

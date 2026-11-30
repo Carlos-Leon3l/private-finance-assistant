@@ -1,9 +1,18 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ArmazenamentoTema, CHAVE_TEMA, criarCliente, ErroApi } from "../../src/nucleo";
-import { App, type PropsApp } from "../../src/ui/app/App";
+import { StrictMode } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type ArmazenamentoTema,
+  CHAVE_MENU,
+  CHAVE_TEMA,
+  criarCliente,
+  ErroApi,
+} from "../../src/nucleo";
+import { App, criarRotas, type PropsApp } from "../../src/ui/app/App";
 import { deveRetentar } from "../../src/ui/app/consultas";
+import { ErroDaApp, ehFalhaDeCarregamento } from "../../src/ui/app/ErroDaApp";
 import { violacoesAxe } from "./axe";
 
 function memoria(inicial: Record<string, string> = {}): ArmazenamentoTema & {
@@ -34,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete document.documentElement.dataset.tema;
+  delete document.documentElement.dataset.menu;
   window.history.pushState({}, "", "/");
 });
 
@@ -168,6 +178,228 @@ describe("casca (RF-02)", () => {
     await screen.findByRole("heading", { level: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Tema" }));
     expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("menu lateral retratil (PC)", () => {
+  const botaoMenu = () => screen.getByRole("button", { name: "Menu lateral" });
+
+  it("botao no pe da navegacao alterna aria-expanded, data-menu e grava a preferencia", async () => {
+    const armazenamento = memoria();
+    renderizar("/", { armazenamentoTema: armazenamento });
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const botao = within(nav).getByRole("button", { name: "Menu lateral" });
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    const controlado = document.getElementById(botao.getAttribute("aria-controls") ?? "");
+    expect(controlado?.tagName).toBe("UL");
+    expect(nav.contains(controlado)).toBe(true);
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+
+    fireEvent.click(botao);
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+    // Nome fixo: o estado e anunciado so por aria-expanded.
+    expect(botaoMenu().textContent).toBe("Menu lateral");
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(armazenamento.valores).toEqual({ [CHAVE_MENU]: "recolhido" });
+    // Recolhido, cada link continua com o nome acessivel (o rotulo vira dica visual).
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual([
+      "Painel",
+      "Transações",
+      "Importar",
+      "Categorias",
+    ]);
+    expect(screen.getByRole("link", { name: "Importar" })).toBeTruthy();
+
+    fireEvent.click(botaoMenu());
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("true");
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    expect(armazenamento.valores).toEqual({ [CHAVE_MENU]: "expandido" });
+  });
+
+  it("le a preferencia inicial", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "recolhido" }) });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("valor invalido salvo vira expandido", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "aberto" }) });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+  });
+
+  it("tolera armazenamento que lanca (le padrao e alterna sem quebrar)", async () => {
+    const quebrado: ArmazenamentoTema = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    renderizar("/", { armazenamentoMenu: quebrado });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    fireEvent.click(botaoMenu());
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("funciona sem armazenamento (modo privado)", async () => {
+    renderizar("/", { armazenamentoMenu: null });
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(botaoMenu());
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+  });
+
+  it("acompanha a mudanca feita em outra aba, inclusive armazenamento limpo", async () => {
+    renderizar("/", {
+      armazenamentoTema: memoria({ [CHAVE_TEMA]: "bege", [CHAVE_MENU]: "recolhido" }),
+    });
+    await screen.findByRole("heading", { level: 1 });
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAVE_MENU, newValue: "expandido" }));
+    });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAVE_MENU, newValue: "recolhido" }));
+    });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    // localStorage.clear() em outra aba chega com key === null: tudo volta ao padrao.
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    expect(document.documentElement.dataset.tema).toBe("sistema");
+  });
+
+  it("Esc esconde a dica do item focado; ela volta ao focar outro item", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "recolhido" }) });
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const importar = within(nav).getByRole("link", { name: "Importar" });
+    fireEvent.focus(importar);
+    expect(nav.hasAttribute("data-dica")).toBe(false);
+    fireEvent.keyDown(importar, { key: "Escape" });
+    expect(nav.getAttribute("data-dica")).toBe("oculta");
+    // Mesmo item (mouse passando por dentro dele): continua oculta.
+    fireEvent.pointerOver(importar);
+    expect(nav.getAttribute("data-dica")).toBe("oculta");
+    fireEvent.focus(within(nav).getByRole("link", { name: "Categorias" }));
+    expect(nav.hasAttribute("data-dica")).toBe(false);
+    // Expandido, Esc nao mexe em nada.
+    fireEvent.click(botaoMenu());
+    fireEvent.keyDown(importar, { key: "Escape" });
+    expect(nav.hasAttribute("data-dica")).toBe(false);
+  });
+
+  it("navega com o menu recolhido", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "recolhido" }) });
+    await screen.findByRole("heading", { level: 1, name: "Painel" });
+    fireEvent.click(screen.getByRole("link", { name: "Categorias" }));
+    await screen.findByRole("heading", { level: 1, name: "Categorias" });
+    expect(window.location.pathname).toBe("/categorias");
+  });
+
+  it.each(["claro", "escuro"])("sem violacoes (axe) com o menu recolhido, tema %s", async (t) => {
+    renderizar("/", {
+      armazenamentoTema: memoria({ [CHAVE_TEMA]: t, [CHAVE_MENU]: "recolhido" }),
+    });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("ciclo de vida do roteador", () => {
+  function contarPopstate() {
+    const adicionar = vi.spyOn(window, "addEventListener");
+    const remover = vi.spyOn(window, "removeEventListener");
+    const conta = (spy: typeof adicionar) =>
+      spy.mock.calls.filter(([tipo]) => tipo === "popstate").length;
+    return { adicionados: () => conta(adicionar), removidos: () => conta(remover) };
+  }
+
+  it("descarta o roteador ao desmontar (solta o popstate)", async () => {
+    const popstate = contarPopstate();
+    const { unmount } = renderizar();
+    await screen.findByRole("heading", { level: 1 });
+    expect(popstate.adicionados()).toBe(1);
+    expect(popstate.removidos()).toBe(0);
+    unmount();
+    expect(popstate.removidos()).toBe(1);
+  });
+
+  it("em StrictMode descarta o roteador extra e segue navegando com o que ficou", async () => {
+    const popstate = contarPopstate();
+    window.history.pushState({}, "", "/");
+    const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(
+      <StrictMode>
+        <App cliente={criarCliente()} consultas={consultas} armazenamentoTema={memoria()} />
+      </StrictMode>,
+    );
+    await screen.findByRole("heading", { level: 1, name: "Painel" });
+    expect(popstate.adicionados() - popstate.removidos()).toBe(1);
+    fireEvent.click(screen.getByRole("link", { name: "Importar" }));
+    await screen.findByRole("heading", { level: 1, name: "Importar" });
+    unmount();
+    expect(popstate.adicionados()).toBe(popstate.removidos());
+  });
+});
+
+function Quebra(): never {
+  throw new Error("falha de teste");
+}
+
+function QuebraCarregamento(): never {
+  throw new TypeError("Failed to fetch dynamically imported module: /assets/painel-x.js");
+}
+
+describe("pagina de erro da rota raiz", () => {
+  function montarComErro(Componente: () => never) {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const roteador = createMemoryRouter([
+      { path: "/", element: <Componente />, errorElement: <ErroDaApp /> },
+    ]);
+    return render(<RouterProvider router={roteador} />);
+  }
+
+  it("a rota raiz da app tem errorElement", () => {
+    const [raiz] = criarRotas();
+    expect(raiz?.errorElement).toBeTruthy();
+  });
+
+  it("erro de render mostra mensagem em portugues, recarregar e voltar ao painel", async () => {
+    montarComErro(Quebra);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Algo deu errado nesta tela" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Recarregar a página" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Voltar ao painel" }).getAttribute("href")).toBe("/");
+    expect(document.body.textContent).not.toMatch(/Unexpected Application Error|falha de teste/);
+    expect(await violacoesAxe()).toEqual([]);
+  });
+
+  it("falha ao carregar um pedaco do site sugere recarregar", async () => {
+    montarComErro(QuebraCarregamento);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Não consegui abrir esta tela" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Recarregar a página costuma resolver/)).toBeTruthy();
+  });
+
+  it("classifica falhas de carregamento", () => {
+    expect(ehFalhaDeCarregamento(new Error("Importing a module script failed."))).toBe(true);
+    const chunk = Object.assign(new Error("x"), { name: "ChunkLoadError" });
+    expect(ehFalhaDeCarregamento(chunk)).toBe(true);
+    expect(ehFalhaDeCarregamento(new Error("undefined is not a function"))).toBe(false);
+    expect(ehFalhaDeCarregamento("texto")).toBe(false);
   });
 });
 

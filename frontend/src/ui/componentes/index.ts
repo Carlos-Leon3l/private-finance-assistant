@@ -13,5 +13,11 @@ export { Dialogo, type PropsDialogo } from "./Dialogo";
 export { ErroComRetentativa, EstadoVazio } from "./Estados";
 export { Folha, type PropsFolha } from "./Folha";
 export { Icone, type NomeIcone } from "./Icone";
+export {
+  type FasePresenca,
+  type Presenca,
+  useInerteNaSaida,
+  usePresenca,
+} from "./presenca";
 export { Selo, type TomSelo } from "./Selo";
 export { Skeleton } from "./Skeleton";

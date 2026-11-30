@@ -1,12 +1,22 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, useState } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router";
-import type { ArmazenamentoTema, ClienteApi } from "../../nucleo";
+import { createContext, lazy, useContext, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Link,
+  Route,
+  RouterProvider,
+} from "react-router";
+import type { ArmazenamentoLocal, ArmazenamentoTema, ClienteApi } from "../../nucleo";
+import { transicaoDePaginaDisponivel } from "../componentes/presenca";
 import { ProvedorAvisos } from "./avisos";
 import { Casca } from "./Casca";
 import { criarClienteConsultas } from "./consultas";
 import { ContextoCliente } from "./contexto";
+import { ErroDaApp } from "./ErroDaApp";
 import type { PropsIndicadorSaude } from "./IndicadorSaude";
+import { ProvedorMenu } from "./menu";
 import { ProvedorTema } from "./tema";
 
 // Cada rota carrega sob demanda (RNF-03).
@@ -24,15 +34,64 @@ const SAUDE_PROVISORIA: PropsIndicadorSaude = {
   estado: "carregando",
 };
 
+/**
+ * Saude vem por contexto: as rotas sao criadas uma vez (roteador de dados, necessario para
+ * `viewTransition`), entao a casca le o valor atual daqui em vez de recebe-lo por prop fixa.
+ */
+const ContextoSaude = createContext<PropsIndicadorSaude>(SAUDE_PROVISORIA);
+
+function CascaDaApp() {
+  return <Casca saude={useContext(ContextoSaude)} />;
+}
+
 function NaoEncontrado() {
   return (
     <div>
       <h1>Página não encontrada</h1>
       <p>
-        Esse endereço não existe. <Link to="/">Voltar ao painel</Link>
+        Esse endereço não existe.{" "}
+        <Link to="/" viewTransition={transicaoDePaginaDisponivel()}>
+          Voltar ao painel
+        </Link>
       </p>
     </div>
   );
+}
+
+/** `flushSync` no formato que o RouterProvider espera (usado nas View Transitions). */
+function sincronizar(fn: () => unknown): undefined {
+  flushSync(fn);
+}
+
+/** Rotas da app. A raiz tem `errorElement` em PT-BR (erro de render ou de tela lazy). */
+export function criarRotas() {
+  return createRoutesFromElements(
+    <Route element={<CascaDaApp />} errorElement={<ErroDaApp />}>
+      <Route index element={<Painel />} />
+      <Route path="transacoes" element={<Transacoes />} />
+      <Route path="importar" element={<Importar />} />
+      <Route path="categorias" element={<Categorias />} />
+      {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
+      <Route path="*" element={<NaoEncontrado />} />
+    </Route>,
+  );
+}
+
+type Roteador = ReturnType<typeof createBrowserRouter>;
+
+/**
+ * Cria o roteador num efeito e o descarta (`dispose`, que solta o `popstate`) ao desmontar.
+ * Em StrictMode o efeito roda 2x: o 1o roteador e descartado e o estado fica com o 2o, o
+ * unico em uso. No 1o render ainda nao ha roteador (um quadro vazio, antes de qualquer tela).
+ */
+function useRoteador(): Roteador | null {
+  const [roteador, setRoteador] = useState<Roteador | null>(null);
+  useEffect(() => {
+    const novo = createBrowserRouter(criarRotas());
+    setRoteador(novo);
+    return () => novo.dispose();
+  }, []);
+  return roteador;
 }
 
 export interface PropsApp {
@@ -41,32 +100,34 @@ export interface PropsApp {
   readonly consultas?: QueryClient;
   /** Opcional: testes injetam o armazenamento do tema. */
   readonly armazenamentoTema?: ArmazenamentoTema | null;
+  /**
+   * Opcional: armazenamento da preferencia do menu lateral. Se omitido e `armazenamentoTema`
+   * foi passado, usa o mesmo (sao preferencias do mesmo `localStorage`).
+   */
+  readonly armazenamentoMenu?: ArmazenamentoLocal | null;
   /** Estado de saude mostrado no cabecalho (a #13 alimenta a partir de /saude). */
   readonly saude?: PropsIndicadorSaude;
 }
 
-export function App({ cliente, consultas, armazenamentoTema, saude }: PropsApp) {
+export function App({ cliente, consultas, armazenamentoTema, armazenamentoMenu, saude }: PropsApp) {
   const [clienteConsultas] = useState(() => consultas ?? criarClienteConsultas());
+  const roteador = useRoteador();
+  const menu = armazenamentoMenu === undefined ? armazenamentoTema : armazenamentoMenu;
   return (
     <ContextoCliente.Provider value={cliente}>
       <QueryClientProvider client={clienteConsultas}>
         <ProvedorTema
           {...(armazenamentoTema === undefined ? {} : { armazenamento: armazenamentoTema })}
         >
-          <ProvedorAvisos>
-            <BrowserRouter>
-              <Routes>
-                <Route element={<Casca saude={saude ?? SAUDE_PROVISORIA} />}>
-                  <Route index element={<Painel />} />
-                  <Route path="transacoes" element={<Transacoes />} />
-                  <Route path="importar" element={<Importar />} />
-                  <Route path="categorias" element={<Categorias />} />
-                  {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
-                  <Route path="*" element={<NaoEncontrado />} />
-                </Route>
-              </Routes>
-            </BrowserRouter>
-          </ProvedorAvisos>
+          <ProvedorMenu {...(menu === undefined ? {} : { armazenamento: menu })}>
+            <ProvedorAvisos>
+              <ContextoSaude.Provider value={saude ?? SAUDE_PROVISORIA}>
+                {roteador === null ? null : (
+                  <RouterProvider router={roteador} flushSync={sincronizar} />
+                )}
+              </ContextoSaude.Provider>
+            </ProvedorAvisos>
+          </ProvedorMenu>
         </ProvedorTema>
       </QueryClientProvider>
     </ContextoCliente.Provider>

@@ -382,7 +382,35 @@ export default function Prancha() {
             {offline ? "Voltar a ficar online" : "Simular offline"}
           </Botao>
         </div>
+        <p className={estilos.nota}>
+          Abra e feche a folha e o diálogo para ver o movimento: a folha sobe de baixo no celular
+          (desliza da direita no PC) e o diálogo surge com escala suave; ao fechar, os dois saem
+          mais depressa do que entraram, sem aceitar clique, e o foco volta ao botão.
+        </p>
         <BannerOffline offline={offline} />
+      </Secao>
+
+      <Secao id="prancha-movimento" titulo="Movimento e menu">
+        <ul className={estilos.listaNotas}>
+          <li>
+            <strong>Janelas.</strong> Entrada de 420 ms com desaceleração longa; saída de 260 ms
+            acelerando para fora. Nada de quique.
+          </li>
+          <li>
+            <strong>Páginas.</strong> Ao trocar de destino, só a área de conteúdo esmaece e sobe de
+            leve (View Transitions); navegação e cabeçalho ficam parados. Navegadores sem suporte
+            trocam a página sem animação.
+          </li>
+          <li>
+            <strong>Menu retrátil.</strong> No PC (a partir de 1024 px), o botão “Recolher menu” no
+            pé da barra lateral deixa só os ícones; passar o mouse ou focar um ícone mostra o nome.
+            A escolha fica salva neste navegador.
+          </li>
+          <li>
+            <strong>Movimento reduzido.</strong> Com “reduzir movimento” ligado no sistema, tudo
+            aparece e some na hora.
+          </li>
+        </ul>
       </Secao>
 
       <Folha

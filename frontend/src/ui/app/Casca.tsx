@@ -1,11 +1,13 @@
-import { Suspense, useState } from "react";
+import { type KeyboardEvent, Suspense, type SyntheticEvent, useId, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { BannerOffline } from "../componentes/Aviso";
 import { Folha } from "../componentes/Folha";
 import { Icone, type NomeIcone } from "../componentes/Icone";
+import { transicaoDePaginaDisponivel } from "../componentes/presenca";
 import { AvisosDaCasca } from "./avisos";
 import estilos from "./Casca.module.css";
 import { IndicadorSaude, type PropsIndicadorSaude } from "./IndicadorSaude";
+import { useMenu } from "./menu";
 import { useOffline } from "./online";
 import { SeletorTema } from "./SeletorTema";
 import { useTema } from "./tema";
@@ -36,11 +38,34 @@ export interface PropsCasca {
 /**
  * Layout (RF-02): barra inferior no celular (< 768 px), trilho lateral (768-1023 px) e
  * barra lateral com rotulos (>= 1024 px). Telas carregam sob demanda dentro do <main>.
+ *
+ * No PC a lateral pode ser recolhida a so icones (preferencia salva; `data-menu` no <html>);
+ * recolhida, o rotulo de cada destino vira uma dica ao passar o mouse ou focar, e continua
+ * sendo o nome acessivel do link. Trocar de pagina usa View Transitions quando disponivel.
  */
 export function Casca({ saude }: PropsCasca) {
   const offline = useOffline();
   const [temaAberto, setTemaAberto] = useState(false);
   const { salvo } = useTema();
+  const { recolhido, alternarMenu } = useMenu();
+  const idDestinos = useId();
+  const transicao = transicaoDePaginaDisponivel();
+  // Esc esconde a dica do item atual (WCAG 1.4.13); ela volta no proximo hover/foco em outro.
+  const [dicaOculta, setDicaOculta] = useState(false);
+  const itemDaDica = useRef<Element | null>(null);
+  const aoTeclar = (evento: KeyboardEvent<HTMLElement>) => {
+    if (evento.key === "Escape" && recolhido) {
+      itemDaDica.current = (evento.target as Element).closest("a, button");
+      setDicaOculta(true);
+    }
+  };
+  const aoEntrar = (evento: SyntheticEvent<HTMLElement>) => {
+    const item = (evento.target as Element).closest("a, button");
+    if (dicaOculta && item !== itemDaDica.current) {
+      itemDaDica.current = null;
+      setDicaOculta(false);
+    }
+  };
   return (
     <div className={estilos.casca}>
       <a className={estilos.pular} href="#conteudo">
@@ -79,13 +104,21 @@ export function Casca({ saude }: PropsCasca) {
         <SeletorTema />
       </Folha>
 
-      <nav className={estilos.navegacao} aria-label="Principal">
-        <ul className={estilos.destinos}>
+      <nav
+        className={estilos.navegacao}
+        aria-label="Principal"
+        data-dica={dicaOculta ? "oculta" : undefined}
+        onKeyDown={aoTeclar}
+        onFocus={aoEntrar}
+        onPointerOver={aoEntrar}
+      >
+        <ul id={idDestinos} className={estilos.destinos}>
           {DESTINOS.map((d) => (
             <li key={d.caminho}>
               <NavLink
                 to={d.caminho}
                 end={d.caminho === "/"}
+                viewTransition={transicao}
                 className={({ isActive }) =>
                   `${estilos.destino} ${isActive ? estilos.destinoAtivo : ""}`
                 }
@@ -96,11 +129,22 @@ export function Casca({ saude }: PropsCasca) {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          className={estilos.alternarMenu}
+          aria-expanded={!recolhido}
+          aria-controls={idDestinos}
+          onClick={alternarMenu}
+        >
+          <Icone nome={recolhido ? "expandirMenu" : "recolherMenu"} tamanho={22} />
+          {/* Nome fixo; o estado vem so de aria-expanded (e do icone). */}
+          <span className={estilos.rotuloDestino}>Menu lateral</span>
+        </button>
       </nav>
 
       <div className={estilos.coluna}>
         <BannerOffline offline={offline} />
-        <main id="conteudo" tabIndex={-1} className={estilos.conteudo}>
+        <main id="conteudo" tabIndex={-1} className={`${estilos.conteudo} transicao-pagina`}>
           <Suspense fallback={<CarregandoTela />}>
             <Outlet />
           </Suspense>
