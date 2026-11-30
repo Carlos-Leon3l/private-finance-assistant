@@ -385,4 +385,13 @@
       opacity var(--duracao-media) var(--curva-suave),
       transform var(--duracao-media) var(--curva-suave);
   }
+
+  /* Esc dispensou a dica (WCAG 1.4.13): some ate o proximo hover/foco em outro item. */
+  :global(html[data-menu="recolhido"])
+    .navegacao[data-dica="oculta"]
+    :is(.destino, .alternarMenu)
+    .rotuloDestino {
+    opacity: 0;
+    transition: none;
+  }
 }

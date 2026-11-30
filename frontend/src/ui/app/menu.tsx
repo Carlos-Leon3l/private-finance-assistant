@@ -23,8 +23,6 @@ interface ValorMenu {
   readonly menu: EstadoMenu;
   readonly recolhido: boolean;
   readonly alternarMenu: () => void;
-  /** `false` quando o navegador nao deixa gravar a preferencia. */
-  readonly salvo: boolean;
 }
 
 const ContextoMenu = createContext<ValorMenu | null>(null);
@@ -49,16 +47,17 @@ export function ProvedorMenu({ children, armazenamento }: PropsProvedorMenu) {
     armazenamento === undefined ? armazenamentoPadrao() : armazenamento,
   );
   const [menu, setMenu] = useState<EstadoMenu>(() => lerPreferenciaMenu(store));
-  const [salvo, setSalvo] = useState(() => store !== null);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.menu = menu;
   }, [menu]);
 
-  // Outra aba mudou o menu: acompanha.
+  // Outra aba mudou o menu (ou limpou o armazenamento: key === null): acompanha.
   useEffect(() => {
     const aoMudar = (evento: StorageEvent) => {
-      if (evento.key === CHAVE_MENU) {
+      if (evento.key === null) {
+        setMenu(MENU_PADRAO);
+      } else if (evento.key === CHAVE_MENU) {
         setMenu(ehEstadoMenu(evento.newValue) ? evento.newValue : MENU_PADRAO);
       }
     };
@@ -69,12 +68,12 @@ export function ProvedorMenu({ children, armazenamento }: PropsProvedorMenu) {
   const alternarMenu = useCallback(() => {
     const novo: EstadoMenu = menu === "recolhido" ? "expandido" : "recolhido";
     setMenu(novo);
-    setSalvo(gravarPreferenciaMenu(store, novo));
+    gravarPreferenciaMenu(store, novo);
   }, [menu, store]);
 
   const valor = useMemo(
-    () => ({ menu, recolhido: menu === "recolhido", alternarMenu, salvo }),
-    [menu, alternarMenu, salvo],
+    () => ({ menu, recolhido: menu === "recolhido", alternarMenu }),
+    [menu, alternarMenu],
   );
   return <ContextoMenu.Provider value={valor}>{children}</ContextoMenu.Provider>;
 }

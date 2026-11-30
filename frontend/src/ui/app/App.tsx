@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createContext, lazy, useContext, useState } from "react";
+import { createContext, lazy, useContext, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   createBrowserRouter,
@@ -14,6 +14,7 @@ import { ProvedorAvisos } from "./avisos";
 import { Casca } from "./Casca";
 import { criarClienteConsultas } from "./consultas";
 import { ContextoCliente } from "./contexto";
+import { ErroDaApp } from "./ErroDaApp";
 import type { PropsIndicadorSaude } from "./IndicadorSaude";
 import { ProvedorMenu } from "./menu";
 import { ProvedorTema } from "./tema";
@@ -62,19 +63,35 @@ function sincronizar(fn: () => unknown): undefined {
   flushSync(fn);
 }
 
-function criarRoteador() {
-  return createBrowserRouter(
-    createRoutesFromElements(
-      <Route element={<CascaDaApp />}>
-        <Route index element={<Painel />} />
-        <Route path="transacoes" element={<Transacoes />} />
-        <Route path="importar" element={<Importar />} />
-        <Route path="categorias" element={<Categorias />} />
-        {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
-        <Route path="*" element={<NaoEncontrado />} />
-      </Route>,
-    ),
+/** Rotas da app. A raiz tem `errorElement` em PT-BR (erro de render ou de tela lazy). */
+export function criarRotas() {
+  return createRoutesFromElements(
+    <Route element={<CascaDaApp />} errorElement={<ErroDaApp />}>
+      <Route index element={<Painel />} />
+      <Route path="transacoes" element={<Transacoes />} />
+      <Route path="importar" element={<Importar />} />
+      <Route path="categorias" element={<Categorias />} />
+      {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
+      <Route path="*" element={<NaoEncontrado />} />
+    </Route>,
   );
+}
+
+type Roteador = ReturnType<typeof createBrowserRouter>;
+
+/**
+ * Cria o roteador num efeito e o descarta (`dispose`, que solta o `popstate`) ao desmontar.
+ * Em StrictMode o efeito roda 2x: o 1o roteador e descartado e o estado fica com o 2o, o
+ * unico em uso. No 1o render ainda nao ha roteador (um quadro vazio, antes de qualquer tela).
+ */
+function useRoteador(): Roteador | null {
+  const [roteador, setRoteador] = useState<Roteador | null>(null);
+  useEffect(() => {
+    const novo = createBrowserRouter(criarRotas());
+    setRoteador(novo);
+    return () => novo.dispose();
+  }, []);
+  return roteador;
 }
 
 export interface PropsApp {
@@ -94,7 +111,7 @@ export interface PropsApp {
 
 export function App({ cliente, consultas, armazenamentoTema, armazenamentoMenu, saude }: PropsApp) {
   const [clienteConsultas] = useState(() => consultas ?? criarClienteConsultas());
-  const [roteador] = useState(criarRoteador);
+  const roteador = useRoteador();
   const menu = armazenamentoMenu === undefined ? armazenamentoTema : armazenamentoMenu;
   return (
     <ContextoCliente.Provider value={cliente}>
@@ -105,7 +122,9 @@ export function App({ cliente, consultas, armazenamentoTema, armazenamentoMenu, 
           <ProvedorMenu {...(menu === undefined ? {} : { armazenamento: menu })}>
             <ProvedorAvisos>
               <ContextoSaude.Provider value={saude ?? SAUDE_PROVISORIA}>
-                <RouterProvider router={roteador} flushSync={sincronizar} />
+                {roteador === null ? null : (
+                  <RouterProvider router={roteador} flushSync={sincronizar} />
+                )}
               </ContextoSaude.Provider>
             </ProvedorAvisos>
           </ProvedorMenu>

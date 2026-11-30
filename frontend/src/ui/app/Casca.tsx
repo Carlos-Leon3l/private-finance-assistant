@@ -1,4 +1,4 @@
-import { Suspense, useId, useState } from "react";
+import { type KeyboardEvent, Suspense, type SyntheticEvent, useId, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { BannerOffline } from "../componentes/Aviso";
 import { Folha } from "../componentes/Folha";
@@ -50,7 +50,22 @@ export function Casca({ saude }: PropsCasca) {
   const { recolhido, alternarMenu } = useMenu();
   const idDestinos = useId();
   const transicao = transicaoDePaginaDisponivel();
-  const rotuloMenu = recolhido ? "Expandir menu" : "Recolher menu";
+  // Esc esconde a dica do item atual (WCAG 1.4.13); ela volta no proximo hover/foco em outro.
+  const [dicaOculta, setDicaOculta] = useState(false);
+  const itemDaDica = useRef<Element | null>(null);
+  const aoTeclar = (evento: KeyboardEvent<HTMLElement>) => {
+    if (evento.key === "Escape" && recolhido) {
+      itemDaDica.current = (evento.target as Element).closest("a, button");
+      setDicaOculta(true);
+    }
+  };
+  const aoEntrar = (evento: SyntheticEvent<HTMLElement>) => {
+    const item = (evento.target as Element).closest("a, button");
+    if (dicaOculta && item !== itemDaDica.current) {
+      itemDaDica.current = null;
+      setDicaOculta(false);
+    }
+  };
   return (
     <div className={estilos.casca}>
       <a className={estilos.pular} href="#conteudo">
@@ -89,7 +104,14 @@ export function Casca({ saude }: PropsCasca) {
         <SeletorTema />
       </Folha>
 
-      <nav className={estilos.navegacao} aria-label="Principal">
+      <nav
+        className={estilos.navegacao}
+        aria-label="Principal"
+        data-dica={dicaOculta ? "oculta" : undefined}
+        onKeyDown={aoTeclar}
+        onFocus={aoEntrar}
+        onPointerOver={aoEntrar}
+      >
         <ul id={idDestinos} className={estilos.destinos}>
           {DESTINOS.map((d) => (
             <li key={d.caminho}>
@@ -115,7 +137,8 @@ export function Casca({ saude }: PropsCasca) {
           onClick={alternarMenu}
         >
           <Icone nome={recolhido ? "expandirMenu" : "recolherMenu"} tamanho={22} />
-          <span className={estilos.rotuloDestino}>{rotuloMenu}</span>
+          {/* Nome fixo; o estado vem so de aria-expanded (e do icone). */}
+          <span className={estilos.rotuloDestino}>Menu lateral</span>
         </button>
       </nav>
 
