@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Aviso,
   BannerOffline,
@@ -16,6 +16,7 @@ import {
 } from "../../src/ui/componentes";
 import { BarrasHorizontais, BarrasMensais } from "../../src/ui/graficos";
 import { violacoesAxe } from "./axe";
+import { simularMovimentoReduzido } from "./movimento";
 
 describe("Botao", () => {
   it("carregando: aria-disabled (sem disabled, o foco fica), aria-busy e bloqueia clique", () => {
@@ -95,6 +96,13 @@ describe("Campo e Seletor", () => {
   });
 });
 
+let desfazer: (() => void) | null = null;
+
+afterEach(() => {
+  desfazer?.();
+  desfazer = null;
+});
+
 function FolhaDeTeste() {
   const [aberta, setAberta] = useState(false);
   return (
@@ -133,6 +141,44 @@ describe("Folha", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(abrir);
     expect(document.body.style.overflow).toBe("");
+    // Ainda no DOM enquanto a animacao de saida roda, mas fora da arvore acessivel e inerte.
+    const camada = folha.parentElement as HTMLElement;
+    expect(folha.isConnected).toBe(true);
+    expect(camada.dataset.fase).toBe("saindo");
+    expect(camada.getAttribute("aria-hidden")).toBe("true");
+    expect(camada.hasAttribute("inert")).toBe(true);
+    // Fim da animacao de um filho nao desmonta; o da propria folha, sim.
+    fireEvent.animationEnd(ultimo);
+    expect(folha.isConnected).toBe(true);
+    fireEvent.animationEnd(folha);
+    expect(folha.isConnected).toBe(false);
+    expect(document.activeElement).toBe(abrir);
+  });
+
+  it("com movimento reduzido desmonta na hora e devolve o foco", () => {
+    desfazer = simularMovimentoReduzido(true);
+    render(<FolhaDeTeste />);
+    const abrir = screen.getByRole("button", { name: "Abrir" });
+    abrir.focus();
+    fireEvent.click(abrir);
+    const folha = screen.getByRole("dialog", { name: "Detalhes" });
+    expect(folha.parentElement?.dataset.fase).toBe("aberta");
+    fireEvent.keyDown(folha, { key: "Escape" });
+    expect(folha.isConnected).toBe(false);
+    expect(document.activeElement).toBe(abrir);
+  });
+
+  it("reabrir durante a saida volta a prender o foco na mesma folha", () => {
+    render(<FolhaDeTeste />);
+    const abrir = screen.getByRole("button", { name: "Abrir" });
+    abrir.focus();
+    fireEvent.click(abrir);
+    const folha = screen.getByRole("dialog");
+    fireEvent.keyDown(folha, { key: "Escape" });
+    fireEvent.click(abrir);
+    expect(screen.getByRole("dialog")).toBe(folha);
+    expect(folha.parentElement?.hasAttribute("inert")).toBe(false);
+    expect(folha.contains(document.activeElement)).toBe(true);
   });
 
   it("deixa o fundo inert enquanto aberta e devolve ao fechar", () => {
@@ -143,8 +189,29 @@ describe("Folha", () => {
     expect(folha.closest("[inert]")).toBeNull();
     fireEvent.keyDown(folha, { key: "Escape" });
     expect(container.hasAttribute("inert")).toBe(false);
+    fireEvent.animationEnd(folha);
+    expect(container.hasAttribute("inert")).toBe(false);
   });
 });
+
+function DialogoDeTeste() {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)}>
+        Excluir
+      </button>
+      <Dialogo
+        aberto={aberto}
+        titulo="Excluir?"
+        descricao="x"
+        rotuloConfirmar="Excluir regra"
+        onConfirmar={() => setAberto(false)}
+        onCancelar={() => setAberto(false)}
+      />
+    </>
+  );
+}
 
 describe("Dialogo", () => {
   it("alertdialog com foco inicial em Cancelar; confirmando bloqueia acao, Esc e Cancelar", () => {
@@ -190,6 +257,28 @@ describe("Dialogo", () => {
     );
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
     expect(onCancelar).toHaveBeenCalledOnce();
+  });
+
+  it("ao fechar anima a saida, devolve o foco e desmonta no fim da animacao", () => {
+    render(<DialogoDeTeste />);
+    const gatilho = screen.getByRole("button", { name: "Excluir" });
+    gatilho.focus();
+    fireEvent.click(gatilho);
+    const dialogo = screen.getByRole("alertdialog");
+    expect(dialogo.parentElement?.dataset.fase).toBe("entrando");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(dialogo.parentElement?.dataset.fase).toBe("saindo");
+    expect(document.activeElement).toBe(gatilho);
+    fireEvent.animationEnd(dialogo);
+    expect(dialogo.isConnected).toBe(false);
+
+    desfazer = simularMovimentoReduzido(true);
+    fireEvent.click(gatilho);
+    const deNovo = screen.getByRole("alertdialog");
+    fireEvent.keyDown(deNovo, { key: "Escape" });
+    expect(deNovo.isConnected).toBe(false);
+    expect(document.activeElement).toBe(gatilho);
   });
 });
 

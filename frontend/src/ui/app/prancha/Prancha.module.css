@@ -288,3 +288,16 @@
   gap: var(--espaco-2);
   min-width: 0;
 }
+
+.listaNotas {
+  display: grid;
+  gap: var(--espaco-2);
+  max-width: var(--largura-leitura);
+  margin: 0;
+  padding-left: var(--espaco-5);
+  color: var(--cor-texto-suave);
+}
+
+.listaNotas strong {
+  color: var(--cor-texto);
+}

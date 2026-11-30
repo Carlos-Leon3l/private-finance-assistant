@@ -20,6 +20,8 @@ const CAMINHOS = {
   repetir: "M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4",
   tema: "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z",
   vazio: "M4 8h16v11H4zM4 8l2-4h12l2 4M9 12h6",
+  recolherMenu: "M4 5h16v14H4zM9 5v14M16 9.5 13.5 12l2.5 2.5",
+  expandirMenu: "M4 5h16v14H4zM9 5v14M13.5 9.5 16 12l-2.5 2.5",
   ia: "M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z",
 } as const;
 

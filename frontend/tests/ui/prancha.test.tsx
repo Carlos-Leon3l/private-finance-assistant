@@ -43,6 +43,7 @@ describe("prancha /estilo (dev)", () => {
       "Botões",
       "Campos",
       "Estados",
+      "Movimento e menu",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: secao })).toBeTruthy();
     }
@@ -104,5 +105,10 @@ describe("prancha /estilo (dev)", () => {
     expect(await violacoesAxe()).toEqual([]);
     fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
+    // Saindo: ainda no DOM (inerte) ate o fim da animacao; ai desmonta.
+    expect(dialogo.isConnected).toBe(true);
+    fireEvent.animationEnd(dialogo);
+    expect(dialogo.isConnected).toBe(false);
+    expect(await violacoesAxe()).toEqual([]);
   });
 });

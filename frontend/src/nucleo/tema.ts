@@ -19,7 +19,10 @@ export type TemaEfetivo = Exclude<Tema, "sistema">;
 
 export const TEMA_PADRAO: Tema = "sistema";
 
-/** Unica chave de `localStorage` do site (RNF-01: so preferencias de UI). */
+/**
+ * Chave do tema no `localStorage`. A lista branca completa de chaves (RNF-01: so preferencias
+ * de UI) e `CHAVES_LOCAIS`, em preferencias.ts.
+ */
 export const CHAVE_TEMA = "assistente.tema";
 
 export const ROTULOS_TEMA: Readonly<Record<Tema, string>> = {

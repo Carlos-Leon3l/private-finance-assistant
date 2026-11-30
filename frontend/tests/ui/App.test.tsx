@@ -1,7 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ArmazenamentoTema, CHAVE_TEMA, criarCliente, ErroApi } from "../../src/nucleo";
+import {
+  type ArmazenamentoTema,
+  CHAVE_MENU,
+  CHAVE_TEMA,
+  criarCliente,
+  ErroApi,
+} from "../../src/nucleo";
 import { App, type PropsApp } from "../../src/ui/app/App";
 import { deveRetentar } from "../../src/ui/app/consultas";
 import { violacoesAxe } from "./axe";
@@ -34,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete document.documentElement.dataset.tema;
+  delete document.documentElement.dataset.menu;
   window.history.pushState({}, "", "/");
 });
 
@@ -167,6 +174,106 @@ describe("casca (RF-02)", () => {
     renderizar();
     await screen.findByRole("heading", { level: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Tema" }));
+    expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("menu lateral retratil (PC)", () => {
+  const botaoMenu = () => screen.getByRole("button", { name: /(Recolher|Expandir) menu/ });
+
+  it("botao no pe da navegacao alterna aria-expanded, data-menu e grava a preferencia", async () => {
+    const armazenamento = memoria();
+    renderizar("/", { armazenamentoTema: armazenamento });
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    const botao = within(nav).getByRole("button", { name: "Recolher menu" });
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    const controlado = document.getElementById(botao.getAttribute("aria-controls") ?? "");
+    expect(controlado?.tagName).toBe("UL");
+    expect(nav.contains(controlado)).toBe(true);
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+
+    fireEvent.click(botao);
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+    expect(botaoMenu().textContent).toBe("Expandir menu");
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(armazenamento.valores).toEqual({ [CHAVE_MENU]: "recolhido" });
+    // Recolhido, cada link continua com o nome acessivel (o rotulo vira dica visual).
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual([
+      "Painel",
+      "Transações",
+      "Importar",
+      "Categorias",
+    ]);
+    expect(screen.getByRole("link", { name: "Importar" })).toBeTruthy();
+
+    fireEvent.click(botaoMenu());
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("true");
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    expect(armazenamento.valores).toEqual({ [CHAVE_MENU]: "expandido" });
+  });
+
+  it("le a preferencia inicial", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "recolhido" }) });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("valor invalido salvo vira expandido", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "aberto" }) });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+  });
+
+  it("tolera armazenamento que lanca (le padrao e alterna sem quebrar)", async () => {
+    const quebrado: ArmazenamentoTema = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    renderizar("/", { armazenamentoMenu: quebrado });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("expandido");
+    fireEvent.click(botaoMenu());
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+    expect(botaoMenu().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("funciona sem armazenamento (modo privado)", async () => {
+    renderizar("/", { armazenamentoMenu: null });
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(botaoMenu());
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+  });
+
+  it("acompanha a mudanca feita em outra aba", async () => {
+    renderizar("/");
+    await screen.findByRole("heading", { level: 1 });
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: CHAVE_MENU, newValue: "recolhido" }));
+    });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
+  });
+
+  it("navega com o menu recolhido", async () => {
+    renderizar("/", { armazenamentoMenu: memoria({ [CHAVE_MENU]: "recolhido" }) });
+    await screen.findByRole("heading", { level: 1, name: "Painel" });
+    fireEvent.click(screen.getByRole("link", { name: "Categorias" }));
+    await screen.findByRole("heading", { level: 1, name: "Categorias" });
+    expect(window.location.pathname).toBe("/categorias");
+  });
+
+  it.each(["claro", "escuro"])("sem violacoes (axe) com o menu recolhido, tema %s", async (t) => {
+    renderizar("/", {
+      armazenamentoTema: memoria({ [CHAVE_TEMA]: t, [CHAVE_MENU]: "recolhido" }),
+    });
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.dataset.menu).toBe("recolhido");
     expect(await violacoesAxe()).toEqual([]);
   });
 });

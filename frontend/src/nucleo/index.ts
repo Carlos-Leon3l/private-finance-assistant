@@ -83,6 +83,21 @@ export {
   intervaloTarefas,
 } from "./estado/polling";
 export {
+  type ArmazenamentoLocal,
+  CHAVE_MENU,
+  CHAVES_LOCAIS,
+  type ChaveLocal,
+  ESTADOS_MENU,
+  type EstadoMenu,
+  ehChaveLocal,
+  ehEstadoMenu,
+  gravarPreferencia,
+  gravarPreferenciaMenu,
+  lerPreferencia,
+  lerPreferenciaMenu,
+  MENU_PADRAO,
+} from "./preferencias";
+export {
   type ArmazenamentoTema,
   CHAVE_TEMA,
   ehTema,

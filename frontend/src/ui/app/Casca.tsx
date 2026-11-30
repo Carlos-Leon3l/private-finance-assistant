@@ -1,11 +1,13 @@
-import { Suspense, useState } from "react";
+import { Suspense, useId, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { BannerOffline } from "../componentes/Aviso";
 import { Folha } from "../componentes/Folha";
 import { Icone, type NomeIcone } from "../componentes/Icone";
+import { transicaoDePaginaDisponivel } from "../componentes/presenca";
 import { AvisosDaCasca } from "./avisos";
 import estilos from "./Casca.module.css";
 import { IndicadorSaude, type PropsIndicadorSaude } from "./IndicadorSaude";
+import { useMenu } from "./menu";
 import { useOffline } from "./online";
 import { SeletorTema } from "./SeletorTema";
 import { useTema } from "./tema";
@@ -36,11 +38,19 @@ export interface PropsCasca {
 /**
  * Layout (RF-02): barra inferior no celular (< 768 px), trilho lateral (768-1023 px) e
  * barra lateral com rotulos (>= 1024 px). Telas carregam sob demanda dentro do <main>.
+ *
+ * No PC a lateral pode ser recolhida a so icones (preferencia salva; `data-menu` no <html>);
+ * recolhida, o rotulo de cada destino vira uma dica ao passar o mouse ou focar, e continua
+ * sendo o nome acessivel do link. Trocar de pagina usa View Transitions quando disponivel.
  */
 export function Casca({ saude }: PropsCasca) {
   const offline = useOffline();
   const [temaAberto, setTemaAberto] = useState(false);
   const { salvo } = useTema();
+  const { recolhido, alternarMenu } = useMenu();
+  const idDestinos = useId();
+  const transicao = transicaoDePaginaDisponivel();
+  const rotuloMenu = recolhido ? "Expandir menu" : "Recolher menu";
   return (
     <div className={estilos.casca}>
       <a className={estilos.pular} href="#conteudo">
@@ -80,12 +90,13 @@ export function Casca({ saude }: PropsCasca) {
       </Folha>
 
       <nav className={estilos.navegacao} aria-label="Principal">
-        <ul className={estilos.destinos}>
+        <ul id={idDestinos} className={estilos.destinos}>
           {DESTINOS.map((d) => (
             <li key={d.caminho}>
               <NavLink
                 to={d.caminho}
                 end={d.caminho === "/"}
+                viewTransition={transicao}
                 className={({ isActive }) =>
                   `${estilos.destino} ${isActive ? estilos.destinoAtivo : ""}`
                 }
@@ -96,11 +107,21 @@ export function Casca({ saude }: PropsCasca) {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          className={estilos.alternarMenu}
+          aria-expanded={!recolhido}
+          aria-controls={idDestinos}
+          onClick={alternarMenu}
+        >
+          <Icone nome={recolhido ? "expandirMenu" : "recolherMenu"} tamanho={22} />
+          <span className={estilos.rotuloDestino}>{rotuloMenu}</span>
+        </button>
       </nav>
 
       <div className={estilos.coluna}>
         <BannerOffline offline={offline} />
-        <main id="conteudo" tabIndex={-1} className={estilos.conteudo}>
+        <main id="conteudo" tabIndex={-1} className={`${estilos.conteudo} transicao-pagina`}>
           <Suspense fallback={<CarregandoTela />}>
             <Outlet />
           </Suspense>

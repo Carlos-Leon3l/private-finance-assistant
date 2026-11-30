@@ -166,6 +166,21 @@
   font-size: var(--texto-xs);
   font-weight: var(--peso-forte);
   -webkit-tap-highlight-color: transparent;
+  transition:
+    color var(--duracao-rapida) var(--curva-saida),
+    background-color var(--duracao-media) var(--curva-saida);
+}
+
+.destino svg,
+.alternarMenu svg {
+  flex: none;
+  transition: scale var(--duracao-rapida) var(--curva-saida);
+}
+
+/* Toque/clique: o icone afunda de leve. */
+.destino:active svg,
+.alternarMenu:active svg {
+  scale: 0.9;
 }
 
 .destino:focus-visible {
@@ -191,10 +206,24 @@
   border-radius: 0 0 3px 3px;
   background: var(--cor-acento);
   transform: translateX(-50%);
+  animation: marcar var(--duracao-lenta) var(--curva-suave);
+}
+
+/* O indicador "cresce" no destino recem-ativado (some com movimento reduzido). */
+@keyframes marcar {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
 }
 
 .rotuloDestino {
   white-space: nowrap;
+}
+
+/* Recolher/expandir a lateral: so existe no PC (>= 1024 px). */
+.alternarMenu {
+  display: none;
 }
 
 /* --- Trilho lateral (tablet) --- */
@@ -260,22 +289,100 @@
 @media (min-width: 1024px) {
   .casca {
     grid-template-columns: var(--largura-lateral) minmax(0, 1fr);
+    transition: grid-template-columns var(--duracao-menu) var(--curva-suave);
   }
 
   .navegacao {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espaco-4);
     padding: var(--espaco-5) var(--espaco-3);
   }
 
-  .destino {
+  .destino,
+  .alternarMenu {
     flex-direction: row;
     justify-content: flex-start;
     gap: var(--espaco-3);
     min-height: 48px;
     padding: 0 var(--espaco-3);
     font-size: var(--texto-md);
+    /* Ao expandir, o rotulo e revelado junto com a largura (sem transbordar). */
+    overflow: hidden;
+    transition:
+      color var(--duracao-rapida) var(--curva-saida),
+      background-color var(--duracao-media) var(--curva-saida),
+      padding var(--duracao-menu) var(--curva-suave);
+  }
+
+  .alternarMenu {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin-top: auto;
+    border: 0;
+    border-radius: var(--raio-2);
+    background: transparent;
+    color: var(--cor-texto-suave);
+    font-weight: var(--peso-forte);
+    cursor: pointer;
+  }
+
+  .alternarMenu:hover {
+    background: var(--cor-superficie-2);
+    color: var(--cor-texto);
+  }
+
+  .alternarMenu:focus-visible {
+    outline-offset: -4px;
   }
 
   .conteudo {
     padding: var(--espaco-6) var(--espaco-6);
+  }
+
+  /* --- Lateral recolhida: so icones, rotulo vira dica --- */
+
+  :global(html[data-menu="recolhido"]) .casca {
+    grid-template-columns: var(--largura-trilho) minmax(0, 1fr);
+  }
+
+  :global(html[data-menu="recolhido"]) .destino,
+  :global(html[data-menu="recolhido"]) .alternarMenu {
+    /* Icone (22 px) centrado no trilho, deslizando para o lugar em vez de pular. */
+    padding-left: calc((var(--largura-trilho) - 2 * var(--espaco-3) - 22px) / 2);
+    overflow: visible;
+  }
+
+  /*
+   * O rotulo sai do fluxo mas continua no DOM (nome acessivel do link); aparece como dica
+   * ao passar o mouse ou focar pelo teclado. Some na hora ao sair (sem "fantasma").
+   */
+  :global(html[data-menu="recolhido"]) .rotuloDestino {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--espaco-3));
+    z-index: 1;
+    padding: var(--espaco-1) var(--espaco-3);
+    border-radius: var(--raio-1);
+    background: var(--cor-texto);
+    color: var(--cor-fundo);
+    box-shadow: var(--sombra-2);
+    font-size: var(--texto-sm);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-4px, -50%);
+  }
+
+  :global(html[data-menu="recolhido"]) .destino:hover .rotuloDestino,
+  :global(html[data-menu="recolhido"]) .destino:focus-visible .rotuloDestino,
+  :global(html[data-menu="recolhido"]) .alternarMenu:hover .rotuloDestino,
+  :global(html[data-menu="recolhido"]) .alternarMenu:focus-visible .rotuloDestino {
+    opacity: 1;
+    transform: translate(0, -50%);
+    transition:
+      opacity var(--duracao-media) var(--curva-suave),
+      transform var(--duracao-media) var(--curva-suave);
   }
 }
