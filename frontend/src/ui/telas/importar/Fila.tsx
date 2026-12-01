@@ -16,6 +16,8 @@ const LINK_REVISAR = "/transacoes?estado=pendente_revisao";
 export interface PropsFila {
   /** `enfileiradas` da importacao feita nesta visita (base da porcentagem). */
   readonly enfileiradas?: number | undefined;
+  /** Inicio do envio: a fila so conta como "concluida" com leitura posterior a ele. */
+  readonly enviadoEm?: number | undefined;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface PropsFila {
  * pendente/processando e para ao sair da tela; quando a fila esvazia, o evento
  * `fila_concluida` atualiza painel e transacoes. IA offline e aviso, nao erro.
  */
-export function Fila({ enfileiradas }: PropsFila) {
+export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
   const tarefas = useTarefas();
   const saude = useSaude();
   const transicao = transicaoDePaginaDisponivel();
@@ -56,7 +58,12 @@ export function Fila({ enfileiradas }: PropsFila) {
   }
 
   const p = progressoFila(tarefas.data, enfileiradas);
-  const terminouAgora = !p.ativa && enfileiradas !== undefined && enfileiradas > 0;
+  // Cache antigo (de antes do envio) sem tarefas ativas NAO significa que a fila deste envio
+  // terminou: so vale uma leitura de /tarefas feita depois do envio comecar.
+  const leituraPosEnvio = enviadoEm !== undefined && tarefas.dataUpdatedAt > enviadoEm;
+  const esperaFila = !p.ativa && enfileiradas !== undefined && enfileiradas > 0;
+  const terminouAgora = esperaFila && leituraPosEnvio;
+  const conferindo = esperaFila && !leituraPosEnvio;
 
   return (
     <Cartao titulo="Classificação">
@@ -67,6 +74,11 @@ export function Fila({ enfileiradas }: PropsFila) {
             <>
               <Icone nome="ia" tamanho={20} />
               {iaOffline ? "Classificação pausada" : "Classificando…"}
+            </>
+          ) : conferindo ? (
+            <>
+              <Icone nome="ia" tamanho={20} />
+              Conferindo a fila…
             </>
           ) : terminouAgora ? (
             <>

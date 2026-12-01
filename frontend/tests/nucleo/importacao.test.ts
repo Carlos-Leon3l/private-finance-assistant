@@ -125,6 +125,12 @@ describe("mensagemErroImportacao", () => {
     expect(r.mensagem).toContain("coluna “valor”");
   });
 
+  it("409 tem mensagem propria em portugues", () => {
+    const r = mensagemErroImportacao({ status: 409, codigo: "conflito", mensagem: "Conflito." });
+    expect(r.mensagem).toMatch(/conflito com uma importação/);
+    expect(r.campo).toBeUndefined();
+  });
+
   it("perfil_invalido aponta o campo perfil; desconhecido usa a mensagem do cliente", () => {
     expect(
       mensagemErroImportacao({ status: 422, codigo: "perfil_invalido", mensagem: "m" }).campo,

@@ -166,6 +166,12 @@ export function mensagemErroImportacao(erro: ErroImportacaoApi): MensagemErroImp
       campo: "arquivo",
     };
   }
+  if (erro.status === 409) {
+    return {
+      mensagem:
+        "Esse extrato entrou em conflito com uma importação em andamento ou recente. Atualize a página e tente de novo.",
+    };
+  }
   switch (erro.codigo) {
     case "arquivo_vazio":
       return {

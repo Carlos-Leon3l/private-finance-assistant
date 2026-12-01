@@ -42,10 +42,19 @@ export function Historico({ onEscolherArquivo }: PropsHistorico) {
   // Sair da tela cancela o "desfazer" em andamento.
   useEffect(() => () => controle.current?.abort(), []);
 
+  // Ficou sem rede com o dialogo aberto: fecha e explica (a confirmacao nao chegaria).
+  const pendente = desfazer.isPending;
+  useEffect(() => {
+    if (offline && aberto && !pendente) {
+      setAberto(false);
+      mostrar("Sem conexão: nada foi desfeito. Tente de novo quando a rede voltar.", "alerta");
+    }
+  }, [offline, aberto, pendente, mostrar]);
+
   const nomeConta = (id: number) => rotuloConta(contas.data?.find((c) => c.id === id));
 
   function confirmar() {
-    if (alvo === null || !aberto || desfazer.isPending) {
+    if (alvo === null || !aberto || offline || desfazer.isPending) {
       return;
     }
     const atual = new AbortController();
@@ -112,11 +121,12 @@ export function Historico({ onEscolherArquivo }: PropsHistorico) {
       <ul className={estilos.lista}>
         {maisRecentesPrimeiro(importacoes.data).map((imp) => {
           const quando = formatarInstante(imp.criada_em);
+          const conta = nomeConta(imp.conta_id);
           return (
             <li key={imp.id} className={estilos.item}>
               <div className={estilos.itemTexto}>
                 <p className={estilos.itemTitulo}>
-                  <span>{nomeConta(imp.conta_id)}</span>
+                  <span>{conta}</span>
                   <Selo tom="neutro" icone={null}>
                     {imp.formato.toUpperCase()}
                   </Selo>
@@ -130,7 +140,7 @@ export function Historico({ onEscolherArquivo }: PropsHistorico) {
               <Botao
                 variante="secundario"
                 disabled={offline}
-                aria-label={`Desfazer importação de ${quando}`}
+                aria-label={`Desfazer importação nº ${imp.id}, ${conta}, de ${quando}`}
                 onClick={() => {
                   setAlvo(imp);
                   setAberto(true);

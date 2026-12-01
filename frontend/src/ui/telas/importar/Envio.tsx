@@ -36,7 +36,8 @@ export interface ControleEnvio {
 }
 
 export interface PropsEnvio {
-  readonly onImportado: (resumo: ResumoImportacao) => void;
+  /** `enviadoEm`: `Date.now()` do inicio do envio (para saber se a fila ja foi relida). */
+  readonly onImportado: (resumo: ResumoImportacao, enviadoEm: number) => void;
 }
 
 interface Escolhido {
@@ -73,9 +74,28 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
   const [arrastando, setArrastando] = useState(false);
 
   const enviando = importar.isPending;
+  const nomesPerfis = perfis.data?.nomes ?? [];
+  const perfisIndisponiveis: "carregando" | "erro" | "vazio" | null = perfis.isPending
+    ? "carregando"
+    : perfis.isError
+      ? "erro"
+      : nomesPerfis.length === 0
+        ? "vazio"
+        : null;
 
   // Sair da tela cancela o envio em andamento.
   useEffect(() => () => controle.current?.abort(), []);
+
+  // Soltar o arquivo fora da zona nao deve abrir o extrato na aba (o navegador faria isso).
+  useEffect(() => {
+    const bloquear = (evento: globalThis.DragEvent) => evento.preventDefault();
+    window.addEventListener("dragover", bloquear);
+    window.addEventListener("drop", bloquear);
+    return () => {
+      window.removeEventListener("dragover", bloquear);
+      window.removeEventListener("drop", bloquear);
+    };
+  }, []);
 
   // Botao nao repassa ref: o foco usa o id.
   const focarBotaoArquivo = () => document.getElementById(idBotaoArquivo)?.focus();
@@ -141,8 +161,16 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
     const novosErros = validarFormulario({ formato: escolhido.formato, perfil, apelido });
     setErros(novosErros);
     if (temErros(novosErros)) {
+      // Com os perfis indisponiveis o select esta desabilitado: foca a saida (tentar de novo
+      // ou a mensagem), nao o controle morto.
+      const seletorPerfil =
+        perfisIndisponiveis === "erro"
+          ? "[data-campo='retentar-perfis']"
+          : perfisIndisponiveis === null
+            ? "[data-campo='perfil']"
+            : "[data-campo='aviso-perfis']";
       const campo = formulario.current?.querySelector<HTMLElement>(
-        novosErros.perfil === undefined ? "[data-campo='apelido']" : "[data-campo='perfil']",
+        novosErros.perfil === undefined ? "[data-campo='apelido']" : seletorPerfil,
       );
       campo?.focus();
       return;
@@ -151,6 +179,7 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
     const atual = new AbortController();
     controle.current = atual;
     const ehCsv = escolhido.formato === "csv";
+    const enviadoEm = Date.now();
     importar.mutate(
       {
         entrada: {
@@ -165,7 +194,7 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
           setEscolhido(null);
           setPerfil("");
           setApelido("");
-          onImportado(resumo);
+          onImportado(resumo, enviadoEm);
         },
         onError: (erro) => {
           if (ehErroApi(erro) && erro.codigo === "cancelado") {
@@ -195,7 +224,6 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
   }
 
   const ehCsv = escolhido?.formato === "csv";
-  const nomesPerfis = perfis.data?.nomes ?? [];
   const apelidos = [
     ...new Set(
       (contas.data ?? []).map((c) => c.apelido?.trim() ?? "").filter((a): a is string => a !== ""),
@@ -204,12 +232,19 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
 
   let opcoesPerfil = [{ valor: "", rotulo: "Escolha um perfil" }];
   let erroPerfil = erros.perfil;
-  if (perfis.isPending) {
+  // Mensagem propria (focavel) quando nao ha perfil para escolher.
+  let avisoPerfis: string | undefined;
+  if (perfisIndisponiveis === "carregando") {
     opcoesPerfil = [{ valor: "", rotulo: "Carregando perfis…" }];
-  } else if (perfis.isError) {
+    if (erros.perfil !== undefined) {
+      erroPerfil = undefined;
+      avisoPerfis = "Aguarde: os perfis ainda estão carregando.";
+    }
+  } else if (perfisIndisponiveis === "erro") {
     erroPerfil = "Não consegui carregar os perfis. Tente de novo.";
-  } else if (nomesPerfis.length === 0) {
-    erroPerfil = "Nenhum perfil de CSV foi configurado no assistente. Prefira o extrato em OFX.";
+  } else if (perfisIndisponiveis === "vazio") {
+    erroPerfil = undefined;
+    avisoPerfis = "Nenhum perfil de CSV foi configurado no assistente. Prefira o extrato em OFX.";
   } else {
     opcoesPerfil = [...opcoesPerfil, ...nomesPerfis.map((n) => ({ valor: n, rotulo: n }))];
   }
@@ -294,7 +329,7 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
                 erro={erroPerfil}
                 opcoes={opcoesPerfil}
                 value={perfil}
-                disabled={perfis.isPending || perfis.isError || nomesPerfis.length === 0}
+                disabled={perfisIndisponiveis !== null}
                 onChange={(e) => {
                   setPerfil(e.target.value);
                   setErros(({ perfil: _, ...resto }) => resto);
@@ -302,9 +337,16 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
                 data-campo="perfil"
                 required
               />
+              {avisoPerfis === undefined ? null : (
+                <p className={estilos.erroCampo} tabIndex={-1} data-campo="aviso-perfis">
+                  <Icone nome="alerta" tamanho={16} />
+                  {avisoPerfis}
+                </p>
+              )}
               {perfis.isError ? (
                 <Botao
                   variante="fantasma"
+                  data-campo="retentar-perfis"
                   className={estilos.retentarPerfis}
                   carregando={perfis.isFetching}
                   onClick={() => void perfis.refetch()}
@@ -338,7 +380,13 @@ export const Envio = forwardRef<ControleEnvio, PropsEnvio>(function Envio({ onIm
           </fieldset>
         ) : null}
 
-        {erroGeral === undefined ? null : <Aviso tom="erro">{erroGeral}</Aviso>}
+        {erroGeral === undefined ? null : (
+          <div role="alert">
+            <Aviso tom="erro" anunciar={false}>
+              {erroGeral}
+            </Aviso>
+          </div>
+        )}
         {cancelado ? <Aviso tom="info">Envio cancelado.</Aviso> : null}
         {offline ? (
           <Aviso tom="alerta">Sem conexão: o envio fica pausado até a rede voltar.</Aviso>

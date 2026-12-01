@@ -1,11 +1,14 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
+import { MemoryRouter } from "react-router";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ArmazenamentoTema, CHAVE_TEMA, criarCliente } from "../../../../src/nucleo";
+import { type ArmazenamentoTema, CHAVE_TEMA, chaves, criarCliente } from "../../../../src/nucleo";
 import { LIMITE_UPLOAD_BYTES } from "../../../../src/nucleo/dominio/importacao";
 import { App } from "../../../../src/ui/app/App";
+import { ContextoCliente } from "../../../../src/ui/app/contexto";
+import { Fila } from "../../../../src/ui/telas/importar/Fila";
 import { violacoesAxe } from "../../axe";
 import { type Contadores, handlersPadrao, problema, RESUMO_FALSO } from "./handlers";
 
@@ -23,6 +26,8 @@ afterEach(() => {
   servidor.resetHandlers();
   vi.useRealTimers();
   Reflect.deleteProperty(navigator, "onLine");
+  // O onlineManager do TanStack e global: sem o evento "online" as consultas seguintes pausam.
+  window.dispatchEvent(new Event("online"));
   delete document.documentElement.dataset.tema;
   window.history.pushState({}, "", "/");
 });
@@ -416,7 +421,7 @@ describe("Importar: historico e desfazer", () => {
   it("desfazer exige confirmacao; cancelar nao apaga nada", async () => {
     await abrir();
     const botoes = await within(historico()).findAllByRole("button", {
-      name: /^Desfazer importação de/,
+      name: /^Desfazer importação nº/,
     });
     fireEvent.click(botoes[0] as HTMLElement);
     const dialogo = screen.getByRole("alertdialog", { name: "Desfazer esta importação?" });
@@ -430,7 +435,7 @@ describe("Importar: historico e desfazer", () => {
     await abrir();
     await waitFor(() => expect(c.importacoes).toBe(1));
     const botoes = await within(historico()).findAllByRole("button", {
-      name: /^Desfazer importação de/,
+      name: /^Desfazer importação nº/,
     });
     fireEvent.click(botoes[0] as HTMLElement);
     const dialogo = screen.getByRole("alertdialog");
@@ -465,9 +470,110 @@ describe("Importar: acessibilidade", () => {
     await screen.findByText("Extrato importado");
     expect(await violacoesAxe()).toEqual([]);
     const botoes = await within(historico()).findAllByRole("button", {
-      name: /^Desfazer importação de/,
+      name: /^Desfazer importação nº/,
     });
     fireEvent.click(botoes[0] as HTMLElement);
     expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("Importar: ajustes da revisao", () => {
+  it("erro geral do envio (409) e anunciado como alerta", async () => {
+    servidor.use(http.post("*/api/v1/importacoes", () => problema(409, "conflito")));
+    await abrir();
+    escolher(extrato("extrato.ofx"));
+    fireEvent.click(botaoImportar());
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/conflito com uma importação/);
+  });
+
+  it("perfis vazios: foco vai para a mensagem, nao para o select desabilitado", async () => {
+    servidor.use(http.get("*/api/v1/perfis", () => HttpResponse.json({ nomes: [] })));
+    await abrir();
+    escolher(extrato("conta.csv"));
+    const aviso = await screen.findByText(/Nenhum perfil de CSV foi configurado/);
+    fireEvent.click(botaoImportar());
+    expect(document.activeElement).toBe(aviso.closest("p"));
+    expect(c.envios).toBe(0);
+  });
+
+  it("perfis com erro: foco vai para 'Tentar de novo'", async () => {
+    servidor.use(http.get("*/api/v1/perfis", () => problema(404, "rota_inexistente")));
+    await abrir();
+    escolher(extrato("conta.csv"));
+    const retentar = await screen.findByRole("button", { name: "Tentar de novo" });
+    fireEvent.click(botaoImportar());
+    expect(document.activeElement).toBe(retentar);
+  });
+
+  it("soltar arquivo fora da zona nao abre o arquivo na aba (so enquanto a tela esta aberta)", async () => {
+    const soltar = () => {
+      const evento = new Event("drop", { bubbles: true, cancelable: true });
+      document.body.dispatchEvent(evento);
+      return evento.defaultPrevented;
+    };
+    await abrir();
+    expect(soltar()).toBe(true);
+    fireEvent.click(screen.getByRole("link", { name: "Painel" }));
+    await screen.findByRole("heading", { level: 1, name: "Painel" });
+    expect(soltar()).toBe(false);
+  });
+
+  it("ficar offline com o dialogo de desfazer aberto fecha o dialogo e avisa", async () => {
+    await abrir();
+    const botoes = await within(historico()).findAllByRole("button", {
+      name: /^Desfazer importação nº/,
+    });
+    fireEvent.click(botoes[0] as HTMLElement);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    // Espera a saida terminar de fato (durante a animacao a camada fica aria-hidden/inert).
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+    expect(await screen.findByText(/Sem conexão: nada foi desfeito/)).toBeTruthy();
+    expect(c.desfazer).toEqual([]);
+  });
+
+  it("botoes de desfazer tem nomes unicos", async () => {
+    await abrir();
+    const botoes = await within(historico()).findAllByRole("button", {
+      name: /^Desfazer importação nº/,
+    });
+    const nomes = botoes.map((b) => b.getAttribute("aria-label"));
+    expect(new Set(nomes).size).toBe(nomes.length);
+    expect(nomes[0]).toContain("nº 2, Banco de Teste ***99");
+  });
+
+  it("cache antigo sem fila ativa nao anuncia 'concluida' antes de reler /tarefas", async () => {
+    let liberar: () => void = () => undefined;
+    servidor.use(
+      http.get("*/api/v1/tarefas", async () => {
+        await new Promise<void>((r) => {
+          liberar = r;
+        });
+        return HttpResponse.json([tarefa("concluida", 6)]);
+      }),
+    );
+    const enviadoEm = Date.now();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Leitura de ANTES do envio: fila vazia.
+    qc.setQueryData(chaves.tarefas(), [], { updatedAt: enviadoEm - 5_000 });
+    render(
+      <ContextoCliente.Provider value={criarCliente()}>
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <Fila enfileiradas={6} enviadoEm={enviadoEm} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ContextoCliente.Provider>,
+    );
+    expect(screen.getByText("Conferindo a fila…")).toBeTruthy();
+    expect(screen.queryByText("Classificação concluída")).toBeNull();
+    await esperarRede();
+    expect(screen.queryByText("Classificação concluída")).toBeNull();
+    liberar();
+    expect(await screen.findByText("Classificação concluída")).toBeTruthy();
   });
 });

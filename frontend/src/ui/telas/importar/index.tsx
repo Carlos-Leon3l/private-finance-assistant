@@ -10,6 +10,7 @@ interface ResultadoDaVisita {
   /** Muda a cada envio: remonta o cartao e o foco vai ao titulo do novo resultado. */
   readonly vez: number;
   readonly resumo: ResumoImportacao;
+  readonly enviadoEm: number;
 }
 
 /**
@@ -34,7 +35,9 @@ export default function Importar() {
         <div className={estilos.pilha}>
           <Envio
             ref={envio}
-            onImportado={(resumo) => setResultado((r) => ({ vez: (r?.vez ?? 0) + 1, resumo }))}
+            onImportado={(resumo, enviadoEm) =>
+              setResultado((r) => ({ vez: (r?.vez ?? 0) + 1, resumo, enviadoEm }))
+            }
           />
           {resultado === null ? null : <Resultado key={resultado.vez} resumo={resultado.resumo} />}
         </div>
@@ -45,6 +48,7 @@ export default function Importar() {
                 ? undefined
                 : resultado.resumo.enfileiradas
             }
+            enviadoEm={resultado?.enviadoEm}
           />
           <Historico onEscolherArquivo={() => envio.current?.escolherArquivo()} />
         </div>
