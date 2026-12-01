@@ -1,0 +1,123 @@
+/* Painel (RF-03): celular primeiro; graficos lado a lado a partir de 1024 px. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+}
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espaco-3) var(--espaco-5);
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.mesAtual {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-lg);
+  color: var(--cor-texto-suave);
+}
+
+.seletorMes {
+  flex: 0 1 16rem;
+  min-width: min(100%, 12rem);
+}
+
+.situacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nota {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  max-width: var(--largura-leitura);
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.metricas {
+  display: grid;
+  gap: var(--espaco-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  align-items: stretch;
+}
+
+.esqueletoCartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-height: 8.5rem;
+  padding: var(--espaco-4);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  background: var(--cor-superficie-1);
+}
+
+.avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.atalho {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+  font-weight: var(--peso-forte);
+}
+
+.graficos {
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .graficos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.esqueletoGrafico {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-height: 16rem;
+}
+
+.rodape {
+  font-size: var(--texto-sm);
+}
+
+.rodape a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-toque);
+}
