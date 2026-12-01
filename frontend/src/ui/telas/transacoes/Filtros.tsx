@@ -4,6 +4,7 @@ import {
   ATRASO_BUSCA_MS,
   ESTADOS_TRANSACAO,
   ehEstadoTransacao,
+  ehMes,
   type FiltrosTela,
   lerIdCategoria,
   normalizarBusca,
@@ -33,8 +34,8 @@ export interface PropsCampoBusca {
 
 /**
  * Busca com estado LOCAL: cada tecla redesenha so este campo. A URL (e a consulta) so muda
- * depois de uma pausa na digitacao, SUBSTITUINDO a entrada do historico (voltar nao passa
- * letra por letra). Enter aplica na hora. Se a URL mudar por fora (voltar, limpar), o campo
+ * depois de uma pausa na digitacao; so comecar uma busca empilha no historico, o resto
+ * substitui (voltar nao passa letra por letra). Enter aplica na hora. Se a URL mudar por fora (voltar, limpar), o campo
  * acompanha.
  */
 export const CampoBusca = memo(function CampoBusca({ busca, alterar }: PropsCampoBusca) {
@@ -42,6 +43,8 @@ export const CampoBusca = memo(function CampoBusca({ busca, alterar }: PropsCamp
   const atual = useRef(texto);
   atual.current = texto;
   const timer = useRef<number | undefined>(undefined);
+  const buscaNaUrl = useRef(busca);
+  buscaNaUrl.current = busca;
 
   useEffect(() => {
     if (normalizarBusca(atual.current) !== busca) {
@@ -55,8 +58,11 @@ export const CampoBusca = memo(function CampoBusca({ busca, alterar }: PropsCamp
   const aplicar = (valor: string) => {
     window.clearTimeout(timer.current);
     const normalizada = normalizarBusca(valor);
+    // Historico: so a 1a busca (vazia -> preenchida) empilha, para "voltar" desfazer a busca
+    // inteira; refinar ou apagar o texto substitui a entrada atual.
+    const comecou = buscaNaUrl.current === undefined && normalizada !== undefined;
     alterar((f) => (normalizada === undefined ? sem(f, "busca") : { ...f, busca: normalizada }), {
-      substituir: true,
+      substituir: !comecou,
     });
   };
 
@@ -98,7 +104,8 @@ export interface PropsFiltros {
 }
 
 function opcoesMes(mes: string, meses: readonly Mes[] | undefined): OpcaoSeletor[] {
-  const lista = (meses ?? []).map((m) => m.mes);
+  // Um mes malformado vindo da API nao pode derrubar a tela: fica de fora.
+  const lista = (meses ?? []).map((m) => m.mes).filter(ehMes);
   if (!lista.includes(mes)) {
     lista.push(mes);
   }

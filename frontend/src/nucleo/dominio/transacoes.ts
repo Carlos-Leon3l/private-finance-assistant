@@ -127,6 +127,25 @@ export function filtrosParaConsulta(filtros: FiltrosTela, mes: string): FiltrosT
   };
 }
 
+/**
+ * Junta as paginas do "carregar mais" sem repetir transacao. A paginacao e por offset: se a
+ * lista mudar entre uma pagina e outra (IA classificando, nova importacao), a mesma
+ * transacao pode vir de novo; vale a 1a ocorrencia (a ordem da tela nao pula).
+ */
+export function juntarPaginas<T extends { readonly id: number }>(
+  paginas: ReadonlyArray<{ readonly itens: readonly T[] }>,
+): T[] {
+  const porId = new Map<number, T>();
+  for (const p of paginas) {
+    for (const item of p.itens) {
+      if (!porId.has(item.id)) {
+        porId.set(item.id, item);
+      }
+    }
+  }
+  return [...porId.values()];
+}
+
 /** Ha algum filtro alem do mes? (decide entre "Nada neste filtro" e "mes vazio"). */
 export function temFiltroAlemDoMes(filtros: FiltrosTela): boolean {
   return (

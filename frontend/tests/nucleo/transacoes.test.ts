@@ -6,6 +6,7 @@ import {
   explicarMotivo,
   filtrosParaConsulta,
   filtrosParaUrl,
+  juntarPaginas,
   lerFiltrosDaUrl,
   lerIdCategoria,
   mensagemCorrecao,
@@ -175,5 +176,16 @@ describe("resultado da correcao (CorrecaoDto)", () => {
     expect(textoCorrecao(mensagemCorrecao({ regra_criada: false, reaplicadas: 0 }))).toBe(
       "Categoria salva.",
     );
+  });
+});
+
+describe("juntarPaginas", () => {
+  it("mantem a 1a ocorrencia de cada id, na ordem", () => {
+    const a = { id: 1, v: "a" };
+    const b = { id: 2, v: "b" };
+    const bRepetido = { id: 2, v: "b2" };
+    const c = { id: 3, v: "c" };
+    expect(juntarPaginas([{ itens: [a, b] }, { itens: [bRepetido, c] }])).toEqual([a, b, c]);
+    expect(juntarPaginas([])).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import type { Categoria, Transacao } from "../../../nucleo/api/endpoints";
 import {
   type FiltrosTela,
   filtrosParaConsulta,
+  juntarPaginas,
   mensagemCorrecao,
   mesPadrao,
   plural,
@@ -19,12 +20,13 @@ import { Botao } from "../../componentes/Botao";
 import { ErroComRetentativa, EstadoVazio } from "../../componentes/Estados";
 import { Icone } from "../../componentes/Icone";
 import { transicaoDePaginaDisponivel } from "../../componentes/presenca";
-import { useCategorias, useCorrigirTransacao, useMeses, useTransacoes } from "../../hooks";
+import { useCategorias, useCorrigirTransacao, useMeses } from "../../hooks";
 import { Filtros } from "./Filtros";
 import { FolhaCorrecao } from "./FolhaCorrecao";
 import { EsqueletoLista, ListaTransacoes } from "./ListaTransacoes";
 import estilos from "./Transacoes.module.css";
 import { type OpcoesAlteracao, useFiltrosDaUrl } from "./useFiltrosDaUrl";
+import { useListaTransacoes } from "./useListaTransacoes";
 
 const MENSAGEM_ERRO_PADRAO =
   "O assistente não respondeu. Confira se ele está aberto e tente de novo.";
@@ -64,14 +66,16 @@ const ConteudoDoMes = memo(function ConteudoDoMes({
   alterar,
 }: PropsConteudoDoMes) {
   const consulta = useMemo(() => filtrosParaConsulta(filtros, mes), [filtros, mes]);
-  const lista = useTransacoes(consulta);
+  const lista = useListaTransacoes(consulta);
   const irPara = useIrPara();
-  const itens = useMemo(() => lista.data?.pages.flatMap((p) => p.itens) ?? [], [lista.data]);
+  const itens = useMemo(() => juntarPaginas(lista.data?.pages ?? []), [lista.data]);
+  // Trocou o filtro: a lista anterior fica (esmaecida) ate a nova chegar.
+  const atualizando = lista.isPlaceholderData;
   const total = lista.data?.pages.at(-1)?.total ?? 0;
   const nomeMes = rotuloMesTitulo(mes);
   const nomeMesMinusculo = nomeMes.toLowerCase();
 
-  if (lista.isPending) {
+  if (lista.isPending || (atualizando && itens.length === 0)) {
     return <EsqueletoLista />;
   }
   if (lista.isError && lista.data === undefined) {
@@ -100,10 +104,20 @@ const ConteudoDoMes = memo(function ConteudoDoMes({
   }
   const falhouMais = lista.isFetchNextPageError;
   return (
-    <section className={estilos.resultado} aria-label={`Transações de ${nomeMesMinusculo}`}>
+    <section
+      className={`${estilos.resultado} ${atualizando ? estilos.atualizando : ""}`}
+      aria-label={`Transações de ${nomeMesMinusculo}`}
+      aria-busy={atualizando || undefined}
+    >
       <p className={estilos.contagem} aria-live="polite">
-        {nomeMes} · mostrando {itens.length.toLocaleString("pt-BR")} de{" "}
-        {plural(total, "transação", "transações")}
+        {atualizando ? (
+          "Atualizando a lista…"
+        ) : (
+          <>
+            {nomeMes} · mostrando {itens.length.toLocaleString("pt-BR")} de{" "}
+            {plural(total, "transação", "transações")}
+          </>
+        )}
       </p>
       <ListaTransacoes itens={itens} nomes={nomes} onAbrir={onAbrir} />
       {falhouMais ? (
@@ -111,7 +125,7 @@ const ConteudoDoMes = memo(function ConteudoDoMes({
           Não consegui carregar mais. As transações já mostradas continuam aqui; tente de novo.
         </Aviso>
       ) : null}
-      {lista.hasNextPage ? (
+      {lista.hasNextPage && !atualizando ? (
         <div className={estilos.mais}>
           <Botao
             variante="secundario"

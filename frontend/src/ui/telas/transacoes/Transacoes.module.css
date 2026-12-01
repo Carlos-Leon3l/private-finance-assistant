@@ -74,6 +74,18 @@
   overflow: hidden;
 }
 
+/* Lista anterior enquanto a do filtro novo chega: discreta, sem esconder nada. */
+.atualizando .lista {
+  opacity: 0.6;
+  transition: opacity var(--duracao-media) var(--curva-saida);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atualizando .lista {
+    transition: none;
+  }
+}
+
 .item {
   /* Lista longa no celular: o navegador pula o trabalho de layout/pintura fora da tela. */
   content-visibility: auto;

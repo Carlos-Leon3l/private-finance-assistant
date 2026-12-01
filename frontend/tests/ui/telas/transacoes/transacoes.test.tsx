@@ -258,7 +258,7 @@ describe("lista (RF-04)", () => {
     await waitFor(() => expect(window.location.search).toBe("?mes=2026-10&estado=sem_categoria"));
   });
 
-  it("busca espera a pausa na digitacao e nao empilha historico a cada tecla", async () => {
+  it("busca espera a pausa na digitacao; so comecar a buscar empilha historico", async () => {
     abrir();
     await listaPronta();
     const antes = pedidos.length;
@@ -272,7 +272,69 @@ describe("lista (RF-04)", () => {
     await waitFor(() => expect(window.location.search).toBe("?busca=merc"));
     await waitFor(() => expect(ultimo().get("busca")).toBe("merc"));
     expect(pedidos.slice(antes).map((p) => p.q.get("busca"))).toEqual(["merc"]);
-    expect(window.history.length).toBe(historico);
+    // vazia -> preenchida: uma entrada nova (voltar desfaz a busca inteira).
+    expect(window.history.length).toBe(historico + 1);
+
+    // Refinar e apagar substituem a entrada atual.
+    fireEvent.change(campo, { target: { value: "mercado" } });
+    await waitFor(() => expect(window.location.search).toBe("?busca=mercado"));
+    fireEvent.change(campo, { target: { value: "" } });
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(window.history.length).toBe(historico + 1);
+  });
+
+  it("mes malformado vindo de /meses e ignorado sem derrubar a tela", async () => {
+    servidor.use(
+      http.get("*/api/v1/meses", () =>
+        HttpResponse.json([mes("2026-13", 9), mes("lixo", 3), ...MESES]),
+      ),
+    );
+    abrir();
+    await listaPronta();
+    expect(ultimo().get("mes")).toBe("2026-11");
+    const opcoes = within(screen.getByRole("combobox", { name: "Mês" })).getAllByRole("option");
+    expect(opcoes.map((o) => (o as HTMLOptionElement).value)).toEqual([
+      "2026-12",
+      "2026-11",
+      "2026-10",
+    ]);
+  });
+
+  it("trocar filtro mantem a lista anterior (atualizando) ate a nova chegar", async () => {
+    abrir();
+    await listaPronta();
+    let liberar: () => void = () => undefined;
+    lista = async () => {
+      await new Promise<void>((r) => {
+        liberar = r;
+      });
+      return pagina([tx(9, { descricao: "Resultado novo" })]);
+    };
+    fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), {
+      target: { value: "classificada" },
+    });
+    await screen.findByText("Atualizando a lista…");
+    expect(screen.getByRole("button", { name: /Mercado do bairro/ })).toBeTruthy();
+    expect(screen.queryByText("Carregando transações")).toBeNull();
+    await act(async () => liberar());
+    await screen.findByRole("button", { name: /Resultado novo/ });
+    expect(screen.queryByRole("button", { name: /Mercado do bairro/ })).toBeNull();
+    expect(screen.getByText("Novembro de 2026 · mostrando 1 de 1 transação")).toBeTruthy();
+  });
+
+  it("paginas sobrepostas (lista mudou entre paginas) nao repetem itens", async () => {
+    const todas = Array.from({ length: 60 }, (_, i) => tx(i + 1));
+    lista = (q) => {
+      const n = Number(q.get("pagina"));
+      // A 2a pagina "anda" 1 posicao: repete a transacao 50.
+      return n === 1 ? pagina(todas.slice(0, 50), 60, 1) : pagina(todas.slice(49, 60), 60, 2);
+    };
+    abrir();
+    await screen.findByText("Novembro de 2026 · mostrando 50 de 60 transações");
+    fireEvent.click(screen.getByRole("button", { name: "Carregar mais" }));
+    await screen.findByText("Novembro de 2026 · mostrando 60 de 60 transações");
+    expect(itens()).toHaveLength(60);
+    expect(screen.getAllByTitle("Compra falsa 50")).toHaveLength(1);
   });
 
   it("vazio com filtro: 'Nada neste filtro' + limpar", async () => {
