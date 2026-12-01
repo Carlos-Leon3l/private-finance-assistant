@@ -105,8 +105,7 @@ Em desenvolvimento ativo, na **fase 1** (finanças).
 |---|---|
 | Backend: importação, regras, fila, IA, métricas, API | ✅ pronto (700+ testes) |
 | Frontend: base, componentes, gráficos, animações, contrato da API | ✅ pronto |
-| Frontend: tela Painel | ✅ pronta |
-| Frontend: telas Transações, Importar, Categorias | 🔄 em construção |
+| Frontend: telas Painel, Transações, Importar e Categorias | ✅ prontas (480+ testes) |
 | PWA instalável e testes ponta a ponta | ⏳ próximo |
 
 ## Arquitetura
@@ -299,8 +298,7 @@ flowchart LR
 
 ## Estrutura de pastas
 
-Estado da **fase 1 concluída**. Legenda: sem marcador = ✅ já existe · 🔄 em construção ·
-⏳ previsto.
+Estado da **fase 1 concluída**. Legenda: sem marcador = ✅ já existe · ⏳ previsto.
 
 ```text
 .
@@ -489,8 +487,9 @@ frontend/
 │   │   │   ├── datas.ts              # datas civis AAAA-MM-DD, sem fuso
 │   │   │   ├── dinheiro.ts           # formatação de centavos (bigint, sem float)
 │   │   │   ├── meses.ts              # regras do Painel: mês padrão, lacunas, links
-│   │   │   ├── transacoes.ts         # 🔄 filtros ↔ URL, rótulos e mensagem da correção
-│   │   │   └── importacao.ts         # 🔄 validação do arquivo, mensagens e progresso da fila
+│   │   │   ├── transacoes.ts         # filtros ↔ URL, rótulos e mensagem da correção
+│   │   │   ├── importacao.ts         # validação do arquivo, mensagens e progresso da fila
+│   │   │   └── categorias.ts         # agrupamento por tipo, destinos para mover, erros por campo
 │   │   └── estado/
 │   │       ├── chaves.ts             # chaves de cache como dados
 │   │       ├── invalidacao.ts        # o que invalidar depois de cada mutação
@@ -557,22 +556,29 @@ frontend/
 │           │   ├── mensagens.ts      # textos de erro dos blocos
 │           │   └── Painel.module.css
 │           ├── transacoes/
-│           │   ├── index.tsx         # 🔄 tela Transações: lista, filtros e correção
-│           │   ├── Filtros.tsx       # 🔄 mês, categoria, estado e busca
-│           │   ├── ListaTransacoes.tsx # 🔄 lista das transações
-│           │   ├── FolhaCorrecao.tsx # 🔄 corrigir categoria e criar regra
-│           │   ├── useFiltrosDaUrl.ts # 🔄 filtros guardados na URL
-│           │   └── Transacoes.module.css # 🔄
+│           │   ├── index.tsx         # tela Transações: lista, filtros e correção
+│           │   ├── Filtros.tsx       # mês, categoria, estado e busca
+│           │   ├── ListaTransacoes.tsx # lista das transações
+│           │   ├── FolhaCorrecao.tsx # corrigir categoria e criar regra
+│           │   ├── useFiltrosDaUrl.ts # filtros guardados na URL
+│           │   └── Transacoes.module.css
 │           ├── importar/
-│           │   ├── index.tsx         # 🔄 tela Importar
-│           │   ├── Envio.tsx         # 🔄 arrastar/escolher o arquivo e enviar
-│           │   ├── Resultado.tsx     # 🔄 resumo da importação
-│           │   ├── Fila.tsx          # 🔄 progresso da classificação pela IA
-│           │   ├── Historico.tsx     # 🔄 importações anteriores e desfazer
-│           │   ├── erros.ts          # 🔄 mensagens de erro seguras
-│           │   └── Importar.module.css # 🔄
+│           │   ├── index.tsx         # tela Importar
+│           │   ├── Envio.tsx         # arrastar/escolher o arquivo e enviar
+│           │   ├── Resultado.tsx     # resumo da importação
+│           │   ├── Fila.tsx          # progresso da classificação pela IA
+│           │   ├── Historico.tsx     # importações anteriores e desfazer
+│           │   ├── erros.ts          # mensagens de erro seguras
+│           │   └── Importar.module.css
 │           └── categorias/
-│               └── index.tsx         # 🔄 tela Categorias (em construção)
+│               ├── index.tsx         # tela Categorias e regras
+│               ├── BlocoCategorias.tsx # categorias agrupadas por tipo
+│               ├── BlocoRegras.tsx   # regras: ativar, desativar, excluir
+│               ├── FolhaCategoria.tsx # criar e renomear
+│               ├── FolhaMover.tsx    # excluir em uso: mover transações para outra
+│               ├── SeletorDestino.tsx # destino agrupado (mesmo tipo primeiro)
+│               ├── apoio.ts          # envios canceláveis e invalidação
+│               └── Categorias.module.css
 ├── tests/                            # Vitest + Testing Library + MSW + axe (valores fictícios)
 │   ├── setup.ts                      # limpeza entre testes
 │   ├── estilo/
@@ -590,8 +596,9 @@ frontend/
 │   │   ├── meses.test.ts
 │   │   ├── preferencias.test.ts
 │   │   ├── tema.test.ts              # preferência de aparência
-│   │   ├── transacoes.test.ts        # 🔄
-│   │   └── importacao.test.ts        # 🔄
+│   │   ├── transacoes.test.ts
+│   │   ├── importacao.test.ts
+│   │   └── categorias.test.ts
 │   └── ui/
 │       ├── axe.ts                    # roda o axe e devolve violações legíveis
 │       ├── movimento.ts              # simula prefers-reduced-motion
@@ -604,10 +611,13 @@ frontend/
 │           ├── painel/
 │           │   └── painel.test.tsx
 │           ├── transacoes/
-│           │   └── transacoes.test.tsx # 🔄
-│           └── importar/
-│               ├── handlers.ts       # 🔄 API simulada (MSW) da tela
-│               └── importar.test.tsx # 🔄
+│           │   └── transacoes.test.tsx
+│           ├── importar/
+│           │   ├── handlers.ts       # API simulada (MSW) da tela
+│           │   └── importar.test.tsx
+│           └── categorias/
+│               ├── servidor.ts       # API simulada (MSW) da tela
+│               └── categorias.test.tsx
 └── e2e/                              # ⏳ testes ponta a ponta (Playwright)
 ```
 
