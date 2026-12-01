@@ -46,6 +46,7 @@ export interface FiltrosTela {
   readonly mes?: string;
   readonly categoria?: number;
   readonly estado?: EstadoTransacao;
+  readonly duplicatas?: true;
   readonly busca?: string;
 }
 
@@ -64,6 +65,10 @@ export function ehMes(valor: string): boolean {
 
 export function ehEstadoTransacao(valor: string): valor is EstadoTransacao {
   return (ESTADOS_TRANSACAO as readonly string[]).includes(valor);
+}
+
+export function lerDuplicatas(valor: string | null): true | undefined {
+  return valor === "1" || valor === "true" ? true : undefined;
 }
 
 /** Id positivo seguro, so digitos (sem `1e3`, `0x10`, `+1`, espacos). */
@@ -89,16 +94,18 @@ export function lerFiltrosDaUrl(parametros: LeitorParametros): FiltrosTela {
   const mes = parametros.get("mes");
   const estado = parametros.get("estado");
   const categoria = lerIdCategoria(parametros.get("categoria"));
+  const duplicatas = lerDuplicatas(parametros.get("duplicatas"));
   const busca = normalizarBusca(parametros.get("busca"));
   return {
     ...(mes !== null && ehMes(mes) ? { mes } : {}),
     ...(categoria === undefined ? {} : { categoria }),
     ...(estado !== null && ehEstadoTransacao(estado) ? { estado } : {}),
+    ...(duplicatas === undefined ? {} : { duplicatas }),
     ...(busca === undefined ? {} : { busca }),
   };
 }
 
-/** Filtros -> `?mes=&categoria=&estado=&busca=` (ordem fixa; omite o que nao vale). */
+/** Filtros -> `?mes=&categoria=&estado=&duplicatas=&busca=` (ordem fixa; omite o que nao vale). */
 export function filtrosParaUrl(filtros: FiltrosTela): URLSearchParams {
   const saida = new URLSearchParams();
   if (filtros.mes !== undefined && ehMes(filtros.mes)) {
@@ -110,6 +117,9 @@ export function filtrosParaUrl(filtros: FiltrosTela): URLSearchParams {
   if (filtros.estado !== undefined && ehEstadoTransacao(filtros.estado)) {
     saida.set("estado", filtros.estado);
   }
+  if (filtros.duplicatas === true) {
+    saida.set("duplicatas", "1");
+  }
   const busca = normalizarBusca(filtros.busca);
   if (busca !== undefined) {
     saida.set("busca", busca);
@@ -117,12 +127,13 @@ export function filtrosParaUrl(filtros: FiltrosTela): URLSearchParams {
   return saida;
 }
 
-/** Filtros da tela -> filtros da API (`categoria` vira `categoria_id`). */
+/** Filtros da tela -> filtros da API (`categoria` vira `categoria_id`, `duplicatas` -> `possivel_duplicata`). */
 export function filtrosParaConsulta(filtros: FiltrosTela, mes: string): FiltrosTransacoes {
   return {
     mes,
     ...(filtros.categoria === undefined ? {} : { categoria_id: filtros.categoria }),
     ...(filtros.estado === undefined ? {} : { estado: filtros.estado }),
+    ...(filtros.duplicatas === true ? { possivel_duplicata: true } : {}),
     ...(filtros.busca === undefined ? {} : { busca: filtros.busca }),
   };
 }
@@ -149,7 +160,10 @@ export function juntarPaginas<T extends { readonly id: number }>(
 /** Ha algum filtro alem do mes? (decide entre "Nada neste filtro" e "mes vazio"). */
 export function temFiltroAlemDoMes(filtros: FiltrosTela): boolean {
   return (
-    filtros.categoria !== undefined || filtros.estado !== undefined || filtros.busca !== undefined
+    filtros.categoria !== undefined ||
+    filtros.estado !== undefined ||
+    filtros.duplicatas === true ||
+    filtros.busca !== undefined
   );
 }
 

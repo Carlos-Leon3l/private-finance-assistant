@@ -166,17 +166,24 @@ export default function Transacoes() {
   const [abertura, setAbertura] = useState(0);
   const resetar = useRef(corrigir.reset);
   resetar.current = corrigir.reset;
+  // Sair da tela ou fechar a folha cancela a correcao em andamento.
+  const controle = useRef<AbortController | null>(null);
+  useEffect(() => () => controle.current?.abort(), []);
+
   const onAbrir = useCallback((t: Transacao) => {
+    controle.current?.abort();
+    controle.current = null;
     resetar.current();
     setSelecionada(t);
     setAbertura((n) => n + 1);
     setAberta(true);
   }, []);
-  const fechar = useCallback(() => setAberta(false), []);
-
-  // Sair da tela cancela a correcao em andamento.
-  const controle = useRef<AbortController | null>(null);
-  useEffect(() => () => controle.current?.abort(), []);
+  const fechar = useCallback(() => {
+    controle.current?.abort();
+    controle.current = null;
+    resetar.current();
+    setAberta(false);
+  }, []);
 
   const salvar = (categoriaId: number, criarRegra: boolean) => {
     if (selecionada === null || corrigir.isPending) {
@@ -200,8 +207,9 @@ export default function Transacoes() {
     );
   };
 
+  const cancelado = ehErroApi(corrigir.error) && corrigir.error.codigo === "cancelado";
   const erroCorrecao =
-    corrigir.isError && corrigir.variables?.transacaoId === selecionada?.id
+    corrigir.isError && !cancelado && corrigir.variables?.transacaoId === selecionada?.id
       ? mensagemDeErro(corrigir.error)
       : undefined;
 

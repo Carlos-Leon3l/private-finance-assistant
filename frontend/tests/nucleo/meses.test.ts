@@ -318,5 +318,8 @@ describe("textos e atalhos", () => {
     expect(caminhoRevisarPendentes("2026-11")).toBe(
       "/transacoes?estado=pendente_revisao&mes=2026-11",
     );
+    expect(caminhoTransacoes({ mes: "2026-11", duplicatas: true })).toBe(
+      "/transacoes?duplicatas=1&mes=2026-11",
+    );
   });
 });

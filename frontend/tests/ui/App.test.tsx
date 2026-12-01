@@ -10,7 +10,7 @@ import {
   criarCliente,
   ErroApi,
 } from "../../src/nucleo";
-import { App, criarRotas, type PropsApp } from "../../src/ui/app/App";
+import { App, criarRotas, mapearSaude, type PropsApp } from "../../src/ui/app/App";
 import { deveRetentar } from "../../src/ui/app/consultas";
 import { ErroDaApp, ehFalhaDeCarregamento } from "../../src/ui/app/ErroDaApp";
 import { violacoesAxe } from "./axe";
@@ -97,6 +97,32 @@ describe("casca (RF-02)", () => {
       "#conteudo",
     );
     expect(screen.getByText("IA offline · 3 na fila")).toBeTruthy();
+  });
+
+  it("sem prop fixa, busca /api/v1/saude e atualiza o indicador no cabecalho", async () => {
+    const fetchFalso: typeof fetch = async (entrada) => {
+      const url = typeof entrada === "string" ? entrada : entrada.toString();
+      if (url.includes("/api/v1/saude")) {
+        return new Response(JSON.stringify({ banco: "ok", ia: "online", tarefas_pendentes: 2 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    renderizar("/", { cliente: criarCliente({ fetch: fetchFalso }) });
+    expect(await screen.findByText("IA pronta · 2 na fila")).toBeTruthy();
+    expect(mapearSaude(undefined, true, false)).toEqual({
+      ia: "desconhecida",
+      pendentes: 0,
+      estado: "carregando",
+    });
+    expect(
+      mapearSaude({ banco: "erro", ia: "online", tarefas_pendentes: 0 }, false, false),
+    ).toEqual({ ia: "desconhecida", pendentes: 0, estado: "erro" });
   });
 
   it("seletor de tema no cabecalho aplica data-tema e grava a preferencia", async () => {
@@ -287,6 +313,11 @@ describe("menu lateral retratil (PC)", () => {
     expect(nav.getAttribute("data-dica")).toBe("oculta");
     // Mesmo item (mouse passando por dentro dele): continua oculta.
     fireEvent.pointerOver(importar);
+    expect(nav.getAttribute("data-dica")).toBe("oculta");
+    // Sair da navegacao reseta a dica oculta ate para o mesmo item.
+    fireEvent.pointerLeave(nav);
+    expect(nav.hasAttribute("data-dica")).toBe(false);
+    fireEvent.keyDown(importar, { key: "Escape" });
     expect(nav.getAttribute("data-dica")).toBe("oculta");
     fireEvent.focus(within(nav).getByRole("link", { name: "Categorias" }));
     expect(nav.hasAttribute("data-dica")).toBe(false);

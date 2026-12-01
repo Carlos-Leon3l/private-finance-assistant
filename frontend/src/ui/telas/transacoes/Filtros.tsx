@@ -148,7 +148,10 @@ export const Filtros = memo(function Filtros({
   alterar,
 }: PropsFiltros) {
   const algumFiltro =
-    filtros.categoria !== undefined || filtros.estado !== undefined || filtros.busca !== undefined;
+    filtros.categoria !== undefined ||
+    filtros.estado !== undefined ||
+    filtros.duplicatas === true ||
+    filtros.busca !== undefined;
   return (
     <div className={estilos.filtros}>
       <Seletor
@@ -180,6 +183,17 @@ export const Filtros = memo(function Filtros({
         }}
       />
       <CampoBusca busca={filtros.busca} alterar={alterar} />
+      <label className={estilos.filtroDuplicatas}>
+        <input
+          type="checkbox"
+          checked={filtros.duplicatas === true}
+          onChange={(e) => {
+            const marcado = e.target.checked;
+            alterar((f) => (marcado ? { ...f, duplicatas: true } : sem(f, "duplicatas")));
+          }}
+        />
+        <span>Só possíveis duplicatas</span>
+      </label>
       {algumFiltro ? (
         <div className={estilos.limpar}>
           <Botao

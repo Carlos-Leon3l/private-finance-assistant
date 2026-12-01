@@ -48,8 +48,8 @@ de `ui/hooks/` só adaptam isso ao TanStack Query.
 ```
 src/
   nucleo/   TypeScript puro: domínio (dinheiro, datas), cliente da API, regras
-  estilo/   CSS puro (fontes, tokens, temas, base)
-  ui/       React: app/ (casca, rotas, tema, prancha), telas/, componentes/, graficos/
+  estilo/   CSS puro (fontes, tokens, temas, movimento, base)
+  ui/       React: app/ (casca, rotas, tema, menu, prancha), telas/, componentes/, graficos/, hooks/
   main.tsx  único ponto que liga núcleo + estilo + ui (e lê a config do Vite)
 tests/
   nucleo/   testes sem React
@@ -90,9 +90,9 @@ sem brilho) e **bege** (creme/sépia, tinta marrom, pouca luz azul para a noite)
   o CSS segue `prefers-color-scheme`. Use só os tokens (`var(--cor-texto)`, …), nunca hex.
 - `src/estilo/fontes.css`: Newsreader (títulos e números) + Atkinson Hyperlegible Next
   (texto), servidas do próprio site (`@fontsource`, só woff2 latin, 2 pesos cada).
-- `src/nucleo/tema.ts`: tipo `Tema`, leitura/gravação da preferência (armazenamento
-  injetado, tudo em `try/catch`) e resolução do tema efetivo. A única chave de
-  `localStorage` do site é `assistente.tema`.
+- `src/nucleo/tema.ts` e `src/nucleo/preferencias.ts`: leitura/gravação das preferências de
+  interface (armazenamento injetado, tudo em `try/catch`). As únicas chaves permitidas no
+  `localStorage` (`CHAVES_LOCAIS`) são `assistente.tema` e `assistente.menu`.
 
 **Sem "flash" com CSP estrita.** A CSP do backend proíbe script inline
 (`script-src 'self'`), então a escolha salva é aplicada por `public/tema-inicial.js`: um

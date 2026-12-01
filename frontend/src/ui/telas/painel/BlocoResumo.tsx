@@ -4,6 +4,7 @@
  */
 import { Link } from "react-router";
 import {
+  caminhoPossiveisDuplicatas,
   caminhoRevisarPendentes,
   caminhoTransacoes,
   gastosPorCategoria,
@@ -111,10 +112,10 @@ export function BlocoMetricas({ mes, offline, transicao }: PropsBlocoMetricas) {
               </p>
               <Link
                 className={estilos.atalho}
-                to={caminhoTransacoes({ mes })}
+                to={caminhoPossiveisDuplicatas(mes)}
                 viewTransition={transicao}
               >
-                Ver transações do mês
+                Revisar possíveis duplicatas
               </Link>
             </Aviso>
           ) : null}

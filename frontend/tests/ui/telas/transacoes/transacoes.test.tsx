@@ -117,6 +117,9 @@ beforeEach(() => {
   pedidos = [];
   lista = () => pagina(PADRAO);
   servidor.use(
+    http.get("*/api/v1/saude", () =>
+      HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
+    ),
     http.get("*/api/v1/meses", () => HttpResponse.json(MESES)),
     http.get("*/api/v1/categorias", () => HttpResponse.json(CATEGORIAS)),
     http.get("*/api/v1/transacoes", ({ request }) => {
@@ -124,6 +127,11 @@ beforeEach(() => {
       pedidos.push({ q });
       return lista(q);
     }),
+    // Fallbacks para navegacao entre rotas (ex.: CTA "Importar extrato"):
+    http.get("*/api/v1/perfis", () => HttpResponse.json({ nomes: [] })),
+    http.get("*/api/v1/contas", () => HttpResponse.json([])),
+    http.get("*/api/v1/importacoes", () => HttpResponse.json([])),
+    http.get("*/api/v1/tarefas", () => HttpResponse.json([])),
   );
 });
 
@@ -504,6 +512,40 @@ describe("correcao de categoria", () => {
     fireEvent.click(within(folha).getByRole("button", { name: "Salvar categoria" }));
     await within(folha).findByText(/Nada foi alterado/);
     expect(screen.getByRole("dialog")).toBe(folha);
+  });
+
+  it("filtra possiveis duplicatas pela URL e pelo checkbox, mostrando o selo e limpando", async () => {
+    lista = (q) =>
+      q.get("possivel_duplicata") === "true"
+        ? pagina([tx(9, { descricao: "Lancamento repetido", possivel_duplicata: true })])
+        : pagina(PADRAO);
+    abrir("/transacoes?mes=2026-11&duplicatas=1");
+    await screen.findByRole("button", { name: /Lancamento repetido/ });
+    expect(screen.getByText("Possível duplicata")).toBeTruthy();
+    expect(pedidos.at(-1)?.q.get("possivel_duplicata")).toBe("true");
+    const check = screen.getByRole("checkbox", {
+      name: "Só possíveis duplicatas",
+    }) as HTMLInputElement;
+    expect(check.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await screen.findByRole("button", { name: /Mercado do bairro/ });
+    expect(window.location.search).toBe("?mes=2026-11");
+    expect(pedidos.at(-1)?.q.get("possivel_duplicata")).toBeNull();
+  });
+
+  it("categoria atual inativa nao vem pre-marcada nem permite salvar ID inativo", async () => {
+    lista = () => pagina([tx(10, { descricao: "Gasto antigo", categoria_id: 5 })]);
+    abrir();
+    await screen.findByRole("button", { name: /Gasto antigo/ });
+    fireEvent.click(screen.getByRole("button", { name: /Gasto antigo/ }));
+    const folha = screen.getByRole("dialog", { name: "Corrigir categoria" });
+    const salvar = within(folha).getByRole("button", {
+      name: "Salvar categoria",
+    }) as HTMLButtonElement;
+    expect(salvar.disabled).toBe(true);
+    fireEvent.click(within(folha).getByRole("radio", { name: "Mercado" }));
+    expect(salvar.disabled).toBe(false);
   });
 });
 

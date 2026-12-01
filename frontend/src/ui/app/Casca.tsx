@@ -1,4 +1,12 @@
-import { type KeyboardEvent, Suspense, type SyntheticEvent, useId, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  Suspense,
+  type SyntheticEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { NavLink, Outlet } from "react-router";
 import { BannerOffline } from "../componentes/Aviso";
 import { Folha } from "../componentes/Folha";
@@ -66,6 +74,18 @@ export function Casca({ saude }: PropsCasca) {
       setDicaOculta(false);
     }
   };
+  const limparDica = () => {
+    if (dicaOculta) {
+      itemDaDica.current = null;
+      setDicaOculta(false);
+    }
+  };
+  const aoDesfocar = (evento: FocusEvent<HTMLElement>) => {
+    const proximo = evento.relatedTarget as Node | null;
+    if (dicaOculta && (proximo === null || !evento.currentTarget.contains(proximo))) {
+      limparDica();
+    }
+  };
   return (
     <div className={estilos.casca}>
       <a className={estilos.pular} href="#conteudo">
@@ -107,10 +127,12 @@ export function Casca({ saude }: PropsCasca) {
       <nav
         className={estilos.navegacao}
         aria-label="Principal"
-        data-dica={dicaOculta ? "oculta" : undefined}
+        data-dica={dicaOculta && recolhido ? "oculta" : undefined}
         onKeyDown={aoTeclar}
         onFocus={aoEntrar}
+        onBlur={aoDesfocar}
         onPointerOver={aoEntrar}
+        onPointerLeave={limparDica}
       >
         <ul id={idDestinos} className={estilos.destinos}>
           {DESTINOS.map((d) => (

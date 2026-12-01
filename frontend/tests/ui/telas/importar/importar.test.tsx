@@ -66,9 +66,11 @@ async function abrir(tema?: string) {
   });
   window.history.pushState({}, "", "/importar");
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<App cliente={cliente} consultas={consultas} armazenamentoTema={memoria(tema)} />);
+  const resultado = render(
+    <App cliente={cliente} consultas={consultas} armazenamentoTema={memoria(tema)} />,
+  );
   await screen.findByRole("heading", { level: 1, name: "Importar" });
-  return consultas;
+  return Object.assign(consultas, { desmontar: resultado.unmount });
 }
 
 /** Extrato FALSO criado no teste (nada de arquivo real). */
@@ -361,7 +363,7 @@ describe("Importar: progresso da classificacao", () => {
     expect(link.getAttribute("href")).toBe("/transacoes?estado=pendente_revisao");
   });
 
-  it("sair da tela para o polling de tarefas e saude", async () => {
+  it("sair da tela para o polling de tarefas; desmontar para tarefas e saude", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     servidor.use(
       http.get("*/api/v1/tarefas", () => {
@@ -373,7 +375,7 @@ describe("Importar: progresso da classificacao", () => {
         return HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 1 });
       }),
     );
-    await abrir();
+    const app = await abrir();
     await screen.findByText("Classificando…");
     await act(async () => {
       vi.advanceTimersByTime(3_000);
@@ -382,12 +384,21 @@ describe("Importar: progresso da classificacao", () => {
     expect(c.tarefas).toBe(2);
     fireEvent.click(screen.getByRole("link", { name: "Painel" }));
     await screen.findByRole("heading", { level: 1, name: "Painel" });
-    const antes = { tarefas: c.tarefas, saude: c.saude };
+    const tarefasAoSair = c.tarefas;
     await act(async () => {
       vi.advanceTimersByTime(60_000);
       await esperarRede();
     });
-    expect({ tarefas: c.tarefas, saude: c.saude }).toEqual(antes);
+    // /tarefas e exclusivo da tela Importar: para ao sair; /saude segue ativo na Casca (RF-02).
+    expect(c.tarefas).toBe(tarefasAoSair);
+
+    app.desmontar();
+    const aposDesmontar = { tarefas: c.tarefas, saude: c.saude };
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+      await esperarRede();
+    });
+    expect({ tarefas: c.tarefas, saude: c.saude }).toEqual(aposDesmontar);
   });
 });
 

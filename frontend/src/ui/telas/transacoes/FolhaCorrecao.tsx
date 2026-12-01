@@ -56,8 +56,14 @@ interface Escolha {
   readonly criarRegra: boolean;
 }
 
-function escolhaInicial(t: Transacao): Escolha {
-  return { categoriaId: t.categoria_id ?? t.sugestao_categoria_id ?? undefined, criarRegra: true };
+function escolhaInicial(t: Transacao, categorias: readonly Categoria[] | undefined): Escolha {
+  const candidata = t.categoria_id ?? t.sugestao_categoria_id ?? undefined;
+  const valida =
+    candidata !== undefined &&
+    (categorias === undefined || categorias.some((c) => c.id === candidata))
+      ? candidata
+      : undefined;
+  return { categoriaId: valida, criarRegra: true };
 }
 
 function idFormulario(t: Transacao): string {
@@ -71,16 +77,23 @@ type PropsInternas = PropsFolhaCorrecao & {
 };
 
 export function FolhaCorrecao(props: PropsFolhaCorrecao) {
-  const { aberta, onFechar, transacao, abertura } = props;
+  const { aberta, onFechar, transacao, abertura, categorias } = props;
   // A escolha recomeca a cada abertura (corpo e rodape sao irmaos e leem daqui).
   const [guardada, setGuardada] = useState<{ abertura: number; escolha: Escolha } | null>(null);
   if (transacao === null) {
     return null;
   }
-  const escolha =
+  const base =
     guardada !== null && guardada.abertura === abertura
       ? guardada.escolha
-      : escolhaInicial(transacao);
+      : escolhaInicial(transacao, categorias);
+  // Se as categorias ativas acabaram de carregar e a escolha herdada e inativa, limpa o ID.
+  const escolha =
+    base.categoriaId !== undefined &&
+    categorias !== undefined &&
+    !categorias.some((c) => c.id === base.categoriaId)
+      ? { ...base, categoriaId: undefined }
+      : base;
   const setEscolha = (e: Escolha) => setGuardada({ abertura, escolha: e });
   const internas = { ...props, transacao, escolha, setEscolha };
   const valor = descreverValor(transacao.valor_centavos);

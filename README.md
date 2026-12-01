@@ -561,6 +561,7 @@ frontend/
 │           │   ├── ListaTransacoes.tsx # lista das transações
 │           │   ├── FolhaCorrecao.tsx # corrigir categoria e criar regra
 │           │   ├── useFiltrosDaUrl.ts # filtros guardados na URL
+│           │   ├── useListaTransacoes.ts # consulta paginada mantendo itens anteriores
 │           │   └── Transacoes.module.css
 │           ├── importar/
 │           │   ├── index.tsx         # tela Importar
