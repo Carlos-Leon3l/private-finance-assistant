@@ -1,0 +1,236 @@
+/* Categorias e regras (RF-06). Celular primeiro; so tokens do tema. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.resumo {
+  max-width: var(--largura-leitura);
+  color: var(--cor-texto-suave);
+}
+
+@media (min-width: 768px) {
+  .cabecalho {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+.grupos {
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+/* Estado "so padrao": convite discreto, nao um alerta. */
+.soPadrao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie-2);
+  border-radius: var(--raio-3);
+}
+
+@media (min-width: 768px) {
+  .soPadrao {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.contagem {
+  font-size: var(--texto-md);
+  color: var(--cor-texto-suave);
+}
+
+.descricaoGrupo,
+.nota {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding-block: var(--espaco-3);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+  min-width: 0;
+}
+
+.item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.item:last-child {
+  padding-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  .item {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-4);
+  }
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nome {
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+}
+
+.selos:empty {
+  display: none;
+}
+
+.motivo {
+  max-width: var(--largura-leitura);
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+  margin-inline: calc(var(--espaco-3) * -1);
+}
+
+@media (min-width: 768px) {
+  .acoes {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    margin-inline: 0;
+  }
+}
+
+.acoes > button {
+  padding-inline: var(--espaco-3);
+}
+
+/* Excluir em tom de saida (vermelho do tema), com texto: a cor nao e o unico sinal. */
+.botaoPerigo:not(:disabled) {
+  color: var(--cor-saida);
+}
+
+/* Regras */
+
+.padrao {
+  font-family: var(--fonte-texto);
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.destinoRegra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: var(--texto-sm);
+  min-width: 0;
+}
+
+.seta {
+  color: var(--cor-texto-suave);
+}
+
+.nomeCategoria {
+  overflow-wrap: anywhere;
+}
+
+.itemInativo .nome,
+.itemInativo .padrao {
+  color: var(--cor-texto-suave);
+}
+
+/* Carregando: dimensoes fixas (sem salto de layout). */
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.linhaSkeleton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
+}
+
+/* Folhas */
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.acoesFolha {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+}
+
+.acoesFolha > button {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 768px) {
+  .acoesFolha > button {
+    flex: 0 0 auto;
+  }
+}
