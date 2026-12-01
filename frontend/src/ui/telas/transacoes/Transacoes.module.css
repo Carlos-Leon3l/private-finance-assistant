@@ -1,0 +1,303 @@
+/* Tela Transacoes (RF-04): celular primeiro, mesma linguagem da prancha de estilo. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.resumo {
+  color: var(--cor-texto-suave);
+}
+
+/* Filtros: uma coluna no celular; duas a partir de 560 px; uma linha so no PC largo. */
+
+.filtros {
+  display: grid;
+  gap: var(--espaco-3);
+  align-items: end;
+}
+
+@media (min-width: 560px) {
+  .filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .filtros {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}
+
+.filtroMes,
+.busca {
+  min-width: 0;
+}
+
+.limpar {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Resultado */
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 0;
+}
+
+.contagem {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--cor-superficie-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  overflow: hidden;
+}
+
+.item {
+  /* Lista longa no celular: o navegador pula o trabalho de layout/pintura fora da tela. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+.item + .item {
+  border-top: var(--borda-fina) solid var(--cor-borda);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  width: 100%;
+  min-height: 76px;
+  margin: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duracao-rapida) var(--curva-saida);
+}
+
+.linha:hover {
+  background: var(--cor-superficie-2);
+}
+
+.linha:focus-visible {
+  outline-offset: -2px;
+}
+
+.linhaEsqueleto {
+  cursor: default;
+}
+
+.linhaEsqueleto + .linhaEsqueleto {
+  border-top: var(--borda-fina) solid var(--cor-borda);
+}
+
+.principal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+/* Descricao truncada na tela; o texto inteiro continua no DOM (leitor de tela) e no title. */
+.descricao {
+  overflow: hidden;
+  font-weight: var(--peso-forte);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  min-width: 0;
+}
+
+.data {
+  white-space: nowrap;
+}
+
+.categoria {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--cor-texto);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.valor {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espaco-1);
+  font-family: var(--fonte-numero);
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-numero);
+  white-space: nowrap;
+}
+
+.entrada {
+  color: var(--cor-entrada);
+}
+
+.saida {
+  color: var(--cor-saida);
+}
+
+.neutro {
+  color: var(--cor-texto-suave);
+}
+
+.mais {
+  display: flex;
+  justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .mais > * {
+    width: auto;
+    min-width: 16rem;
+  }
+}
+
+/* Folha de correcao */
+
+.formFolha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.situacao {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.situacao strong {
+  color: var(--cor-texto);
+}
+
+.opcoesEsqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.grupoCategorias,
+.subgrupo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grupoCategorias {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.legenda {
+  margin-bottom: var(--espaco-2);
+  padding: 0;
+  font-weight: var(--peso-forte);
+}
+
+.legendaGrupo {
+  margin-bottom: var(--espaco-1);
+  padding: 0;
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  letter-spacing: var(--tracking-rotulo);
+}
+
+.opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-2);
+  background: var(--cor-superficie-1);
+  cursor: pointer;
+}
+
+.opcao:hover {
+  background: var(--cor-superficie-2);
+}
+
+.opcao:has(input:checked) {
+  border-color: var(--cor-acento);
+  background: var(--cor-superficie-2);
+  font-weight: var(--peso-forte);
+}
+
+.opcao:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.opcao input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--cor-acento);
+}
+
+.atual {
+  margin-left: auto;
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-normal);
+  color: var(--cor-texto-suave);
+}
+
+.regra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}
+
+.dicaRegra {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
