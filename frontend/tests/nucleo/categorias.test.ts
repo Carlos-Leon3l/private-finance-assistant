@@ -14,9 +14,11 @@ import {
   MENSAGEM_NOME_INVALIDO,
   mensagemDeErro,
   pedeDestino,
+  pedeRecarregarCategorias,
   permissoesCategoria,
   rotuloDestino,
   soCategoriasPadrao,
+  todosOsDestinos,
 } from "../../src/nucleo/dominio/categorias";
 
 function cat(id: number, nome: string, extra: Partial<Categoria> = {}): Categoria {
@@ -99,26 +101,36 @@ describe("destinosParaExclusao", () => {
     cat(5, "Investimentos", { tipo: "neutra" }),
   ];
 
-  it("so ativas, do mesmo tipo e diferentes da origem", () => {
+  const ids = (lista: readonly Categoria[]) => lista.map((c) => c.id);
+
+  it("todas as ativas diferentes da origem: mesmo tipo primeiro, outros tipos a parte", () => {
     const r = destinosParaExclusao(todas, { id: 1, tipo: "saida" });
-    expect(r.mesmoTipo).toBe(true);
-    expect(r.opcoes.map((c) => c.id)).toEqual([2]);
+    expect(ids(r.mesmoTipo)).toEqual([2]);
+    expect(ids(r.outrosTipos)).toEqual([4, 5]);
+    expect(ids(todosOsDestinos(r))).toEqual([2, 4, 5]);
   });
 
-  it("sem nenhuma do mesmo tipo, cai para as ativas dos outros tipos (ordem fixa de tipo)", () => {
+  it("sem nenhuma do mesmo tipo: so o grupo de outros tipos (ordem fixa de tipo, depois nome)", () => {
     const r = destinosParaExclusao(todas, { id: 5, tipo: "neutra" });
-    expect(r.mesmoTipo).toBe(false);
-    expect(r.opcoes.map((c) => c.id)).toEqual([1, 2, 4]);
-    expect(rotuloDestino(todas[3] as Categoria, false)).toBe("Salário (Entrada)");
-    expect(rotuloDestino(todas[3] as Categoria, true)).toBe("Salário");
+    expect(r.mesmoTipo).toEqual([]);
+    expect(ids(r.outrosTipos)).toEqual([1, 2, 4]);
+    expect(rotuloDestino(todas[3] as Categoria, true)).toBe("Salário (Entrada)");
+    expect(rotuloDestino(todas[3] as Categoria, false)).toBe("Salário");
   });
 
-  it("nenhuma ativa alem da origem: lista vazia", () => {
+  it("nenhuma ativa alem da origem: listas vazias", () => {
     const r = destinosParaExclusao([cat(1, "Única"), cat(2, "Off", { ativa: false })], {
       id: 1,
       tipo: "saida",
     });
-    expect(r.opcoes).toEqual([]);
+    expect(todosOsDestinos(r)).toEqual([]);
+  });
+
+  it("recarregar a lista depois de destino recusado (422) ou origem sumida (404)", () => {
+    expect(pedeRecarregarCategorias(erro(422, "categoria_invalida"))).toBe(true);
+    expect(pedeRecarregarCategorias(erro(404, "nao_encontrado"))).toBe(true);
+    expect(pedeRecarregarCategorias(erro(422, "categoria_protegida"))).toBe(false);
+    expect(pedeRecarregarCategorias(erro(0, "rede"))).toBe(false);
   });
 });
 

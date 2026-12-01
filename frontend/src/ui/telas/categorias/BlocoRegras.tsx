@@ -9,8 +9,8 @@ import estilos from "./Categorias.module.css";
 export interface PropsBlocoRegras {
   readonly linhas: readonly LinhaRegra[];
   readonly offline: boolean;
-  /** Id da regra com ativar/desativar em envio. */
-  readonly alternando: number | undefined;
+  /** A regra tem ativar/desativar em envio (o botao dela fica ocupado). */
+  readonly ocupada: (id: number) => boolean;
   readonly onAlternar: (r: Regra) => void;
   readonly onExcluir: (r: Regra) => void;
   readonly onIrParaTransacoes: () => void;
@@ -20,7 +20,7 @@ export interface PropsBlocoRegras {
 export function BlocoRegras({
   linhas,
   offline,
-  alternando,
+  ocupada,
   onAlternar,
   onExcluir,
   onIrParaTransacoes,
@@ -62,7 +62,7 @@ export function BlocoRegras({
             <Botao
               variante="fantasma"
               disabled={offline}
-              carregando={alternando === r.id}
+              carregando={ocupada(r.id)}
               aria-label={`${r.ativa ? "Desativar" : "Ativar"} regra ${r.padrao}`}
               onClick={() => onAlternar(r)}
             >

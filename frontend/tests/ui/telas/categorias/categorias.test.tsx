@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -263,18 +263,25 @@ describe("categorias: ativar/desativar e excluir", () => {
     );
   });
 
-  it("em uso (409): abre seletor de destino obrigatorio so com categorias compativeis", async () => {
+  it("em uso (409): seletor de destino obrigatorio com todas as ativas, em 2 grupos", async () => {
     abrir();
     const saidas = await carregada();
     fireEvent.click(botao("Excluir Padaria do Bairro", saidas));
     fireEvent.click(botao("Excluir categoria", screen.getByRole("alertdialog")));
     const folha = await screen.findByRole("dialog", { name: "Excluir “Padaria do Bairro”" });
     const seletor = within(folha).getByLabelText("Mover transações para") as HTMLSelectElement;
-    expect([...seletor.options].map((o) => o.text)).toEqual([
-      "Escolha uma categoria",
-      "Lazer",
-      "Mercado",
-      "Outros",
+    // Ativas e diferentes da propria: mesmo tipo primeiro; outros tipos a parte, com o tipo.
+    const grupos = [...seletor.querySelectorAll("optgroup")].map((g) => [
+      g.label,
+      [...g.querySelectorAll("option")].map((o) => o.text),
+    ]);
+    expect(seletor.options[0]?.text).toBe("Escolha uma categoria");
+    expect(grupos).toEqual([
+      ["Mesmo tipo (Saída)", ["Lazer", "Mercado", "Outros"]],
+      [
+        "Outros tipos",
+        ["Outras Entradas (Entrada)", "Salário e Renda (Entrada)", "Investimentos (Neutra)"],
+      ],
     ]);
     // Sem destino: erro no campo, nada enviado.
     const antes = estado.chamadas.length;
@@ -293,7 +300,7 @@ describe("categorias: ativar/desativar e excluir", () => {
     expect(estado.chamadas).toContain("DELETE /categorias/7?mover_para=1");
   });
 
-  it("destino recusado pela API (422) aparece no campo do seletor", async () => {
+  it("destino recusado pela API (422): erro no campo, lista recarregada e destino some", async () => {
     abrir();
     const saidas = await carregada();
     fireEvent.click(botao("Excluir Padaria do Bairro", saidas));
@@ -309,6 +316,120 @@ describe("categorias: ativar/desativar e excluir", () => {
     });
     fireEvent.click(botao(/Mover e excluir/, folha));
     expect(await within(folha).findByText(/Esse destino não serve/)).toBeTruthy();
+    const seletor = within(folha).getByLabelText("Mover transações para") as HTMLSelectElement;
+    await waitFor(() => expect([...seletor.options].map((o) => o.text)).not.toContain("Mercado"));
+    expect(seletor.value).toBe("");
+  });
+
+  it("origem que sumiu (404) ao mover: mensagem e lista recarregada", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Excluir Padaria do Bairro", saidas));
+    fireEvent.click(botao("Excluir categoria", screen.getByRole("alertdialog")));
+    const folha = await screen.findByRole("dialog", { name: /Excluir “Padaria/ });
+    // Excluida em outra aba.
+    estado.categorias = estado.categorias.filter((c) => c.id !== 7);
+    fireEvent.change(within(folha).getByLabelText("Mover transações para"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(botao(/Mover e excluir/, folha));
+    expect(await within(folha).findByText(/não existe mais/)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(saidas).queryByRole("button", { name: "Excluir Padaria do Bairro" }),
+      ).toBeNull(),
+    );
+  });
+
+  it("foco em 2 passos: Excluir, dialogo, folha mover, Cancelar volta ao Excluir", async () => {
+    abrir();
+    const saidas = await carregada();
+    const excluir = botao("Excluir Padaria do Bairro", saidas);
+    excluir.focus();
+    fireEvent.click(excluir);
+    const dialogo = screen.getByRole("alertdialog");
+    expect(dialogo.contains(document.activeElement)).toBe(true);
+    fireEvent.click(botao("Excluir categoria", dialogo));
+    const folha = await screen.findByRole("dialog", { name: /Excluir “Padaria/ });
+    await waitFor(() => expect(folha.contains(document.activeElement)).toBe(true));
+    fireEvent.click(botao("Cancelar", folha));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(excluir);
+  });
+});
+
+describe("envios: ocupado por linha e cancelamento", () => {
+  it("cada linha fica ocupada sozinha; clique repetido na mesma linha nao reenvia", async () => {
+    abrir();
+    const saidas = await carregada();
+    const soltar = segurarEscritas();
+    fireEvent.click(botao("Desativar Lazer", saidas));
+    await waitFor(() =>
+      expect(botao("Desativar Lazer", saidas).getAttribute("aria-busy")).toBe("true"),
+    );
+    fireEvent.click(botao("Desativar Lazer", saidas));
+    // Outra linha segue livre e ganha o proprio indicador.
+    expect(botao("Desativar Mercado", saidas).getAttribute("aria-busy")).toBeNull();
+    fireEvent.click(botao("Desativar Mercado", saidas));
+    await waitFor(() =>
+      expect(botao("Desativar Mercado", saidas).getAttribute("aria-busy")).toBe("true"),
+    );
+    const regra = botao(/Desativar regra padaria/);
+    fireEvent.click(regra);
+    await waitFor(() => expect(regra.getAttribute("aria-busy")).toBe("true"));
+    fireEvent.click(regra);
+    soltar();
+    expect(await screen.findByText("Categoria “Lazer” desativada.")).toBeTruthy();
+    expect(await screen.findByText("Categoria “Mercado” desativada.")).toBeTruthy();
+    expect(await screen.findByText("Regra desativada.")).toBeTruthy();
+    expect(estado.chamadas.filter((c) => c === "PATCH /categorias/2")).toHaveLength(1);
+    expect(estado.chamadas.filter((c) => c === "PATCH /regras/11")).toHaveLength(1);
+  });
+
+  it("sair da tela durante o envio cancela e mesmo assim invalida painel e transacoes", async () => {
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, retryDelay: 0, staleTime: Number.POSITIVE_INFINITY },
+      },
+    });
+    qc.setQueryData(chaves.resumo("2026-11"), { falso: true });
+    qc.setQueryData(chaves.transacoes({ mes: "2026-11" }), { falso: true });
+    abrir({ consultas: qc });
+    const saidas = await carregada();
+    const soltar = segurarEscritas();
+    fireEvent.click(botao("Desativar Lazer", saidas));
+    await waitFor(() => expect(estado.chamadas).toContain("PATCH /categorias/2"));
+    cleanup();
+    await waitFor(() =>
+      expect(qc.getQueryState(chaves.resumo("2026-11"))?.isInvalidated).toBe(true),
+    );
+    expect(qc.getQueryState(chaves.transacoes({ mes: "2026-11" }))?.isInvalidated).toBe(true);
+    soltar();
+  });
+
+  it("Cancelar na folha durante o envio cancela de verdade (sem toast) e invalida", async () => {
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, retryDelay: 0, staleTime: Number.POSITIVE_INFINITY },
+      },
+    });
+    qc.setQueryData(chaves.resumo("2026-11"), { falso: true });
+    abrir({ consultas: qc });
+    await carregada();
+    fireEvent.click(botao("Nova categoria"));
+    const folha = screen.getByRole("dialog", { name: "Nova categoria" });
+    fireEvent.change(within(folha).getByLabelText("Nome"), { target: { value: "Pet" } });
+    const soltar = segurarEscritas();
+    fireEvent.click(botao(/Criar categoria/, folha));
+    await waitFor(() => expect(estado.chamadas).toContain("POST /categorias"));
+    fireEvent.click(botao("Cancelar", folha));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(qc.getQueryState(chaves.resumo("2026-11"))?.isInvalidated).toBe(true),
+    );
+    soltar();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Categoria “Pet” criada.")).toBeNull();
   });
 });
 

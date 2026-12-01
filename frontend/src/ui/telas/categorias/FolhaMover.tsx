@@ -1,20 +1,20 @@
-import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Categoria } from "../../../nucleo";
 import {
   destinosParaExclusao,
   erroDoCampoDestino,
   MENSAGEM_DESTINO_OBRIGATORIO,
   mensagemDeErro,
-  ROTULOS_TIPO_SINGULAR,
-  rotuloDestino,
+  pedeRecarregarCategorias,
+  todosOsDestinos,
 } from "../../../nucleo/dominio/categorias";
 import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
-import { Seletor } from "../../componentes/Campo";
 import { Folha } from "../../componentes/Folha";
 import { useExcluirCategoria } from "../../hooks";
-import { comoErro, foiCancelado } from "./apoio";
+import type { Envio, Envios } from "./apoio";
 import estilos from "./Categorias.module.css";
+import { SeletorDestino } from "./SeletorDestino";
 
 export interface PropsFolhaMover {
   readonly aberta: boolean;
@@ -23,21 +23,25 @@ export interface PropsFolhaMover {
   /** Todas as categorias (inclusive inativas): o dominio filtra os destinos validos. */
   readonly categorias: readonly Categoria[];
   readonly offline: boolean;
-  readonly obterSinal: () => AbortSignal;
+  readonly envios: Envios;
+  /** Recarrega as categorias (a lista ficou velha: destino recusado ou origem sumiu). */
+  readonly onRecarregar: () => void;
   readonly onFechar: () => void;
   readonly onConcluir: (mensagem: string) => void;
 }
 
 /**
  * Excluir categoria EM USO (a API respondeu 409 `categoria_em_uso`): o destino e
- * obrigatorio. So aparecem categorias ativas e diferentes da origem (mesmo tipo primeiro).
+ * obrigatorio. Aparecem todas as ativas diferentes da origem: mesmo tipo primeiro, outros
+ * tipos num grupo separado.
  */
 export function FolhaMover({
   aberta,
   categoria,
   categorias,
   offline,
-  obterSinal,
+  envios,
+  onRecarregar,
   onFechar,
   onConcluir,
 }: PropsFolhaMover) {
@@ -48,13 +52,22 @@ export function FolhaMover({
   const [erroGeral, setErroGeral] = useState<string | undefined>(undefined);
   const enviando = excluir.isPending;
 
-  const { opcoes, mesmoTipo } = useMemo(
+  const envio = useRef<Envio | null>(null);
+  const destinos = useMemo(
     () =>
       categoria === null
-        ? { opcoes: [], mesmoTipo: true }
+        ? { mesmoTipo: [], outrosTipos: [] }
         : destinosParaExclusao(categorias, categoria),
     [categorias, categoria],
   );
+  const opcoes = useMemo(() => todosOsDestinos(destinos), [destinos]);
+
+  // A lista recarregou e o destino escolhido nao vale mais (ex.: desativado): limpa a escolha.
+  useEffect(() => {
+    if (destino !== "" && !opcoes.some((c) => String(c.id) === destino)) {
+      setDestino("");
+    }
+  }, [destino, opcoes]);
 
   const { reset: limpar } = excluir;
   useEffect(() => {
@@ -78,30 +91,36 @@ export function FolhaMover({
     }
     setErroDestino(undefined);
     setErroGeral(undefined);
-    excluir.mutate(
-      { categoriaId: categoria.id, moverPara: alvo.id, signal: obterSinal() },
-      {
-        onSuccess: () =>
+    const atual = envios.novoEnvio();
+    envio.current = atual;
+    excluir
+      .mutateAsync({ categoriaId: categoria.id, moverPara: alvo.id, signal: atual.signal })
+      .then(
+        () =>
           onConcluir(
             `Categoria “${categoria.nome}” excluída; transações e regras foram para “${alvo.nome}”.`,
           ),
-        onError: (erro) => {
-          const e = comoErro(erro);
-          if (foiCancelado(e)) {
+        (erro: unknown) => {
+          const e = envios.tratarFalha(erro, "excluir_categoria");
+          if (e === null) {
             return;
           }
           const doCampo = erroDoCampoDestino(e);
           setErroDestino(doCampo);
           setErroGeral(doCampo === undefined ? mensagemDeErro(e) : undefined);
+          if (pedeRecarregarCategorias(e)) {
+            onRecarregar();
+          }
         },
-      },
-    );
+      );
   };
 
+  /** Fechar/Cancelar durante o envio CANCELA o envio de verdade (abort). */
   const fechar = () => {
-    if (!enviando) {
-      onFechar();
+    if (enviando) {
+      envio.current?.cancelar();
     }
+    onFechar();
   };
 
   const semDestino = opcoes.length === 0;
@@ -138,21 +157,15 @@ export function FolhaMover({
             tente de novo.
           </Aviso>
         ) : (
-          <Seletor
+          <SeletorDestino
             rotulo="Mover transações para"
             name="mover_para"
             value={destino}
             required
             aria-required="true"
-            opcoes={[
-              { valor: "", rotulo: "Escolha uma categoria" },
-              ...opcoes.map((c) => ({ valor: String(c.id), rotulo: rotuloDestino(c, mesmoTipo) })),
-            ]}
-            dica={
-              mesmoTipo && categoria !== null
-                ? `Só categorias ativas do tipo ${ROTULOS_TIPO_SINGULAR[categoria.tipo].toLowerCase()}.`
-                : "Não há outra categoria ativa do mesmo tipo: confira o tipo do destino."
-            }
+            origem={categoria ?? { tipo: "saida" }}
+            destinos={destinos}
+            dica="Só categorias ativas. As do mesmo tipo vêm primeiro; as de outros tipos mostram o tipo."
             erro={erroDestino}
             onChange={(e) => {
               setDestino(e.target.value);

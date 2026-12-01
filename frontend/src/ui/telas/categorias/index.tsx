@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import type { Categoria, Regra } from "../../../nucleo";
+import type { Categoria, Mutacao, Regra } from "../../../nucleo";
 import { linhasDeRegras, mensagemDeErro, pedeDestino } from "../../../nucleo/dominio/categorias";
 import { useAvisos } from "../../app/avisos";
 import { useOffline } from "../../app/online";
@@ -24,7 +24,7 @@ import {
   useExcluirRegra,
   useRegras,
 } from "../../hooks";
-import { comoErro, foiCancelado, useSinalDaTela, useUltimoNaoNulo } from "./apoio";
+import { comoErro, useEnvios, useOcupados, useUltimoNaoNulo } from "./apoio";
 import { BlocoCategorias } from "./BlocoCategorias";
 import { BlocoRegras } from "./BlocoRegras";
 import estilos from "./Categorias.module.css";
@@ -53,7 +53,7 @@ export default function Categorias() {
   const offline = useOffline();
   const navegar = useNavigate();
   const { mostrar } = useAvisos();
-  const obterSinal = useSinalDaTela();
+  const envios = useEnvios();
   const categorias = useCategorias(true);
   const regras = useRegras();
 
@@ -61,6 +61,9 @@ export default function Categorias() {
   const excluirCategoria = useExcluirCategoria();
   const alternarRegra = useAtualizarRegra();
   const excluirRegra = useExcluirRegra();
+  // Cada linha fica ocupada sozinha enquanto o envio dela anda; as outras seguem livres.
+  const categoriasOcupadas = useOcupados();
+  const regrasOcupadas = useOcupados();
 
   const [edicao, setEdicao] = useState<Edicao>({ modo: "criar" });
   const [folhaAberta, setFolhaAberta] = useState(false);
@@ -78,9 +81,10 @@ export default function Categorias() {
     [regras.data, categorias.data],
   );
 
-  const falhou = (erro: unknown) => {
-    const e = comoErro(erro);
-    if (foiCancelado(e)) {
+  /** Erro de uma acao: cancelado so invalida (em `tratarFalha`); os demais viram toast. */
+  const falhou = (erro: unknown, gatilho: Mutacao) => {
+    const e = envios.tratarFalha(erro, gatilho);
+    if (e === null) {
       return;
     }
     mostrar(mensagemDeErro(e), "erro");
@@ -97,17 +101,20 @@ export default function Categorias() {
   };
 
   const aoAlternarCategoria = (c: Categoria) => {
-    if (alternarCategoria.isPending || offline) {
+    if (offline || !categoriasOcupadas.marcar(c.id)) {
       return;
     }
-    alternarCategoria.mutate(
-      { categoriaId: c.id, entrada: { ativa: !c.ativa }, signal: obterSinal() },
-      {
-        onSuccess: (nova) =>
-          mostrar(`Categoria “${nova.nome}” ${nova.ativa ? "ativada" : "desativada"}.`),
-        onError: falhou,
-      },
-    );
+    alternarCategoria
+      .mutateAsync({
+        categoriaId: c.id,
+        entrada: { ativa: !c.ativa },
+        signal: envios.novoEnvio().signal,
+      })
+      .then(
+        (nova) => mostrar(`Categoria “${nova.nome}” ${nova.ativa ? "ativada" : "desativada"}.`),
+        (erro: unknown) => falhou(erro, "atualizar_categoria"),
+      )
+      .finally(() => categoriasOcupadas.soltar(c.id));
   };
 
   const confirmarExclusao = () => {
@@ -115,37 +122,34 @@ export default function Categorias() {
     if (c === null || excluirCategoria.isPending || offline) {
       return;
     }
-    excluirCategoria.mutate(
-      { categoriaId: c.id, signal: obterSinal() },
-      {
-        onSuccess: () => {
-          setAExcluir(null);
-          mostrar(`Categoria “${c.nome}” excluída.`);
-        },
-        onError: (erro) => {
-          setAExcluir(null);
-          if (pedeDestino(comoErro(erro))) {
-            // Em uso: escolher o destino passa a ser obrigatorio.
-            setAMover(c);
-          } else {
-            falhou(erro);
-          }
-        },
+    excluirCategoria.mutateAsync({ categoriaId: c.id, signal: envios.novoEnvio().signal }).then(
+      () => {
+        setAExcluir(null);
+        mostrar(`Categoria “${c.nome}” excluída.`);
+      },
+      (erro: unknown) => {
+        setAExcluir(null);
+        if (pedeDestino(comoErro(erro))) {
+          // Em uso: escolher o destino passa a ser obrigatorio.
+          setAMover(c);
+        } else {
+          falhou(erro, "excluir_categoria");
+        }
       },
     );
   };
 
   const aoAlternarRegra = (r: Regra) => {
-    if (alternarRegra.isPending || offline) {
+    if (offline || !regrasOcupadas.marcar(r.id)) {
       return;
     }
-    alternarRegra.mutate(
-      { regraId: r.id, ativa: !r.ativa, signal: obterSinal() },
-      {
-        onSuccess: (nova) => mostrar(`Regra ${nova.ativa ? "ativada" : "desativada"}.`),
-        onError: falhou,
-      },
-    );
+    alternarRegra
+      .mutateAsync({ regraId: r.id, ativa: !r.ativa, signal: envios.novoEnvio().signal })
+      .then(
+        (nova) => mostrar(`Regra ${nova.ativa ? "ativada" : "desativada"}.`),
+        (erro: unknown) => falhou(erro, "atualizar_regra"),
+      )
+      .finally(() => regrasOcupadas.soltar(r.id));
   };
 
   const confirmarExclusaoRegra = () => {
@@ -153,17 +157,14 @@ export default function Categorias() {
     if (r === null || excluirRegra.isPending || offline) {
       return;
     }
-    excluirRegra.mutate(
-      { regraId: r.id, signal: obterSinal() },
-      {
-        onSuccess: () => {
-          setRegraAExcluir(null);
-          mostrar("Regra excluída.");
-        },
-        onError: (erro) => {
-          setRegraAExcluir(null);
-          falhou(erro);
-        },
+    excluirRegra.mutateAsync({ regraId: r.id, signal: envios.novoEnvio().signal }).then(
+      () => {
+        setRegraAExcluir(null);
+        mostrar("Regra excluída.");
+      },
+      (erro: unknown) => {
+        setRegraAExcluir(null);
+        falhou(erro, "excluir_regra");
       },
     );
   };
@@ -207,9 +208,7 @@ export default function Categorias() {
           <BlocoCategorias
             categorias={lista}
             offline={offline}
-            alternando={
-              alternarCategoria.isPending ? alternarCategoria.variables?.categoriaId : undefined
-            }
+            ocupada={categoriasOcupadas.tem}
             onCriar={abrirCriacao}
             onRenomear={(c) => {
               setEdicao({ modo: "renomear", categoria: c });
@@ -240,7 +239,7 @@ export default function Categorias() {
           <BlocoRegras
             linhas={linhas}
             offline={offline}
-            alternando={alternarRegra.isPending ? alternarRegra.variables?.regraId : undefined}
+            ocupada={regrasOcupadas.tem}
             onAlternar={aoAlternarRegra}
             onExcluir={setRegraAExcluir}
             onIrParaTransacoes={() =>
@@ -254,7 +253,7 @@ export default function Categorias() {
         aberta={folhaAberta}
         edicao={edicao}
         offline={offline}
-        obterSinal={obterSinal}
+        envios={envios}
         onFechar={() => setFolhaAberta(false)}
         onConcluir={(mensagem) => {
           setFolhaAberta(false);
@@ -267,7 +266,8 @@ export default function Categorias() {
         categoria={movendoVisivel}
         categorias={lista}
         offline={offline}
-        obterSinal={obterSinal}
+        envios={envios}
+        onRecarregar={() => void categorias.refetch()}
         onFechar={() => setAMover(null)}
         onConcluir={(mensagem) => {
           setAMover(null);

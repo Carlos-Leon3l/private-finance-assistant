@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { Categoria } from "../../../nucleo";
 import {
   DESCRICOES_TIPO,
@@ -15,7 +15,7 @@ import { Botao } from "../../componentes/Botao";
 import { Campo, Seletor } from "../../componentes/Campo";
 import { Folha } from "../../componentes/Folha";
 import { useAtualizarCategoria, useCriarCategoria } from "../../hooks";
-import { comoErro, foiCancelado } from "./apoio";
+import type { Envio, Envios } from "./apoio";
 import estilos from "./Categorias.module.css";
 
 export type Edicao =
@@ -26,7 +26,7 @@ export interface PropsFolhaCategoria {
   readonly aberta: boolean;
   readonly edicao: Edicao;
   readonly offline: boolean;
-  readonly obterSinal: () => AbortSignal;
+  readonly envios: Envios;
   readonly onFechar: () => void;
   /** Sucesso: a tela fecha a folha e mostra o toast com esta mensagem. */
   readonly onConcluir: (mensagem: string) => void;
@@ -39,7 +39,7 @@ export function FolhaCategoria({
   aberta,
   edicao,
   offline,
-  obterSinal,
+  envios,
   onFechar,
   onConcluir,
 }: PropsFolhaCategoria) {
@@ -67,9 +67,14 @@ export function FolhaCategoria({
     }
   }, [aberta, renomeando, limparCriar, limparAtualizar]);
 
+  const envio = useRef<Envio | null>(null);
+
   const falhou = (erro: unknown) => {
-    const e = comoErro(erro);
-    if (foiCancelado(e)) {
+    const e = envios.tratarFalha(
+      erro,
+      renomeando === undefined ? "criar_categoria" : "atualizar_categoria",
+    );
+    if (e === null) {
       return;
     }
     const doCampo = erroDoCampoNome(e);
@@ -84,30 +89,26 @@ export function FolhaCategoria({
     }
     setErroNome(undefined);
     setErroGeral(undefined);
-    const signal = obterSinal();
+    const atual = envios.novoEnvio();
+    envio.current = atual;
+    const { signal } = atual;
     if (renomeando === undefined) {
-      criar.mutate(
-        { entrada: { nome, tipo }, signal },
-        {
-          onSuccess: (c) => onConcluir(`Categoria “${c.nome}” criada.`),
-          onError: falhou,
-        },
-      );
+      criar
+        .mutateAsync({ entrada: { nome, tipo }, signal })
+        .then((c) => onConcluir(`Categoria “${c.nome}” criada.`), falhou);
     } else {
-      atualizar.mutate(
-        { categoriaId: renomeando.id, entrada: { nome }, signal },
-        {
-          onSuccess: (c) => onConcluir(`Categoria renomeada para “${c.nome}”.`),
-          onError: falhou,
-        },
-      );
+      atualizar
+        .mutateAsync({ categoriaId: renomeando.id, entrada: { nome }, signal })
+        .then((c) => onConcluir(`Categoria renomeada para “${c.nome}”.`), falhou);
     }
   };
 
+  /** Fechar/Cancelar durante o envio CANCELA o envio de verdade (abort). */
   const fechar = () => {
-    if (!enviando) {
-      onFechar();
+    if (enviando) {
+      envio.current?.cancelar();
     }
+    onFechar();
   };
 
   return (

@@ -21,8 +21,8 @@ export interface AcoesCategoria {
 export interface PropsBlocoCategorias extends AcoesCategoria {
   readonly categorias: readonly Categoria[];
   readonly offline: boolean;
-  /** Id da categoria com ativar/desativar em envio (o botao dela fica ocupado). */
-  readonly alternando: number | undefined;
+  /** A linha tem ativar/desativar em envio (o botao dela fica ocupado). */
+  readonly ocupada: (id: number) => boolean;
 }
 
 function LinhaCategoria({
@@ -107,7 +107,7 @@ function LinhaCategoria({
 export function BlocoCategorias({
   categorias,
   offline,
-  alternando,
+  ocupada,
   onCriar,
   ...acoes
 }: PropsBlocoCategorias) {
@@ -157,7 +157,7 @@ export function BlocoCategorias({
                     key={c.id}
                     categoria={c}
                     offline={offline}
-                    alternando={alternando === c.id}
+                    alternando={ocupada(c.id)}
                     {...acoes}
                   />
                 ))}

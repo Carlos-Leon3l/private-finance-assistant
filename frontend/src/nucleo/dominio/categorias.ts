@@ -93,38 +93,49 @@ export function permissoesCategoria(categoria: Pick<Categoria, "protegida">): Pe
 }
 
 export interface DestinosExclusao {
-  /** Categorias que podem receber as transacoes (ativas, diferentes da origem). */
-  readonly opcoes: readonly Categoria[];
-  /** `false` quando nao ha nenhuma do mesmo tipo e a lista caiu para os outros tipos. */
-  readonly mesmoTipo: boolean;
+  /** Ativas do MESMO tipo da origem (a escolha natural), por nome. */
+  readonly mesmoTipo: readonly Categoria[];
+  /** Ativas dos OUTROS tipos (o backend aceita), por tipo e nome; vao num grupo separado. */
+  readonly outrosTipos: readonly Categoria[];
 }
 
 /**
- * Destinos para `mover_para`: o backend exige categoria ATIVA e DIFERENTE da origem.
- * Compativel = mesmo tipo (saida continua saida). Se nao houver nenhuma do mesmo tipo,
- * oferece as ativas dos outros tipos e avisa (`mesmoTipo: false`).
+ * Destinos para `mover_para`: o backend aceita qualquer categoria ATIVA e DIFERENTE da
+ * origem. Todas aparecem: as do mesmo tipo primeiro, as de outros tipos num grupo a parte.
  */
 export function destinosParaExclusao(
   categorias: readonly Categoria[],
   origem: Pick<Categoria, "id" | "tipo">,
 ): DestinosExclusao {
   const validas = categorias.filter((c) => c.ativa && c.id !== origem.id);
-  const doMesmoTipo = validas.filter((c) => c.tipo === origem.tipo).sort(compararCategorias);
-  if (doMesmoTipo.length > 0 || validas.length === 0) {
-    return { opcoes: doMesmoTipo, mesmoTipo: true };
-  }
-  const outras = [...validas].sort(
-    (a, b) =>
-      TIPOS_CATEGORIA.indexOf(a.tipo) - TIPOS_CATEGORIA.indexOf(b.tipo) || compararCategorias(a, b),
-  );
-  return { opcoes: outras, mesmoTipo: false };
+  return {
+    mesmoTipo: validas.filter((c) => c.tipo === origem.tipo).sort(compararCategorias),
+    outrosTipos: validas
+      .filter((c) => c.tipo !== origem.tipo)
+      .sort(
+        (a, b) =>
+          TIPOS_CATEGORIA.indexOf(a.tipo) - TIPOS_CATEGORIA.indexOf(b.tipo) ||
+          compararCategorias(a, b),
+      ),
+  };
 }
 
-/** Rotulo do destino no seletor: com o tipo quando a lista mistura tipos. */
-export function rotuloDestino(categoria: Categoria, mesmoTipo: boolean): string {
-  return mesmoTipo
-    ? categoria.nome
-    : `${categoria.nome} (${ROTULOS_TIPO_SINGULAR[categoria.tipo]})`;
+/** Todos os destinos validos, na ordem do seletor. */
+export function todosOsDestinos(destinos: DestinosExclusao): Categoria[] {
+  return [...destinos.mesmoTipo, ...destinos.outrosTipos];
+}
+
+/** Rotulo do destino no seletor: com o tipo quando ele e de outro tipo. */
+export function rotuloDestino(categoria: Categoria, comTipo: boolean): string {
+  return comTipo ? `${categoria.nome} (${ROTULOS_TIPO_SINGULAR[categoria.tipo]})` : categoria.nome;
+}
+
+/**
+ * Depois deste erro a lista de categorias esta velha e precisa ser recarregada:
+ * destino recusado (422, ex.: desativado em outra aba) ou origem que sumiu (404).
+ */
+export function pedeRecarregarCategorias(erro: ErroComCodigo): boolean {
+  return erro.status === 404 || (erro.status === 422 && erro.codigo === "categoria_invalida");
 }
 
 // ------------------------------------------------------------------- regras
