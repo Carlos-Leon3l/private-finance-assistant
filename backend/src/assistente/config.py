@@ -3,6 +3,11 @@
 Todos os caminhos padrao sao relativos ao diretorio de trabalho; nenhum caminho
 absoluto e embutido no codigo. O host padrao e `127.0.0.1` (apenas local).
 `ASSISTENTE_FRONTEND_DIR` nao tem padrao: ausente -> a API nao serve o site.
+
+IA: `ASSISTENTE_IA_CHAVE` (opcional) e a chave de API de um servico OpenAI-compativel
+(ex.: IA de assinatura na nuvem); fica fora do `repr` e nunca e registrada em log.
+`ASSISTENTE_IA_PREFILL=0` desliga o prefill `<think></think>` (especifico do Qwen local),
+que servicos na nuvem podem rejeitar.
 """
 
 import os
@@ -28,6 +33,8 @@ class Config:
     porta: int
     segredo: str | None = field(default=None, repr=False)
     frontend_dir: Path | None = None
+    ia_chave: str | None = field(default=None, repr=False)
+    ia_prefill: bool = True
 
 
 def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
@@ -48,11 +55,21 @@ def _ler_porta(env: Mapping[str, str]) -> int:
     return porta
 
 
+_FALSOS = frozenset({"0", "false", "nao", "não", "off", "no"})
+
+
+def _ler_bool(env: Mapping[str, str], nome: str, padrao: bool) -> bool:
+    bruto = env.get(nome, "").strip().lower()
+    if not bruto:
+        return padrao
+    return bruto not in _FALSOS
+
+
 def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
     """Monta a `Config` a partir de `env` (por padrao, `os.environ`).
 
     Variaveis ausentes ou vazias usam o padrao seguro. `ASSISTENTE_SEGREDO`
-    e `ASSISTENTE_FRONTEND_DIR` sao opcionais (None quando ausentes).
+    `ASSISTENTE_FRONTEND_DIR` e `ASSISTENTE_IA_CHAVE` sao opcionais (None quando ausentes).
     """
     segredo = env.get("ASSISTENTE_SEGREDO", "").strip() or None
     frontend = env.get("ASSISTENTE_FRONTEND_DIR", "").strip()
@@ -65,4 +82,6 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
         porta=_ler_porta(env),
         segredo=segredo,
         frontend_dir=Path(frontend) if frontend else None,
+        ia_chave=env.get("ASSISTENTE_IA_CHAVE", "").strip() or None,
+        ia_prefill=_ler_bool(env, "ASSISTENTE_IA_PREFILL", True),
     )

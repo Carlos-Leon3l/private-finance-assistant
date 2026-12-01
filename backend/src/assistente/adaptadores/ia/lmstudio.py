@@ -1,7 +1,15 @@
-"""Adaptador da IA local via servidor OpenAI-compativel do LM Studio (RF-05.2, RNF-04).
+"""Adaptador da IA via servidor OpenAI-compativel: LM Studio local (RF-05.2, RNF-04).
 
 Privacidade (RNF-01): nunca registra descricoes nem a resposta crua da IA; os logs
 trazem so contagens e duracoes, e os erros so o codigo sanitizado.
+
+Servicos de assinatura (nuvem): `chave` (ASSISTENTE_IA_CHAVE) e enviada como
+`Authorization: Bearer <chave>` no `/chat/completions` e no `/models`; ela nunca vai
+para logs, `repr` ou mensagens de erro. Com IA na nuvem as descricoes saem do PC.
+
+Prefill: por padrao a ultima mensagem e do assistente com `<think></think>` ja fechado,
+truque especifico do Qwen local. Servicos na nuvem podem rejeitar uma mensagem final de
+assistant; use `prefill=False` (ASSISTENTE_IA_PREFILL=0) para nao envia-la.
 """
 
 import json
@@ -16,7 +24,7 @@ import httpx
 from assistente.dominio.transacao import Sinal
 from assistente.portas.ia import ErroIA, ItemClassificacao, RespostaItem
 
-__all__ = ["ClassificadorLMStudio"]
+__all__ = ["ClassificadorLMStudio", "ClassificadorOpenAICompativel"]
 
 _log = logging.getLogger(__name__)
 
@@ -48,12 +56,21 @@ class ClassificadorLMStudio:
         modelo: str,
         timeout: float = 60.0,
         cliente: httpx.Client | None = None,
+        *,
+        chave: str | None = None,
+        prefill: bool = True,
     ) -> None:
         self._url = url.rstrip("/")
         self._modelo = modelo
         self._timeout = timeout
+        self._prefill = prefill
+        chave = (chave or "").strip()
+        self._cabecalhos = {"Authorization": f"Bearer {chave}"} if chave else {}
         self._proprio = cliente is None
         self._cliente = cliente if cliente is not None else httpx.Client()
+
+    def __repr__(self) -> str:  # sem a chave
+        return f"{type(self).__name__}(url={self._url!r}, modelo={self._modelo!r})"
 
     def close(self) -> None:
         if self._proprio:
@@ -67,7 +84,9 @@ class ClassificadorLMStudio:
 
     def esta_online(self) -> bool:
         try:
-            resposta = self._cliente.get(f"{self._url}/models", timeout=_TIMEOUT_ONLINE)
+            resposta = self._cliente.get(
+                f"{self._url}/models", headers=self._cabecalhos, timeout=_TIMEOUT_ONLINE
+            )
         except httpx.HTTPError:
             return False
         return resposta.is_success
@@ -81,7 +100,8 @@ class ClassificadorLMStudio:
             return []
         inicio = time.perf_counter()
         try:
-            conteudo = self._chamar(montar_corpo(self._modelo, itens, categorias_por_sinal))
+            corpo = montar_corpo(self._modelo, itens, categorias_por_sinal, prefill=self._prefill)
+            conteudo = self._chamar(corpo)
             respostas = interpretar_resposta(conteudo, {item.id for item in itens})
         except ErroIA as erro:
             _log.warning(
@@ -102,7 +122,10 @@ class ClassificadorLMStudio:
     def _chamar(self, corpo: dict[str, Any]) -> str:
         try:
             resposta = self._cliente.post(
-                f"{self._url}/chat/completions", json=corpo, timeout=self._timeout
+                f"{self._url}/chat/completions",
+                json=corpo,
+                headers=self._cabecalhos,
+                timeout=self._timeout,
             )
         except httpx.TimeoutException:
             raise ErroIA("timeout") from None
@@ -117,12 +140,18 @@ class ClassificadorLMStudio:
         return _extrair_conteudo(dados)
 
 
+# Nome generico: o adaptador serve a qualquer servidor OpenAI-compativel.
+ClassificadorOpenAICompativel = ClassificadorLMStudio
+
+
 def montar_corpo(
     modelo: str,
     itens: Sequence[ItemClassificacao],
     categorias_por_sinal: Mapping[Sinal, Sequence[str]],
+    *,
+    prefill: bool = True,
 ) -> dict[str, Any]:
-    """Corpo do `/chat/completions`: temperatura 0, prefill sem pensamento e tokens p/ o lote."""
+    """Corpo do `/chat/completions`: temperatura 0, prefill opcional e tokens p/ o lote."""
     linhas: list[str] = []
     sinais = sorted({item.sinal for item in itens}, key=list(Sinal).index)
     for sinal in sinais:
@@ -133,16 +162,18 @@ def montar_corpo(
     for item in itens:
         descricao = " ".join(item.descricao.split())
         linhas.append(f"{item.id} | {_ROTULO_SINAL[item.sinal]} | {descricao}")
+    mensagens = [
+        {"role": "system", "content": PROMPT_SISTEMA},
+        {"role": "user", "content": "\n".join(linhas)},
+    ]
+    if prefill:
+        mensagens.append({"role": "assistant", "content": PREFILL_SEM_PENSAMENTO})
     return {
         "model": modelo,
         "temperature": 0,
         "max_tokens": _TOKENS_BASE + _TOKENS_POR_ITEM * len(itens),
         "stream": False,
-        "messages": [
-            {"role": "system", "content": PROMPT_SISTEMA},
-            {"role": "user", "content": "\n".join(linhas)},
-            {"role": "assistant", "content": PREFILL_SEM_PENSAMENTO},
-        ],
+        "messages": mensagens,
     }
 
 

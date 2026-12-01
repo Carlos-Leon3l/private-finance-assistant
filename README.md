@@ -697,6 +697,8 @@ Tudo por variáveis de ambiente (nenhum caminho fixo no código):
 | `ASSISTENTE_FRONTEND_DIR` | *(vazio)* | pasta do site compilado; vazio = API sem site |
 | `ASSISTENTE_IA_URL` | `http://localhost:1235/v1` | servidor de IA no formato da API da OpenAI |
 | `ASSISTENTE_IA_MODELO` | `qwen/qwen3.5-9b` | modelo a usar |
+| `ASSISTENTE_IA_CHAVE` | *(opcional)* | chave de API de uma IA de assinatura; nunca aparece em logs |
+| `ASSISTENTE_IA_PREFILL` | `1` | `0` desliga o prefill `<think></think>` (só útil para o Qwen local) |
 | `ASSISTENTE_HOST` | `127.0.0.1` | interface da API (mantenha local) |
 | `ASSISTENTE_PORTA` | `8000` | porta da API |
 | `ASSISTENTE_SEGREDO` | *(opcional)* | segredo local; sem ele, um é gerado ao lado do banco |
@@ -712,8 +714,11 @@ O projeto foi pensado para uma **IA local** — é o padrão recomendado, com pr
   e `GET {ASSISTENTE_IA_URL}/models` para saber se a IA está online). Basta mudar
   `ASSISTENTE_IA_URL` e `ASSISTENTE_IA_MODELO` para usar outro servidor ou modelo compatível
   (testado com o LM Studio; outros servidores no formato OpenAI devem funcionar da mesma forma).
-- **Suporte a chave de API: em breve.** Hoje o adaptador não envia o cabeçalho `Authorization`, então
-  serviços na nuvem que exigem chave dependem de um pequeno ajuste já planejado.
+- **IA de assinatura (chave de API):** defina `ASSISTENTE_IA_URL` (endereço do serviço, terminando em
+  `/v1`), `ASSISTENTE_IA_MODELO`, `ASSISTENTE_IA_CHAVE` (enviada como `Authorization: Bearer ...`; nunca
+  registrada em logs nem em erros) e `ASSISTENTE_IA_PREFILL=0` (serviços na nuvem costumam rejeitar o
+  truque `<think></think>` usado com o Qwen local). Faça isso nas variáveis de ambiente/no seu `.bat`,
+  nunca em arquivos versionados.
 - **Atenção:** com uma IA na nuvem, as **descrições das transações** (e o sinal entrada/saída) saem do
   seu computador e vão para esse serviço, junto com os nomes das suas categorias. Valores, saldos e
   números de conta não são enviados. A escolha é de quem usa.

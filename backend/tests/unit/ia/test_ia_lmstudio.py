@@ -262,3 +262,76 @@ def test_item_malformado_e_descartado_sem_crash(entrada):
     from assistente.adaptadores.ia.lmstudio import _converter_item
 
     assert _converter_item(entrada) is None
+
+
+CHAVE = "sk-CHAVE_FALSA_NAO_LOGAR_123"
+
+
+def _com_chave(handler, chave: str | None = CHAVE, prefill: bool = True):
+    pedidos: list[httpx.Request] = []
+
+    def registrar(request: httpx.Request) -> httpx.Response:
+        pedidos.append(request)
+        return handler(request)
+
+    cliente = httpx.Client(transport=httpx.MockTransport(registrar))
+    ia = ClassificadorLMStudio(URL, "m", cliente=cliente, chave=chave, prefill=prefill)
+    return ia, pedidos
+
+
+def test_chave_enviada_como_bearer_no_chat_e_no_models():
+    ia, pedidos = _com_chave(
+        lambda r: httpx.Response(200, json=_resposta_chat('[{"id": 11, "categoria": "M"}]'))
+    )
+    ia.classificar(ITENS, CATEGORIAS)
+    ia.esta_online()
+    assert [p.url.path for p in pedidos] == ["/v1/chat/completions", "/v1/models"]
+    assert all(p.headers["authorization"] == f"Bearer {CHAVE}" for p in pedidos)
+
+
+@pytest.mark.parametrize("chave", [None, "", "   "])
+def test_sem_chave_nao_envia_authorization(chave):
+    ia, pedidos = _com_chave(
+        lambda r: httpx.Response(200, json=_resposta_chat('[{"id": 11, "categoria": "M"}]')),
+        chave=chave,
+    )
+    ia.classificar(ITENS, CATEGORIAS)
+    ia.esta_online()
+    assert all("authorization" not in p.headers for p in pedidos)
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        lambda r: httpx.Response(401, json={"error": "invalid key"}),
+        _levanta(httpx.ConnectError),
+        _levanta(httpx.ReadTimeout),
+        lambda r: httpx.Response(200, content=b"nao e json"),
+    ],
+)
+def test_chave_nunca_aparece_em_logs_repr_ou_erros(handler, caplog):
+    caplog.set_level(logging.DEBUG)
+    ia, _ = _com_chave(handler)
+    with pytest.raises(ErroIA) as info:
+        ia.classificar(ITENS, CATEGORIAS)
+    ia.esta_online()
+    erro = info.value
+    textos = [caplog.text, repr(ia), str(ia), str(erro), repr(erro), repr(erro.__context__)]
+    assert all(CHAVE not in t for t in textos)
+
+
+def test_prefill_desligavel():
+    ia, pedidos = _com_chave(
+        lambda r: httpx.Response(200, json=_resposta_chat('[{"id": 11, "categoria": "M"}]')),
+        prefill=False,
+    )
+    ia.classificar(ITENS, CATEGORIAS)
+    mensagens = json.loads(pedidos[0].content)["messages"]
+    assert [m["role"] for m in mensagens] == ["system", "user"]
+    assert all(PREFILL_SEM_PENSAMENTO not in m["content"] for m in mensagens)
+
+
+def test_alias_generico_e_o_mesmo_adaptador():
+    from assistente.adaptadores.ia import ClassificadorOpenAICompativel
+
+    assert ClassificadorOpenAICompativel is ClassificadorLMStudio
