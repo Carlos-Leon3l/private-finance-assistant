@@ -700,8 +700,8 @@ O projeto foi pensado para uma **IA local** — é o padrão recomendado, com pr
   então o resto do app não depende de nenhum fornecedor.
 - O adaptador atual fala o **formato da API da OpenAI** (`POST {ASSISTENTE_IA_URL}/chat/completions`
   e `GET {ASSISTENTE_IA_URL}/models` para saber se a IA está online). Basta mudar
-  `ASSISTENTE_IA_URL` e `ASSISTENTE_IA_MODELO` para usar outro servidor ou modelo: LM Studio,
-  llama.cpp server, Ollama no modo OpenAI ou um serviço por assinatura.
+  `ASSISTENTE_IA_URL` e `ASSISTENTE_IA_MODELO` para usar outro servidor ou modelo compatível
+  (testado com o LM Studio; outros servidores no formato OpenAI devem funcionar da mesma forma).
 - **Suporte a chave de API: em breve.** Hoje o adaptador não envia o cabeçalho `Authorization`, então
   serviços na nuvem que exigem chave dependem de um pequeno ajuste já planejado.
 - **Atenção:** com uma IA na nuvem, as **descrições das transações** (e o sinal entrada/saída) saem do
