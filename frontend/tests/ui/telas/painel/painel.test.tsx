@@ -293,17 +293,24 @@ describe("painel (RF-03)", () => {
     api();
     abrir();
     await esperarTotais();
-    expect(screen.getByText(/4 transações estão sem categoria em novembro de 2026/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /4 transações ainda sem categoria em novembro de 2026 — parte delas pode ainda estar com a IA/,
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(/2 possíveis duplicatas em novembro de 2026/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Revisar sem categoria" }).getAttribute("href")).toBe(
-      "/transacoes?estado=sem_categoria&mes=2026-11",
+    expect(screen.getByRole("link", { name: "Ver todas do mês" }).getAttribute("href")).toBe(
+      "/transacoes?mes=2026-11",
+    );
+    expect(screen.getByRole("link", { name: "Revisar pendentes" }).getAttribute("href")).toBe(
+      "/transacoes?estado=pendente_revisao&mes=2026-11",
     );
     expect(screen.getByRole("link", { name: "Ver transações do mês" }).getAttribute("href")).toBe(
       "/transacoes?mes=2026-11",
     );
-    fireEvent.click(screen.getByRole("link", { name: "Revisar sem categoria" }));
+    fireEvent.click(screen.getByRole("link", { name: "Revisar pendentes" }));
     await screen.findByRole("heading", { level: 1, name: "Transações" });
-    expect(window.location.search).toBe("?estado=sem_categoria&mes=2026-11");
+    expect(window.location.search).toBe("?estado=pendente_revisao&mes=2026-11");
   });
 
   it("sem pendencias: sem avisos", async () => {
@@ -318,7 +325,7 @@ describe("painel (RF-03)", () => {
     });
     abrir();
     await esperarTotais();
-    expect(screen.queryByRole("link", { name: "Revisar sem categoria" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Revisar pendentes" })).toBeNull();
     expect(screen.queryByText(/duplicata/)).toBeNull();
   });
 

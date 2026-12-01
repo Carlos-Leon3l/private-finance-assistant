@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Mes, Resumo } from "../../src/nucleo";
 import {
+  caminhoRevisarPendentes,
   caminhoTransacoes,
   contarLacunas,
   cruzaAno,
@@ -314,5 +315,8 @@ describe("textos e atalhos", () => {
       "/transacoes?estado=sem_categoria&mes=2026-11",
     );
     expect(caminhoTransacoes({ mes: "2026-11" })).toBe("/transacoes?mes=2026-11");
+    expect(caminhoRevisarPendentes("2026-11")).toBe(
+      "/transacoes?estado=pendente_revisao&mes=2026-11",
+    );
   });
 });

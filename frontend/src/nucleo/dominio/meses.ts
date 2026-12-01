@@ -268,3 +268,12 @@ export function caminhoTransacoes(filtros: {
 }): string {
   return `/transacoes${montarConsulta({ mes: filtros.mes, estado: filtros.estado })}`;
 }
+
+/**
+ * Atalho "Revisar pendentes" do aviso de sem categoria: estado `pendente_revisao` (o mesmo
+ * da tela Transacoes). O total do aviso tambem conta as que estao na fila da IA, entao o
+ * texto nao promete que a lista tera exatamente esse numero.
+ */
+export function caminhoRevisarPendentes(mes: string): string {
+  return caminhoTransacoes({ mes, estado: "pendente_revisao" });
+}

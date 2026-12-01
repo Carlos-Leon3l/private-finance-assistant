@@ -4,6 +4,7 @@
  */
 import { Link } from "react-router";
 import {
+  caminhoRevisarPendentes,
   caminhoTransacoes,
   gastosPorCategoria,
   plural,
@@ -78,18 +79,28 @@ export function BlocoMetricas({ mes, offline, transicao }: PropsBlocoMetricas) {
         <div className={estilos.avisos}>
           {r.sem_categoria.quantidade > 0 ? (
             <Aviso tom="alerta">
+              {/* O total inclui as que a IA ainda vai classificar (na fila): o texto nao
+                  promete que todas aparecem no atalho de pendentes. */}
               <p>
-                {plural(r.sem_categoria.quantidade, "transação", "transações")}{" "}
-                {r.sem_categoria.quantidade === 1 ? "está" : "estão"} sem categoria em{" "}
-                {rotuloMes(mes)}.
+                {plural(r.sem_categoria.quantidade, "transação", "transações")} ainda sem categoria
+                em {rotuloMes(mes)} — parte delas pode ainda estar com a IA.
               </p>
-              <Link
-                className={estilos.atalho}
-                to={caminhoTransacoes({ mes, estado: "sem_categoria" })}
-                viewTransition={transicao}
-              >
-                Revisar sem categoria
-              </Link>
+              <p className={estilos.atalhos}>
+                <Link
+                  className={estilos.atalho}
+                  to={caminhoRevisarPendentes(mes)}
+                  viewTransition={transicao}
+                >
+                  Revisar pendentes
+                </Link>
+                <Link
+                  className={estilos.atalho}
+                  to={caminhoTransacoes({ mes })}
+                  viewTransition={transicao}
+                >
+                  Ver todas do mês
+                </Link>
+              </p>
             </Aviso>
           ) : null}
           {r.possiveis_duplicatas > 0 ? (
