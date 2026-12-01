@@ -220,6 +220,7 @@ class FiltroTransacoes:
     sinal: Sinal | None = None
     busca: str | None = field(default=None, repr=False)
     conta_id: int | None = None
+    possivel_duplicata: bool | None = None
     pagina: int = 1
     por_pagina: int = 50
 

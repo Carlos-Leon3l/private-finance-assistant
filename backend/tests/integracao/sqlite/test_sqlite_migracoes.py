@@ -43,13 +43,14 @@ def test_migracoes_empacotadas_numeradas():
 def test_migracoes_idempotentes(tmp_path):
     caminho = tmp_path / "t.db"
     conn = conectar(caminho)
-    assert aplicar_migracoes(conn) == [1]
+    assert aplicar_migracoes(conn) == [v for v, _ in migracoes_disponiveis()]
     assert aplicar_migracoes(conn) == []
     conn.close()
 
     conn = conectar(caminho)
     assert aplicar_migracoes(conn) == []
-    assert conn.execute("SELECT count(*) FROM schema_versao").fetchone()[0] == 1
+    total = len(migracoes_disponiveis())
+    assert conn.execute("SELECT count(*) FROM schema_versao").fetchone()[0] == total
     conn.close()
 
 
@@ -58,7 +59,7 @@ def test_abrir_duas_vezes_nao_reaplica(tmp_path):
     abrir_banco(caminho).fechar()
     with abrir_banco(caminho) as banco:
         versoes = [r[0] for r in banco.conexao.execute("SELECT versao FROM schema_versao")]
-        assert versoes == [1]
+        assert versoes == [v for v, _ in migracoes_disponiveis()]
 
 
 def test_wal_foreign_keys_e_busy_timeout(tmp_path):
@@ -123,6 +124,7 @@ def test_schema_conforme_spec(tmp_path):
             "idx_transacoes_estado",
             "idx_tarefas_status_proxima",
             "idx_tarefa_itens_transacao",
+            "idx_transacoes_possivel_duplicata",
         } <= indices
         # Nenhuma coluna para nome de arquivo nem numero completo de conta.
         assert not any(

@@ -176,6 +176,36 @@ def test_listar_filtros(banco, conta_id):
     assert listar(conta_id=conta_id + 1) == []
 
 
+def test_listar_filtro_possivel_duplicata(banco, conta_id):
+    from dataclasses import replace
+
+    imp = _importacao(banco, conta_id)
+    normal = banco.transacoes.inserir_se_nova(_nova(conta_id, imp, "n1"))[0]
+    suspeita = banco.transacoes.inserir_se_nova(
+        replace(_nova(conta_id, imp, "d1"), possivel_duplicata=True)
+    )[0]
+    fora_do_mes = banco.transacoes.inserir_se_nova(
+        replace(_nova(conta_id, imp, "d2", data=date(2026, 4, 2)), possivel_duplicata=True)
+    )[0]
+
+    def listar(**kw):
+        itens, total = banco.transacoes.listar(FiltroTransacoes(**kw))
+        assert total == len(itens)
+        return {i.id for i in itens}
+
+    assert listar(possivel_duplicata=True) == {suspeita, fora_do_mes}
+    assert listar(possivel_duplicata=False) == {normal}
+    assert listar() == {normal, suspeita, fora_do_mes}
+    assert listar(mes="2026-03", possivel_duplicata=True) == {suspeita}
+    plano = " ".join(
+        str(linha[-1])
+        for linha in banco.conexao.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM transacoes WHERE possivel_duplicata = 1"
+        )
+    )
+    assert "idx_transacoes_possivel_duplicata" in plano
+
+
 def test_listar_ordem_e_paginacao(banco, conta_id):
     imp = _importacao(banco, conta_id)
     for i in range(25):
