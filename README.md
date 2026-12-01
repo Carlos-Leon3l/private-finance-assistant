@@ -1,8 +1,64 @@
 # Assistente Financeiro Local
 
+**Um jeito simples de entender para onde vai o seu dinheiro, sem entregar a sua vida financeira
+para ninguém.**
+
+## Por que este projeto existe
+
+Quase todo mundo já terminou o mês sem saber direito o que aconteceu com o dinheiro. Os aplicativos
+que resolvem isso costumam pedir acesso à conta do banco, guardar o extrato na nuvem de uma empresa
+ou cobrar assinatura. Já a planilha feita à mão dá trabalho e acaba abandonada.
+
+Este projeto nasceu de uma pergunta: **dá para ter um assistente financeiro inteligente que roda só
+no meu computador?** A resposta virou este app.
+
+## O objetivo
+
+- **Saber, em segundos, como está o mês:** quanto entrou, quanto saiu, em que você mais gastou e se
+  está **no vermelho** (gastando mais do que ganha).
+- **Ver a evolução ao longo do tempo:** comparar meses, inclusive com extratos antigos, e perceber
+  hábitos antes que virem problema.
+- **Dar o mínimo de trabalho:** você só baixa o extrato no site do banco e arrasta para o app. Uma
+  inteligência artificial que roda **no seu próprio computador** separa os gastos em categorias
+  (mercado, transporte, contas, lazer…) e aprende com as suas correções.
+- **Garantir privacidade total:** nenhum extrato, saldo ou senha vai para a internet. Não há
+  cadastro, servidor de terceiros nem anúncio.
+
+## Para quem é
+
+Para qualquer pessoa ou família que queira organizar as finanças sem planilha e sem entregar os
+próprios dados. Também para quem gosta de ter as próprias ferramentas. Funciona no navegador do PC
+e do celular e pode ser instalado como app (PWA).
+
+## Como é usar no dia a dia
+
+1. Baixe o extrato do mês no site do seu banco (arquivo OFX ou CSV).
+2. Abra o app e arraste o arquivo para a tela **Importar**.
+3. O app classifica sozinho o que já conhece pelas suas regras. O resto, a IA local separa em
+   categorias em segundo plano.
+4. Abra o **Painel**: totais do mês, gastos por categoria, alerta de "no vermelho" e a evolução dos
+   últimos meses.
+5. Algo ficou na categoria errada? Corrija uma vez e deixe marcado "criar regra": nas próximas
+   vezes o app acerta sozinho.
+
+## Para onde vai
+
+Hoje o foco é organizar o dinheiro. As próximas fases transformam o app num **assistente**:
+- um resumo pela manhã no celular;
+- notícias de investimentos filtradas;
+- perguntas em linguagem natural ("quanto gastei com delivery este ano?");
+- comparação de preços;
+- dicas como "cuidado, neste ritmo o mês fecha no vermelho".
+
+Veja o [Roadmap](#roadmap).
+
+---
+
+## Em termos técnicos
+
 Gestão financeira pessoal **local-first**: importa extratos bancários (OFX/CSV), classifica as
-transações com regras e com uma **IA que roda no seu computador**, calcula as métricas do mês
-(incluindo se você fechou **no vermelho**) e mostra tudo num site/PWA feito para o celular.
+transações com regras e com uma **IA que roda no seu computador**, calcula as métricas do mês e
+mostra tudo num site/PWA feito para o celular.
 
 > **Nenhum dado financeiro sai do computador.** A API escuta só em `127.0.0.1`, o banco é um
 > arquivo SQLite local e a IA é um modelo rodando na sua máquina (ex.: LM Studio).
