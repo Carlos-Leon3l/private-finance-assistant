@@ -18,6 +18,7 @@ import { ContextoCliente } from "./contexto";
 import { ErroDaApp } from "./ErroDaApp";
 import type { PropsIndicadorSaude } from "./IndicadorSaude";
 import { ProvedorMenu } from "./menu";
+import { type ControladorPwa, ProvedorPwa } from "./pwa";
 import { ProvedorTema } from "./tema";
 
 // Cada rota carrega sob demanda (RNF-03).
@@ -142,11 +143,20 @@ export interface PropsApp {
    * foi passado, usa o mesmo (sao preferencias do mesmo `localStorage`).
    */
   readonly armazenamentoMenu?: ArmazenamentoLocal | null;
-  /** Estado de saude mostrado no cabecalho (a #13 alimenta a partir de /saude). */
+  /** Estado de saude mostrado no cabecalho (alimentado por /saude quando omitido). */
   readonly saude?: PropsIndicadorSaude;
+  /** Controlador do Service Worker (em producao vem de iniciarServiceWorker). */
+  readonly pwa?: ControladorPwa | undefined;
 }
 
-export function App({ cliente, consultas, armazenamentoTema, armazenamentoMenu, saude }: PropsApp) {
+export function App({
+  cliente,
+  consultas,
+  armazenamentoTema,
+  armazenamentoMenu,
+  saude,
+  pwa,
+}: PropsApp) {
   const [clienteConsultas] = useState(() => consultas ?? criarClienteConsultas());
   const roteador = useRoteador();
   const menu = armazenamentoMenu === undefined ? armazenamentoTema : armazenamentoMenu;
@@ -157,13 +167,15 @@ export function App({ cliente, consultas, armazenamentoTema, armazenamentoMenu, 
           {...(armazenamentoTema === undefined ? {} : { armazenamento: armazenamentoTema })}
         >
           <ProvedorMenu {...(menu === undefined ? {} : { armazenamento: menu })}>
-            <ProvedorAvisos>
-              <ProvedorSaude fixa={saude}>
-                {roteador === null ? null : (
-                  <RouterProvider router={roteador} flushSync={sincronizar} />
-                )}
-              </ProvedorSaude>
-            </ProvedorAvisos>
+            <ProvedorPwa controlador={pwa}>
+              <ProvedorAvisos>
+                <ProvedorSaude fixa={saude}>
+                  {roteador === null ? null : (
+                    <RouterProvider router={roteador} flushSync={sincronizar} />
+                  )}
+                </ProvedorSaude>
+              </ProvedorAvisos>
+            </ProvedorPwa>
           </ProvedorMenu>
         </ProvedorTema>
       </QueryClientProvider>

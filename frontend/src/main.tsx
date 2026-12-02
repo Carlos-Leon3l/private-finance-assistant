@@ -11,8 +11,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BASE_API_PADRAO, criarCliente } from "./nucleo";
 import { App } from "./ui/app/App";
+import { iniciarServiceWorker } from "./ui/app/pwa";
 
 const cliente = criarCliente({ baseUrl: import.meta.env.VITE_API_BASE ?? BASE_API_PADRAO });
+const pwa = import.meta.env.PROD ? iniciarServiceWorker() : undefined;
 
 const raiz = document.getElementById("raiz");
 if (raiz === null) {
@@ -21,6 +23,6 @@ if (raiz === null) {
 
 createRoot(raiz).render(
   <StrictMode>
-    <App cliente={cliente} />
+    <App cliente={cliente} pwa={pwa} />
   </StrictMode>,
 );

@@ -1,9 +1,11 @@
 import { gzipSync } from "node:zlib";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { pwa } from "./pwa/plugin.ts";
 
-/** RNF-03: JS inicial (entrada + imports estaticos) <= 180 KB gzip. */
+/** RNF-03: JS da 1a visita (entrada + imports estaticos + sw.js) <= 180 KB gzip. */
 const ORCAMENTO_JS_INICIAL_KB = 180;
+let bytesJsInicial = 0;
 
 /**
  * Falha o build se o JS baixado na 1a visita passar do orcamento, ou se a prancha de
@@ -30,6 +32,7 @@ function orcamentoJsInicial(limiteKb: number): Plugin {
       for (const nome of iniciais) {
         bytes += gzipSync(porNome.get(nome)?.code ?? "").length;
       }
+      bytesJsInicial = bytes;
       const kb = bytes / 1024;
       process.stdout.write(
         `\n[orcamento] JS inicial: ${kb.toFixed(1)} KB gzip (limite ${limiteKb} KB) em ${iniciais.size} arquivo(s)\n`,
@@ -48,9 +51,13 @@ function orcamentoJsInicial(limiteKb: number): Plugin {
 }
 
 // Dev: 127.0.0.1:5173 com proxy /api -> API local (mesma origem para o navegador, RNF-02).
-// Build: sem scripts inline (CSP do backend) e sem nenhuma URL externa (RNF-01).
+// Build: sem scripts inline (CSP do backend), sem URL externa (RNF-01) e com SW do shell (RF-08).
 export default defineConfig({
-  plugins: [react(), orcamentoJsInicial(ORCAMENTO_JS_INICIAL_KB)],
+  plugins: [
+    react(),
+    orcamentoJsInicial(ORCAMENTO_JS_INICIAL_KB),
+    pwa({ limiteKb: ORCAMENTO_JS_INICIAL_KB, jsInicialBytes: () => bytesJsInicial }),
+  ],
   server: {
     host: "127.0.0.1",
     port: 5173,

@@ -111,6 +111,20 @@
   min-width: 0;
 }
 
+.caixaAtualizacao {
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: var(--espaco-4) var(--margem-tela) 0;
+}
+
+.bannerAtualizacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-4);
+}
+
 .conteudo {
   width: 100%;
   max-width: var(--largura-conteudo);
@@ -279,6 +293,10 @@
     grid-row: 2;
   }
 
+  .caixaAtualizacao {
+    padding: var(--espaco-4) var(--espaco-5) 0;
+  }
+
   .conteudo {
     padding: var(--espaco-6) var(--espaco-5);
   }
@@ -336,6 +354,10 @@
 
   .alternarMenu:focus-visible {
     outline-offset: -4px;
+  }
+
+  .caixaAtualizacao {
+    padding: var(--espaco-4) var(--espaco-6) 0;
   }
 
   .conteudo {

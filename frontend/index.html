@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Cor da barra do navegador/app. Sem tema salvo segue o sistema; com tema escolhido,
+         public/tema-inicial.js e o ProvedorTema trocam o content (cores = --cor-fundo). -->
+    <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d1b19" media="(prefers-color-scheme: dark)" />
     <title>Assistente financeiro</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icones/icone.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
     <!-- Tema salvo aplicado antes da 1a pintura. Externo e sincrono: a CSP proibe script inline. -->
     <script src="/tema-inicial.js"></script>
   </head>
