@@ -10,169 +10,227 @@ que resolvem isso costumam pedir acesso à conta do banco, guardar o extrato na 
 ou cobrar assinatura. Já a planilha feita à mão dá trabalho e acaba abandonada.
 
 Este projeto nasceu de uma pergunta: **dá para ter um assistente financeiro inteligente que roda só
-no meu computador?** A resposta virou este app.
+no meu computador?** A resposta virou este aplicativo.
 
 ## O objetivo
 
 - **Saber, em segundos, como está o mês:** quanto entrou, quanto saiu, em que você mais gastou e se
   está **no vermelho** (gastando mais do que ganha).
-- **Ver a evolução ao longo do tempo:** comparar meses, inclusive com extratos antigos, e perceber
-  hábitos antes que virem problema.
-- **Dar o mínimo de trabalho:** você só baixa o extrato no site do banco e arrasta para o app. Uma
+- **Ver a evolução ao longo do tempo:** comparar meses, inclusive com extratos antigos e parciais,
+  sem transformar meses sem extrato em zeros falsos.
+- **Dar o mínimo de trabalho:** você baixa o extrato no site do banco e arrasta para o app. Uma
   inteligência artificial separa os gastos em categorias (mercado, transporte, contas, lazer…) e o
-  app aprende com as suas correções.
-- **Garantir privacidade:** o app, o banco de dados e os extratos ficam no seu computador. Não há
-  cadastro, servidor de terceiros nem anúncio.
+  sistema aprende com as suas correções.
+- **Garantir soberania sobre os dados:** o app, o banco de dados e os extratos ficam no seu
+  computador. Não há cadastro, telemetria, servidor obrigatório de terceiros nem anúncios.
 
 ## E a inteligência artificial?
 
-O projeto foi pensado para usar uma **IA que roda no seu próprio computador** (por exemplo, com o
-LM Studio). É o caminho recomendado: assim **nada** sai da sua máquina.
+O projeto foi pensado para usar uma **IA que roda no seu próprio computador** (por exemplo, via
+LM Studio ou Ollama). É o caminho padrão e recomendado: assim **nada** sai da sua máquina.
 
-Mas **quem usa escolhe a IA.** Se preferir, dá para apontar o app para outro servidor ou modelo,
-inclusive um serviço de IA por assinatura. Só lembre: com uma IA na nuvem, as descrições das
-transações (ex.: "MERCADO X") são enviadas para esse serviço. É uma escolha sua.
-
-## Para quem é
-
-Para qualquer pessoa ou família que queira organizar as finanças sem planilha e sem entregar os
-próprios dados. Também para quem gosta de ter as próprias ferramentas. Funciona no navegador do PC
-e do celular e pode ser instalado como app (PWA).
-
-## Como é usar no dia a dia
-
-1. Baixe o extrato do mês no site do seu banco (arquivo OFX ou CSV).
-2. Abra o app e arraste o arquivo para a tela **Importar**.
-3. O app classifica sozinho o que já conhece pelas suas regras. O resto, a IA separa em categorias
-   em segundo plano.
-4. Abra o **Painel**: totais do mês, gastos por categoria, alerta de "no vermelho" e a evolução dos
-   últimos meses.
-5. Algo ficou na categoria errada? Corrija uma vez e deixe marcado "criar regra": nas próximas
-   vezes o app acerta sozinho.
-
-## Para onde vai
-
-Hoje o foco é organizar o dinheiro. As próximas fases transformam o app num **assistente**:
-- um resumo pela manhã no celular;
-- notícias de investimentos filtradas;
-- perguntas em linguagem natural ("quanto gastei com delivery este ano?");
-- comparação de preços;
-- dicas como "cuidado, neste ritmo o mês fecha no vermelho".
-
-Veja o [Roadmap](#roadmap).
+Mas **quem usa escolhe a IA.** Se preferir, basta apontar o app para qualquer servidor compatível
+com a API da OpenAI — inclusive um serviço de IA em nuvem por assinatura com chave de API — ou usar
+o sistema sem IA nenhuma (apenas com regras automáticas e classificação manual). Só lembre: ao
+escolher uma IA na nuvem, as descrições das transações (ex.: `"MERCADO X"`) são enviadas a esse
+serviço para classificação. Valores, saldos e números de conta nunca saem do computador.
 
 ---
 
-## Em termos técnicos
+## Sumário
 
-Gestão financeira pessoal **local-first**: importa extratos bancários (OFX/CSV), classifica as
-transações com regras e com uma **IA (local por padrão)**, calcula as métricas do mês e mostra tudo
-num site/PWA feito para o celular.
-
-> **Com a IA local (padrão), nenhum dado financeiro sai do computador.** A API escuta só em
-> `127.0.0.1`, o banco é um arquivo SQLite local e a IA é um modelo rodando na sua máquina
-> (ex.: LM Studio). Veja [Sobre a IA](#sobre-a-ia) para usar outro modelo.
-
-- [O que faz](#o-que-faz)
-- [Status](#status)
-- [Arquitetura](#arquitetura)
-- [Estrutura de pastas](#estrutura-de-pastas)
+- [O que o projeto entrega](#o-que-o-projeto-entrega)
+- [Como o projeto foi construído](#como-o-projeto-foi-construído)
+- [Diagrama de casos de uso](#diagrama-de-casos-de-uso)
+- [Arquitetura e separação entre Frontend e Backend](#arquitetura-e-separação-entre-frontend-e-backend)
+- [Arquitetura de pastas (versão final)](#arquitetura-de-pastas-versão-final)
 - [Instalação](#instalação)
-- [Configuração](#configuração)
-- [Sobre a IA](#sobre-a-ia)
-- [Desenvolvimento e testes](#desenvolvimento-e-testes)
+- [Como utilizar (IA local, IA em nuvem ou sem IA)](#como-utilizar-ia-local-ia-em-nuvem-ou-sem-ia)
+- [Configuração por variáveis de ambiente](#configuração-por-variáveis-de-ambiente)
+- [Desenvolvimento, qualidade e testes](#desenvolvimento-qualidade-e-testes)
 - [Privacidade e segurança](#privacidade-e-segurança)
 - [Roadmap](#roadmap)
 
 ---
 
-## O que faz
+## O que o projeto entrega
 
 | Recurso | Descrição |
 |---|---|
-| **Importar extratos** | OFX e CSV (o formato de cada banco é descrito num *perfil* `.toml`). Detecta arquivo já importado, transações repetidas e possíveis duplicatas entre formatos. Importação pode ser desfeita. |
-| **Classificar** | Primeiro por **regras** (ex.: "MERCADO X" → Mercado); o que sobra vai para uma **fila** processada pela IA, com nível de confiança. Classificações incertas ficam "para revisar". |
-| **Corrigir e aprender** | Ao corrigir a categoria de uma transação, o app pode criar uma regra e reaplicá-la às transações parecidas. |
-| **Métricas do mês** | Entradas, saídas, saldo do mês, gastos por categoria e o alerta **"no vermelho"** (saídas maiores que entradas). |
-| **Histórico** | Evolução mês a mês, inclusive com extratos antigos e meses parciais. Meses sem extrato aparecem como **lacuna**, nunca como zero. |
-| **Site / PWA** | Feito primeiro para o celular, acessível (WCAG AA) e instalável. |
+| **Importação idempotente** | Lê extratos **OFX** (1.x SGML e 2.x XML) e **CSV** (guiado por perfis `.toml` por banco). Evita duplicar ao reimportar o mesmo arquivo, sinaliza possíveis duplicatas entre formatos e permite desfazer uma importação com segurança. |
+| **Classificação em camadas** | Aplica **regras determinísticas** primeiro; o que sobra entra numa **fila persistente no SQLite** processada em segundo plano pela IA em lotes, com validação contra a lista de categorias ativas e corte de confiança (`< 60%` vai para revisão). |
+| **Aprendizado por regras** | Ao corrigir a categoria de uma transação, o app deriva um padrão seguro (bloqueando termos genéricos como `PIX` ou `TED`), cria uma regra e reaplica automaticamente às transações parecidas. |
+| **Painel e evolução real** | Mostra entradas, saídas líquidas (estornos abatem gastos), movimentações neutras separadas (transferências e investimentos), selo **"no vermelho"**, ranking por categoria, aviso de meses parciais e evolução de até 12 meses com **lacunas explícitas** quando falta extrato. |
+| **Transações e auditoria** | Lista paginada com filtros sincronizados na URL (mês, categoria, estado, busca textual e possíveis duplicatas), correção rápida e gestão completa de categorias e regras. |
+| **PWA instalável** | Interface responsiva (celular primeiro, barra inferior no mobile e menu lateral retrátil no desktop), instalável como aplicativo, com *service worker* próprio que guarda **apenas o shell estático** (nunca respostas da API). |
 
-## Status
+---
 
-Em desenvolvimento ativo, na **fase 1** (finanças).
+## Como o projeto foi construído
 
-| Parte | Situação |
-|---|---|
-| Backend: importação, regras, fila, IA, métricas, API | ✅ pronto (700+ testes) |
-| Frontend: base, componentes, gráficos, animações, contrato da API | ✅ pronto |
-| Frontend: telas Painel, Transações, Importar e Categorias | ✅ prontas (480+ testes) |
-| PWA instalável e testes ponta a ponta | ⏳ próximo |
+As decisões de engenharia foram guiadas por quatro princípios: **simplicidade operacional**,
+**exatidão financeira**, **desacoplamento real** e **privacidade verificável por testes**.
 
-## Arquitetura
+1. **Monólito modular hexagonal sem infraestrutura pesada:**
+   Em vez de microsserviços, Redis ou brokers externos para rodar num único PC, todo o estado e a
+   fila assíncrona vivem em **SQLite (modo WAL, tabelas `STRICT`)**, operado por dois processos
+   independentes: `assistente.api` (HTTP) e `assistente.worker` (fila da IA). Se a IA estiver
+   desligada ou lenta, o site continua rápido e responsivo.
+2. **A IA nunca faz contas nem inventa dados:**
+   Todo cálculo monetário roda em código determinístico. Dinheiro trafega e é armazenado sempre em
+   **centavos inteiros** (`Decimal` sem `float` no Python; `bigint` por divisão inteira no
+   TypeScript). Datas de extrato são tratadas como **datas civis** (`AAAA-MM-DD`), sem conversão de
+   fuso horário que volte um dia no Brasil. Respostas da IA passam por validação estrita item a
+   item; categorias inventadas nunca entram no banco.
+3. **Fronteiras arquiteturais travadas por testes automatizados:**
+   No backend, `test_arquitetura_camadas.py` garante que `dominio`, `portas` e `aplicacao` nunca
+   importem adaptadores. No frontend, `fronteira.test.ts` e o Biome garantem em lista branca que
+   `src/nucleo/` é TypeScript puro (sem React, TanStack, Vite ou APIs do DOM) e `src/estilo/` é CSS
+   puro — permitindo trocar o framework de UI no futuro reescrevendo apenas `src/ui/`.
+4. **Qualidade, acessibilidade e privacidade no CI local:**
+   Hooks de `pre-commit` bloqueiam extratos reais, bancos e chaves antes do commit; a suíte valida
+   acessibilidade WCAG 2.1 AA com `axe-core`, orçamento de JS da 1ª visita (`≤ 180 KB gzip`),
+   ausência de URLs externas no pacote de produção, erros padronizados em **RFC 7807** sem ecoar
+   entradas inválidas e logs contendo apenas contagens, durações e rotas-template.
 
-Um **monorepo** com duas aplicações independentes, que só conversam por **HTTP + contrato OpenAPI**:
+---
 
-- **`backend/`** — Python 3.13 + FastAPI + SQLite, organizado como **monólito modular hexagonal**
-  (*ports & adapters*). Dois processos: a **API** e o **worker** da fila de classificação.
-- **`frontend/`** — React 18 + Vite + TypeScript, organizado em camadas para que **o framework de UI
-  possa ser trocado** sem reescrever a lógica.
+## Diagrama de casos de uso
 
-Em produção a própria API serve o site já compilado (mesma origem, sem CORS).
+O diagrama abaixo resume todas as interações disponíveis na versão final entre quem usa o sistema,
+o processo *worker* em segundo plano e o provedor de IA (local ou em nuvem):
 
-### Visão geral
+```mermaid
+flowchart LR
+    Usuario["Usuario (PC ou Celular PWA)"]
+    Worker["Worker da Fila (2o plano)"]
+    ProvedorIA["Servidor de IA (Local ou Nuvem)"]
+
+    subgraph Sistema["Assistente Financeiro Local"]
+        direction TB
+        UC_Imp(["Importar extrato OFX ou CSV com perfil"])
+        UC_Des(["Consultar historico e desfazer importacao"])
+        UC_Pai(["Consultar painel mensal e alerta no vermelho"])
+        UC_Evo(["Analisar evolucao de 12 meses com lacunas"])
+        UC_Fil(["Filtrar transacoes, pendentes e duplicatas"])
+        UC_Cor(["Corrigir categoria e gerar regra automatica"])
+        UC_Cat(["Gerenciar categorias e regras ativas"])
+        UC_Pwa(["Instalar app PWA e usar shell offline"])
+        UC_Cla(["Classificar transacoes da fila em lotes"])
+        UC_Rep(["Reprocessar transacoes sem categoria"])
+    end
+
+    Usuario --> UC_Imp
+    Usuario --> UC_Des
+    Usuario --> UC_Pai
+    Usuario --> UC_Evo
+    Usuario --> UC_Fil
+    Usuario --> UC_Cor
+    Usuario --> UC_Cat
+    Usuario --> UC_Pwa
+    Usuario --> UC_Rep
+
+    UC_Imp -. "aplica regras e enfileira sobras" .-> UC_Cla
+    UC_Rep -. "enfileira pendentes" .-> UC_Cla
+    Worker --> UC_Cla
+    UC_Cla --> ProvedorIA
+```
+
+---
+
+## Arquitetura e separação entre Frontend e Backend
+
+O repositório é um **monorepo com duas aplicações totalmente independentes**: `backend/` e
+`frontend/`. Nenhuma pasta importa código da outra.
+
+### Como `backend/` e `frontend/` são separados (e como conversam)
+
+1. **Contrato único via OpenAPI (`/api/v1`):**
+   O script `backend/scripts/exportar_openapi.py` gera o arquivo `frontend/openapi.json` sem
+   precisar subir servidor nem abrir banco. A partir dele, `frontend/scripts/gerar-api.mjs` gera os
+   tipos estáticos em `frontend/src/nucleo/api/schema.d.ts`. Se uma rota mudar no Python e o
+   frontend não acompanhar, o `check` falha imediatamente.
+2. **Em desenvolvimento (dois servidores, proxy de mesma origem):**
+   O Vite roda em `127.0.0.1:5173` com recarregamento instantâneo e encaminha `/api` para o FastAPI
+   em `127.0.0.1:8000`.
+3. **Em produção / uso real (um único endereço, zero CORS):**
+   `npm run build` compila o site estático em `frontend/dist/`. A variável `ASSISTENTE_FRONTEND_DIR`
+   aponta a API para essa pasta: o próprio FastAPI passa a servir o site em `http://127.0.0.1:8000`
+   com *fallback* SPA, cabeçalho `Content-Security-Policy` restritivo e proteção de `Host`/`Origin`.
+   Sem `ASSISTENTE_FRONTEND_DIR`, o backend funciona puro como API.
+
+```mermaid
+flowchart LR
+    subgraph Repo["Separacao de Contrato (Build / CI)"]
+        direction LR
+        PyApp["backend/ (FastAPI + Pydantic)"]
+        OpenAPI["frontend/openapi.json (contrato gerado)"]
+        TsSchema["frontend/src/nucleo/api/schema.d.ts"]
+        PyApp -- "exportar_openapi.py" --> OpenAPI
+        OpenAPI -- "npm run gerar:api" --> TsSchema
+    end
+
+    subgraph Exec["Execucao no Computador (127.0.0.1:8000)"]
+        direction LR
+        Dist["frontend/dist/ (HTML, CSS, JS, SW)"]
+        FastAPI["assistente.api (/api/v1 + estaticos)"]
+        Nav["Navegador / App PWA"]
+        Dist -. "ASSISTENTE_FRONTEND_DIR" .-> FastAPI
+        Nav -- "mesma origem (HTTP)" --> FastAPI
+    end
+```
+
+### Visão geral em tempo de execução
 
 ```mermaid
 flowchart LR
     subgraph PC["Seu computador (127.0.0.1)"]
         direction LR
-        U["Navegador / PWA<br/>(celular ou PC)"]
+        U["Navegador / PWA (celular ou PC)"]
         subgraph BE["backend/"]
-            API["API FastAPI<br/>/api/v1 + site estático"]
-            W["Worker<br/>fila de classificação"]
+            API["API FastAPI (/api/v1 + site estatico)"]
+            W["Worker (fila de classificacao)"]
         end
-        DB[("SQLite<br/>transações, regras,<br/>categorias, fila")]
-        IA["IA (local por padrão)<br/>ex.: LM Studio, formato API da OpenAI"]
+        DB[("SQLite WAL (transacoes, regras, categorias, fila)")]
     end
+    IA["IA compativel OpenAI (LM Studio local ou API em nuvem)"]
+
     U -- "HTTP /api/v1 (JSON)" --> API
     API --> DB
     W --> DB
-    W -- "/v1/chat/completions" --> IA
-    API -. "GET /v1/models (para o /saude)" .-> IA
+    W -- "POST /v1/chat/completions" --> IA
+    API -. "GET /v1/models (/saude)" .-> IA
 ```
 
-A IA fica dentro do computador na configuração padrão; quem usa pode apontá-la para outro servidor
-(veja [Sobre a IA](#sobre-a-ia)).
+### Backend: arquitetura hexagonal (portas e adaptadores)
 
-### Backend: camadas hexagonais
-
-As dependências apontam **sempre para dentro**: o domínio não conhece banco, HTTP nem IA.
-Um teste automático (`tests/unit/test_arquitetura_camadas.py`) impede que `dominio`, `portas` ou
-`aplicacao` importem adaptadores.
+As dependências apontam **sempre para dentro**: o domínio contém apenas regras financeiras puras na
+biblioteca padrão do Python e desconhece SQLite, FastAPI ou IA.
 
 ```mermaid
 flowchart TB
-    subgraph AD["adaptadores/ (detalhes trocáveis)"]
-        HTTP["api/<br/>FastAPI, DTOs, erros RFC 7807"]
-        SQL["sqlite/<br/>repositórios, fila"]
-        LEI["leitores/<br/>OFX, CSV + perfis"]
-        IAA["ia/<br/>cliente compatível OpenAI, IA falsa (testes)"]
+    subgraph AD["adaptadores/ (detalhes trocaveis)"]
+        HTTP["api/ (FastAPI, DTOs, RFC 7807, estaticos)"]
+        SQL["sqlite/ (conexao WAL, migracoes, repositorios, fila)"]
+        LEI["leitores/ (OFX, CSV + perfis TOML)"]
+        IAA["ia/ (cliente compativel OpenAI, IA falsa de testes)"]
     end
     subgraph APP["aplicacao/ (casos de uso)"]
-        UC["importar_extrato · classificar · corrigir_categoria<br/>resumo · meses · categorias"]
+        UC["importar_extrato · classificar · corrigir_categoria · resumo · meses · categorias"]
     end
-    subgraph PO["portas/ (interfaces)"]
-        P["Repositorio* · Fila · LeitorExtrato · ClassificadorIA"]
+    subgraph PO["portas/ (interfaces Protocol)"]
+        P["Repositorio* · UnidadeDeTrabalho · Fila · LeitorExtrato · ClassificadorIA"]
     end
     subgraph DO["dominio/ (regras puras)"]
-        D["Transacao · Categoria · Regra · Dinheiro<br/>métricas · normalização"]
+        D["Transacao · Categoria · Regra · Dinheiro · metricas · normalizacao"]
     end
     HTTP --> UC
     UC --> P
     UC --> D
     P --> D
-    SQL -. implementa .-> P
-    LEI -. implementa .-> P
-    IAA -. implementa .-> P
+    SQL -. "implementa" .-> P
+    LEI -. "implementa" .-> P
+    IAA -. "implementa" .-> P
 ```
 
 ### Modelo de domínio (UML)
@@ -246,527 +304,522 @@ classDiagram
     Categoria ..> TipoCategoria
 ```
 
-Valores em dinheiro são sempre **inteiros em centavos** (negativo = saída), nunca `float`.
-
-### Fluxo de uma importação (sequência)
+### Fluxo completo de uma importação (sequência)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor V as Você
-    participant S as Site (PWA)
-    participant A as API
+    actor V as Voce
+    participant S as Site / PWA
+    participant A as API FastAPI
     participant B as SQLite
     participant W as Worker
-    participant I as IA (local por padrão)
+    participant I as Servidor de IA
 
-    V->>S: escolhe o extrato (.ofx / .csv)
+    V->>S: escolhe o extrato (.ofx ou .csv)
     S->>A: POST /api/v1/importacoes
-    A->>A: lê o arquivo (leitor OFX/CSV) e normaliza
-    A->>B: grava transações novas (ignora repetidas)
-    A->>A: aplica regras conhecidas
-    A->>B: enfileira o que ficou sem categoria
-    A-->>S: resumo (novas, duplicadas, por regra, na fila)
-    loop a cada 3 s, só enquanto houver pendentes
-        S->>A: GET /tarefas e /saude
+    A->>A: valida, le o arquivo (OFX/CSV) e normaliza
+    A->>B: grava transacoes novas e marca possiveis duplicatas
+    A->>A: aplica regras ativas conhecidas
+    A->>B: enfileira em lotes o que ficou sem categoria
+    A-->>S: 201 ResumoImportacaoDto (novas, duplicadas, por regra, na fila)
+    loop a cada 3 s, so enquanto houver tarefas ativas
+        S->>A: GET /api/v1/tarefas e /saude
     end
-    W->>B: pega a próxima tarefa da fila
-    W->>I: pede a categoria (lote, só descrição e sinal)
-    I-->>W: categoria + confiança
-    W->>B: grava (confiança baixa → "para revisar")
-    S->>A: GET /resumo e /meses (painel atualizado)
+    W->>B: reivindica atomicamente a proxima tarefa
+    W->>I: envia lote (apenas id, sinal, descricao e categorias ativas)
+    I-->>W: JSON com categoria e confianca
+    W->>B: revalida categorias ativas e grava (baixa confianca vira pendente_revisao)
+    S->>A: invalida cache e recarrega /resumo, /meses e /transacoes
 ```
 
-### Frontend: camadas trocáveis
+### Frontend: camadas independentes de framework + PWA
 
 ```mermaid
 flowchart LR
-    UI["ui/<br/>React: telas, componentes,<br/>gráficos, hooks"]
-    EST["estilo/<br/>CSS puro: tokens,<br/>estilos globais, movimento"]
-    NUC["nucleo/<br/>TypeScript puro: cliente da API,<br/>tipos gerados do OpenAPI,<br/>dinheiro, datas, regras de cache"]
+    PWA["pwa/ (Service Worker do shell; NetworkOnly em /api)"]
+    UI["src/ui/ (React: casca, telas, componentes, graficos SVG, hooks)"]
+    EST["src/estilo/ (CSS puro: fontes locais, tokens, estilos, transicoes)"]
+    NUC["src/nucleo/ (TS puro: cliente RFC 7807, schema OpenAPI, dinheiro, datas)"]
     API[("API /api/v1")]
+
     UI --> NUC
     UI --> EST
     NUC --> API
+    PWA -. "cache apenas estatico" .-> UI
 ```
 
-- **`nucleo/`** não importa React, Vite nem `window` (verificado por teste em lista branca). Trocar
-  de framework = reescrever só `ui/`.
-- **`estilo/`** é CSS puro com variáveis, reutilizável por qualquer framework.
-- Os tipos da API são **gerados** de `frontend/openapi.json`, que o backend exporta; o `check` falha se
-  frontend e backend divergirem.
+---
 
-## Estrutura de pastas
+## Arquitetura de pastas (versão final)
 
-Estado da **fase 1 concluída**. Legenda: sem marcador = ✅ já existe · ⏳ previsto.
+Na raiz ficam apenas as configurações globais do monorepo, as pastas independentes `backend/` e
+`frontend/`, e (localmente no seu computador, fora do Git) a pasta privada `dados/`.
 
 ```text
-.
+assistente/
 ├── .gitattributes             # finais de linha (LF no frontend; exemplos comparados byte a byte)
-├── .gitignore                 # ignora dados/, bancos, extratos, segredos e builds
-├── .pre-commit-config.yaml    # CI local: segredos, ruff, pytest, tsc, biome, vitest
-├── README.md                  # este arquivo
-├── backend/                   # Python 3.13: API + worker (detalhes abaixo)
-├── frontend/                  # React 18 + Vite + TypeScript strict (detalhes abaixo)
-└── dados/                     # (NÃO versionada) seu banco, perfis e extratos reais
+├── .gitignore                 # bloqueia dados/, bancos SQLite/WAL, extratos, segredos e builds
+├── .pre-commit-config.yaml    # CI local: segredos, ruff, pytest, contrato OpenAPI, tsc, biome, vitest
+├── README.md                  # documentação geral do projeto
+├── backend/                   # aplicação Python 3.13: API HTTP + worker da fila (independente do front)
+├── frontend/                  # aplicação Web/PWA em camadas: núcleo TS + CSS puro + UI React
+└── dados/                     # (NÃO versionada) seu banco real, perfis CSV dos seus bancos e extratos
 ```
 
 <details>
-<summary><strong>backend/</strong> — árvore completa</summary>
+<summary><strong>backend/</strong> — arquitetura completa do servidor e do worker</summary>
 
 ```text
 backend/
-├── pyproject.toml                        # pacote, dependências e config de pytest e ruff
-├── exemplos/                             # tudo FICTÍCIO, para desenvolvimento e testes
-│   ├── esperado.json                     # gabarito: o que os extratos de exemplo devem gerar
-│   ├── extrato_exemplo.csv               # extrato CSV inventado ("Banco Exemplo")
-│   ├── extrato_exemplo.ofx               # extrato OFX inventado
+├── pyproject.toml                        # pacote Python, dependências e configuração de pytest e ruff
+├── exemplos/                             # dados 100% FICTÍCIOS para desenvolvimento e testes
+│   ├── esperado.json                     # gabarito determinístico dos extratos de exemplo
+│   ├── extrato_exemplo.csv               # extrato CSV fictício ("Banco Exemplo")
+│   ├── extrato_exemplo.ofx               # extrato OFX fictício
 │   └── perfis_csv/
-│       └── exemplo.toml                  # perfil que descreve o layout do CSV de exemplo
+│       └── exemplo.toml                  # perfil TOML descrevendo as colunas do CSV de exemplo
 ├── scripts/
-│   ├── exportar_openapi.py               # exporta o contrato para frontend/openapi.json (--verificar)
-│   ├── gerar_exemplos.py                 # gera os arquivos de exemplos/ (determinístico)
-│   ├── modelo_execucao_real.bat.txt      # modelo .bat para rodar com os seus extratos (Windows)
-│   ├── pre_commit_pytest.py              # roda o pytest a partir de backend/ (pre-commit)
-│   └── verificar_arquivos_sensiveis.py   # bloqueia commit de extratos reais e segredos
+│   ├── exportar_openapi.py               # exporta o contrato OpenAPI para frontend/openapi.json (--verificar)
+│   ├── gerar_exemplos.py                 # gera exemplos/ com semente fixa (--verificar)
+│   ├── modelo_execucao_real.bat.txt      # modelo .bat para rodar com seus extratos reais no Windows
+│   ├── pre_commit_pytest.py              # executa o pytest a partir de backend/ no pre-commit
+│   └── verificar_arquivos_sensiveis.py   # impede commit de extratos reais, bancos, .env e chaves
 ├── src/assistente/
 │   ├── __init__.py                       # versão do pacote
-│   ├── api.py                            # python -m assistente.api (servidor HTTP)
-│   ├── worker.py                         # python -m assistente.worker [--uma-vez]
-│   ├── config.py                         # configuração só por variáveis de ambiente
-│   ├── dominio/                          # regras puras, só biblioteca padrão
+│   ├── api.py                            # ponto de entrada HTTP: python -m assistente.api
+│   ├── worker.py                         # ponto de entrada da fila: python -m assistente.worker [--uma-vez]
+│   ├── config.py                         # leitura validada de variáveis ASSISTENTE_* (padrões seguros)
+│   ├── dominio/                          # núcleo puro (zero dependências externas)
 │   │   ├── __init__.py
-│   │   ├── categoria.py                  # Categoria, tipos (saída/entrada/neutra) e lista padrão
-│   │   ├── dinheiro.py                   # texto em R$ → centavos inteiros (Decimal, sem float)
-│   │   ├── metricas.py                   # resumo do mês e totais por categoria
-│   │   ├── normalizacao.py               # normaliza descrições (regras e deduplicação)
-│   │   ├── regra.py                      # Regra: padrão de descrição + sinal → categoria
-│   │   └── transacao.py                  # Transacao, seus estados e a origem da categoria
-│   ├── portas/                           # interfaces (typing.Protocol)
+│   │   ├── categoria.py                  # entidade Categoria, tipos (saída/entrada/neutra) e seed padrão
+│   │   ├── dinheiro.py                   # parse BRL -> centavos int via Decimal (sem float/arredondamento)
+│   │   ├── metricas.py                   # resumo mensal determinístico e totais agregados por mês
+│   │   ├── normalizacao.py               # normalizar_para_hash_v1 (congelada) e normalização de regras
+│   │   ├── regra.py                      # entidade Regra e derivação segura sem termos genéricos
+│   │   └── transacao.py                  # entidade Transacao, Sinal, Estado e Origem
+│   ├── portas/                           # contratos formais (typing.Protocol)
 │   │   ├── __init__.py
-│   │   ├── fila.py                       # fila de tarefas de classificação
-│   │   ├── ia.py                         # ClassificadorIA: a porta trocável da IA
-│   │   ├── leitor_extrato.py             # bytes do arquivo → extrato lido
-│   │   └── repositorio.py                # repositórios + unidade de trabalho
-│   ├── aplicacao/                        # casos de uso (domínio + portas)
+│   │   ├── fila.py                       # protocolo da fila persistente de tarefas
+│   │   ├── ia.py                         # ClassificadorIA: porta plugável para qualquer IA
+│   │   ├── leitor_extrato.py             # protocolo de leitura de extratos (OFX/CSV)
+│   │   └── repositorio.py                # repositórios e UnidadeDeTrabalho transacional
+│   ├── aplicacao/                        # casos de uso orquestrando domínio e portas
 │   │   ├── __init__.py
-│   │   ├── categorias.py                 # criar, renomear, ativar/desativar e excluir categorias
-│   │   ├── classificar.py                # classificação pela IA em lotes, via fila
-│   │   ├── corrigir_categoria.py         # correção manual que pode virar regra
-│   │   ├── escolha_regra.py              # escolhe a regra vencedora (importação e reaplicação)
-│   │   ├── importar_extrato.py           # importa OFX/CSV numa transação só (tudo ou nada)
-│   │   ├── meses.py                      # meses com transações e seus totais
-│   │   └── resumo.py                     # resumo do mês e desfazer importação
-│   └── adaptadores/
+│   │   ├── categorias.py                 # criar, renomear, ativar/desativar e excluir com remanejamento
+│   │   ├── classificar.py                # classificação em lotes via fila com revalidação transacional
+│   │   ├── corrigir_categoria.py         # correção manual, criação opcional de regra e reaplicação
+│   │   ├── escolha_regra.py              # precedência determinística da regra mais específica
+│   │   ├── importar_extrato.py           # importação atômica, deduplicação e detecção entre formatos
+│   │   ├── meses.py                      # listagem de meses com movimento e totais consistentes
+│   │   └── resumo.py                     # resumo mensal completo e exclusão segura de importação
+│   └── adaptadores/                      # implementações concretas das portas
 │       ├── __init__.py
-│       ├── api/                          # HTTP (FastAPI)
+│       ├── api/                          # adaptador HTTP FastAPI
 │       │   ├── __init__.py
-│       │   ├── app.py                    # monta o app /api/v1 (injeta banco e IA)
-│       │   ├── dtos.py                   # DTOs Pydantic (centavos int, datas ISO)
-│       │   ├── erros.py                  # erros RFC 7807 sem detalhes internos
-│       │   ├── log.py                    # middleware: log sem conteúdo, limites e proteções locais
+│       │   ├── app.py                    # fábrica criar_app (injeta banco, IA e rotas)
+│       │   ├── dtos.py                   # contratos Pydantic de entrada e saída (centavos int)
+│       │   ├── erros.py                  # respostas padronizadas RFC 7807 sem ecoar payloads
+│       │   ├── log.py                    # middleware ASGI: log sanitizado, limites de upload, Host/Origin
 │       │   └── rotas/
-│       │       ├── __init__.py           # dependências comuns (sessão de banco, IA, config)
-│       │       ├── categorias.py         # /categorias e /regras
-│       │       ├── consultas.py          # /contas, /transacoes, /resumo, /meses
-│       │       ├── frontend.py           # serve o site compilado na mesma origem (+ CSP)
-│       │       ├── importacoes.py        # /importacoes: enviar, listar, desfazer
-│       │       └── sistema.py            # /saude, /tarefas, /classificacao/reprocessar, /perfis
+│       │       ├── __init__.py           # contexto e ciclo de vida por requisição
+│       │       ├── categorias.py         # /api/v1/categorias e /api/v1/regras
+│       │       ├── consultas.py          # /api/v1/contas, /transacoes, /resumo e /meses
+│       │       ├── frontend.py           # serve o build estático em / com fallback SPA e CSP
+│       │       ├── importacoes.py        # /api/v1/importacoes (upload multipart, lista e desfazer)
+│       │       └── sistema.py            # /api/v1/saude, /tarefas, /classificacao/reprocessar e /perfis
 │       ├── ia/
 │       │   ├── __init__.py
-│       │   ├── falsa.py                  # IA falsa configurável (testes, sem rede)
-│       │   └── lmstudio.py               # cliente /chat/completions (LM Studio ou compatível)
+│       │   ├── falsa.py                  # classificador falso configurável para testes offline
+│       │   └── lmstudio.py               # cliente compatível OpenAI (LM Studio local ou API com Bearer)
 │       ├── leitores/
 │       │   ├── __init__.py
-│       │   ├── csv.py                    # leitor CSV guiado por perfil
-│       │   ├── ofx.py                    # leitor OFX 1.x (SGML) e 2.x (XML)
-│       │   └── perfil_csv.py             # carrega e valida o perfil .toml de um banco
+│       │   ├── csv.py                    # leitor CSV guiado por perfil (encodings e colunas flexíveis)
+│       │   ├── ofx.py                    # leitor OFX seguro (defusedxml + proteção contra ReDoS)
+│       │   └── perfil_csv.py             # parser e validador de perfis .toml
 │       └── sqlite/
 │           ├── __init__.py
-│           ├── conexao.py                # conexão, migrações, unidade de trabalho, segredo local
-│           ├── fila.py                   # fila de tarefas em SQLite
-│           ├── repositorios.py           # repositórios (conta identificada por HMAC)
+│           ├── conexao.py                # conexão SQLite WAL, migrações, segredo HMAC local
+│           ├── fila.py                   # reivindicação atômica, retentativas e recuperação de presas
+│           ├── repositorios.py           # persistência SQLite e agregações indexadas
 │           └── migracoes/
-│               ├── 0001_inicial.sql          # schema inicial da fase 1
+│               ├── 0001_inicial.sql          # schema inicial STRICT da fase 1
 │               └── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
-└── tests/                                # só dados fictícios
-    ├── conftest.py                       # fixtures compartilhadas
+└── tests/                                # suíte automatizada (unitários, integração, fumaça e desempenho)
+    ├── conftest.py
     ├── fumaca/
-    │   └── test_ia_fumaca_local.py       # contra a IA local real (-m ia_local, manual)
+    │   └── test_ia_fumaca_local.py       # fumaça contra o modelo local real (-m ia_local)
     ├── integracao/
-    │   ├── test_privacidade.py           # nada de descrição, valor ou conta em logs e erros
-    │   ├── test_worker.py                # worker da fila
-    │   ├── api/
-    │   │   ├── apoio_api.py              # constantes e utilitários dos testes da API
-    │   │   ├── conftest.py               # banco temporário + IA falsa
-    │   │   ├── test_api_categorias.py    # /categorias e /regras
-    │   │   ├── test_api_frontend.py      # site servido: SPA, CSP, cache, sem path traversal
-    │   │   ├── test_api_importacoes.py   # enviar, listar e desfazer importações
-    │   │   ├── test_api_meses.py         # /meses com os mesmos totais do /resumo
-    │   │   ├── test_api_perfis.py        # /perfis só com nomes
-    │   │   ├── test_api_resumo.py        # fluxo completo: importar → classificar → resumo
-    │   │   ├── test_api_sistema.py       # /saude, /tarefas, reprocessar, OpenAPI, borda
-    │   │   ├── test_api_transacoes.py    # filtros, paginação e correção
-    │   │   └── test_api_validacao.py     # erros 422 nunca ecoam o valor enviado
-    │   ├── aplicacao/
-    │   │   ├── test_categorias.py        # casos de uso de categorias
-    │   │   ├── test_classificar.py       # classificação em lotes via fila
-    │   │   ├── test_corrigir.py          # correção que vira regra
-    │   │   ├── test_importar.py          # importação de extratos
-    │   │   └── test_resumo.py            # resumo do mês e desfazer importação
-    │   └── sqlite/
-    │       ├── test_sqlite_categorias.py # categorias padrão, categorias e regras
-    │       ├── test_sqlite_contas.py     # identificação de contas por HMAC
-    │       ├── test_sqlite_fila.py       # fila de tarefas
-    │       ├── test_sqlite_migracoes.py  # migrações, pragmas, unidade de trabalho
-    │       └── test_sqlite_transacoes.py # transações, importações e saldos
-    ├── lento/                            # desempenho (-m lento)
-    │   ├── test_lento_desempenho.py      # importar 1.000 em < 2 s; /resumo p95 < 100 ms
-    │   └── test_lento_meses.py           # /meses p95 < 100 ms com 10.000 transações
+    │   ├── test_privacidade.py           # garante zero descrição/valor/conta em logs e erros HTTP
+    │   ├── test_worker.py                # ciclo completo, sinais de parada e resiliência do worker
+    │   ├── api/                          # testes de contrato HTTP, validação, borda e site estático
+    │   ├── aplicacao/                    # testes dos casos de uso integrados ao SQLite
+    │   └── sqlite/                       # testes de migrações, concorrência da fila, HMAC e índices
+    ├── lento/
+    │   ├── test_lento_desempenho.py      # 1.000 importações < 2 s; /resumo p95 < 100 ms
+    │   └── test_lento_meses.py           # /meses p95 < 100 ms com 10.000 transações em 24 meses
     └── unit/
-        ├── test_arquitetura_camadas.py   # domínio/portas/aplicação não importam adaptadores
-        ├── test_config.py                # leitura das variáveis de ambiente
-        ├── test_exportar_openapi.py      # exportação determinística do contrato
-        ├── dominio/
-        │   ├── test_dinheiro.py          # conversão de valores em R$
-        │   ├── test_entidades.py         # entidades do domínio
-        │   ├── test_metricas.py          # resumo do mês
-        │   ├── test_metricas_totais.py   # totais iguais aos do resumo
-        │   └── test_normalizacao.py      # normalização de descrições
-        ├── ia/
-        │   ├── test_ia_falsa.py          # IA falsa e tipos da porta
-        │   └── test_ia_lmstudio.py       # cliente da IA com transporte simulado (sem rede)
-        └── leitores/
-            ├── test_leitor_csv.py        # leitor CSV
-            ├── test_leitor_ofx.py        # leitor OFX
-            └── test_leitor_perfil_csv.py # validação do perfil .toml
+        ├── test_arquitetura_camadas.py   # garante isolamento hexagonal entre camadas
+        ├── test_config.py                # validação das variáveis de ambiente
+        ├── test_exportar_openapi.py      # determinismo do contrato OpenAPI exportado
+        ├── dominio/                      # dinheiro, entidades, métricas e normalização
+        ├── ia/                           # cliente OpenAI-compatível e IA falsa
+        └── leitores/                     # OFX, CSV e perfis TOML
 ```
 
 </details>
 
 <details>
-<summary><strong>frontend/</strong> — árvore completa</summary>
+<summary><strong>frontend/</strong> — arquitetura completa do site e PWA</summary>
 
 ```text
 frontend/
-├── README.md                         # notas do frontend
-├── package.json                      # dependências e scripts (dev, build, check, test, gerar:api)
-├── package-lock.json                 # (gerado)
-├── biome.json                        # lint e formatação (Biome)
-├── tsconfig.json                     # TypeScript strict
-├── tsconfig.nucleo.json              # compila só o núcleo, sem tipos do Vite/Node
-├── vite.config.ts                    # build, proxy /api em dev e limite de 180 KB gzip
-├── vitest.config.ts                  # configuração dos testes
-├── playwright.config.ts              # ⏳ testes ponta a ponta
-├── index.html                        # página única do site
-├── openapi.json                      # contrato exportado pelo backend (gerado)
+├── README.md                         # guia técnico interno do frontend
+├── package.json                      # scripts e dependências (React 18, Vite, TanStack Query, Biome, Vitest, Playwright)
+├── package-lock.json                 # lockfile determinístico
+├── biome.json                        # regras de lint, formatação e bloqueio de imports no núcleo
+├── tsconfig.json                     # TypeScript strict (noUncheckedIndexedAccess)
+├── tsconfig.nucleo.json              # compilação isolada do núcleo (types: [], sem DOM/Vite/Node)
+├── vite.config.ts                    # build sem inline scripts, proxy /api em dev, plugin PWA e orçamento <= 180 KB gzip
+├── vitest.config.ts                  # suíte unitária, componentes e acessibilidade
+├── playwright.config.ts              # configuração dos testes ponta a ponta (E2E) contra API real + dados fictícios
+├── index.html                        # documento raiz SPA + vínculo do manifesto e script síncrono inicial
+├── openapi.json                      # contrato OpenAPI exportado pelo backend
+├── pwa/                              # infraestrutura enxuta do PWA (zero Workbox)
+│   ├── plugin.ts                     # gera dist/sw.js com hash do shell, audita URLs externas e valida orçamento gzip
+│   └── sw.js                         # service worker: cache exclusivo do shell estático e NetworkOnly para /api
 ├── scripts/
-│   └── gerar-api.mjs                 # openapi.json → src/nucleo/api/schema.d.ts (--check)
+│   ├── gerar-api.mjs                 # gera src/nucleo/api/schema.d.ts a partir de openapi.json (--check)
+│   └── gerar-icones.mjs              # gera de forma determinística os ícones PNG/SVG instaláveis do PWA
 ├── public/
-│   ├── tema-inicial.js               # aplica preferências de aparência e do menu antes da 1ª pintura
-│   ├── manifest.webmanifest          # ⏳ manifesto do PWA (nome, cores, ícones)
-│   └── icones/                       # ⏳ ícones do app instalável
-│                                     # ⏳ service worker: gerado no build (não versionado)
+│   ├── tema-inicial.js               # aplica preferências salvas antes da 1ª pintura (compatível com CSP script-src 'self')
+│   ├── manifest.webmanifest          # manifesto Web App instalável (ícones 192, 512 e maskable)
+│   └── icones/                       # ícones estáticos do aplicativo (SVG, 192, 512, maskable, apple-touch-icon)
 ├── src/
-│   ├── main.tsx                      # único ponto que liga núcleo + estilo + ui
-│   ├── vite-env.d.ts                 # tipos das variáveis do Vite (VITE_API_BASE)
-│   ├── estilo/                       # CSS puro, sem framework
-│   │   ├── fontes.css                # fontes locais (woff2), sem requisição externa
-│   │   ├── tokens.css                # tokens de design: tipografia, espaços, raios, sombras
-│   │   ├── temas.css                 # variáveis de cor
-│   │   ├── base.css                  # reset mínimo e estilos globais
-│   │   └── movimento.css             # transição entre páginas (View Transitions)
-│   ├── nucleo/                       # TypeScript puro (sem React, Vite nem window)
-│   │   ├── index.ts                  # API pública do núcleo
-│   │   ├── preferencias.ts           # preferências de interface no localStorage (lista branca)
-│   │   ├── tema.ts                   # preferência de aparência (armazenamento injetado)
+│   ├── main.tsx                      # ponto único que conecta núcleo + estilo + UI + registro do service worker
+│   ├── vite-env.d.ts                 # tipagem de ambiente do Vite
+│   ├── estilo/                       # CSS puro reutilizável (zero CSS-in-JS, zero CDN externa)
+│   │   ├── fontes.css                # fontes locais woff2 (@fontsource), com algarismos tabulares
+│   │   ├── tokens.css                # escala tipográfica, espaçamentos, raios, bordas e durações
+│   │   ├── temas.css                 # variáveis semânticas de superfície, texto, destaque e séries de gráficos
+│   │   ├── base.css                  # reset, foco visível e utilitários acessíveis
+│   │   └── movimento.css             # View Transitions suaves respeitando prefers-reduced-motion
+│   ├── nucleo/                       # TypeScript 100% puro (sem React, sem Vite, sem window)
+│   │   ├── index.ts                  # fachada pública do núcleo
+│   │   ├── preferencias.ts           # allowlist estrita de chaves permitidas no localStorage
+│   │   ├── tema.ts                   # resolução e persistência segura da preferência visual
 │   │   ├── api/
-│   │   │   ├── cliente.ts            # cliente HTTP; erros RFC 7807 viram mensagens seguras
-│   │   │   ├── endpoints.ts          # uma função tipada por rota de /api/v1
-│   │   │   └── schema.d.ts           # tipos da API (gerado do openapi.json)
+│   │   │   ├── cliente.ts            # fetch com timeout, AbortSignal e tradução segura de erros RFC 7807
+│   │   │   ├── endpoints.ts          # funções fortemente tipadas para cada endpoint de /api/v1
+│   │   │   └── schema.d.ts           # tipos gerados automaticamente do openapi.json
 │   │   ├── dominio/
-│   │   │   ├── datas.ts              # datas civis AAAA-MM-DD, sem fuso
-│   │   │   ├── dinheiro.ts           # formatação de centavos (bigint, sem float)
-│   │   │   ├── meses.ts              # regras do Painel: mês padrão, lacunas, links
-│   │   │   ├── transacoes.ts         # filtros ↔ URL, rótulos e mensagem da correção
-│   │   │   ├── importacao.ts         # validação do arquivo, mensagens e progresso da fila
-│   │   │   └── categorias.ts         # agrupamento por tipo, destinos para mover, erros por campo
+│   │   │   ├── datas.ts              # aritmética de datas civis AAAA-MM-DD sem new Date
+│   │   │   ├── dinheiro.ts           # formatação exata de centavos em R$ via bigint
+│   │   │   ├── meses.ts              # mês padrão, períodos parciais, janela de evolução com lacunas e rotas filtradas
+│   │   │   ├── transacoes.ts         # serialização de filtros na URL (incluindo duplicatas), rótulos e mensagens
+│   │   │   ├── importacao.ts         # validação prévia de arquivo (.ofx/.csv <= 5 MB) e cálculo de progresso da fila
+│   │   │   └── categorias.ts         # agrupamento por tipo, destinos válidos de migração e mapeamento de erros
 │   │   └── estado/
-│   │       ├── chaves.ts             # chaves de cache como dados
-│   │       ├── invalidacao.ts        # o que invalidar depois de cada mutação
-│   │       └── polling.ts            # quando repetir /tarefas e /saude
-│   └── ui/                           # React
-│       ├── app/                      # casca do app
-│       │   ├── App.tsx               # rotas (carregadas sob demanda) e provedores
-│       │   ├── Casca.tsx             # cabeçalho, navegação (barra inferior / lateral), conteúdo
+│   │       ├── chaves.ts             # fábrica pura de chaves de cache
+│   │       ├── invalidacao.ts        # matriz declarativa de invalidação após mutações e fim de fila
+│   │       └── polling.ts            # regras de intervalo de /tarefas (3 s ativo) e /saude (30 s / 3 s)
+│   └── ui/                           # camada React (a única a reescrever caso troque de framework)
+│       ├── app/                      # casca, roteamento lazy e provedores globais
+│       │   ├── App.tsx               # rotas sob demanda, provedores e conexão viva com /saude
+│       │   ├── Casca.tsx             # cabeçalho, barra inferior (mobile), lateral retrátil (PC) e banner offline
 │       │   ├── Casca.module.css
-│       │   ├── ErroDaApp.tsx         # página de erro inesperado
+│       │   ├── ErroDaApp.tsx         # fronteira de erro amigável em português
 │       │   ├── ErroDaApp.module.css
-│       │   ├── IndicadorSaude.tsx    # IA pronta/offline e pendências, no cabeçalho
+│       │   ├── IndicadorSaude.tsx    # status em tempo real da API, da IA e da fila no topo
 │       │   ├── IndicadorSaude.module.css
-│       │   ├── PaginaProvisoria.tsx  # página "em breve" das telas ainda não prontas
-│       │   ├── PaginaProvisoria.module.css
-│       │   ├── SeletorTema.tsx       # escolha de aparência (botões de rádio)
+│       │   ├── SeletorTema.tsx       # seletor acessível de aparência
 │       │   ├── SeletorTema.module.css
-│       │   ├── avisos.tsx            # avisos temporários (toasts)
-│       │   ├── consultas.ts          # QueryClient: não repete erros 4xx
-│       │   ├── contexto.ts           # cliente da API injetado por contexto
-│       │   ├── menu.tsx              # barra lateral retrátil (preferência salva)
-│       │   ├── online.ts             # detecta navegador sem rede
-│       │   └── tema.tsx              # contexto da preferência de aparência
-│       ├── componentes/              # peças reutilizáveis e acessíveis
-│       │   ├── index.ts              # exportações
-│       │   ├── Aviso.tsx             # aviso em linha e banner offline
-│       │   ├── Aviso.module.css
-│       │   ├── Botao.tsx             # botão (primário, secundário, perigo, fantasma)
-│       │   ├── Botao.module.css
-│       │   ├── Campo.tsx             # campo de texto e seleção com rótulo
-│       │   ├── Campo.module.css
-│       │   ├── Cartao.tsx            # cartão que nomeia a própria região
-│       │   ├── Cartao.module.css
-│       │   ├── CartaoMetrica.tsx     # cartão de valor com variação e selo
-│       │   ├── Dialogo.tsx           # diálogo de confirmação (foco inicial em "Cancelar")
-│       │   ├── Dialogo.module.css
-│       │   ├── Estados.tsx           # vazio e erro com nova tentativa
-│       │   ├── Estados.module.css
-│       │   ├── Folha.tsx             # folha modal: de baixo no celular, lateral no PC
-│       │   ├── Folha.module.css
-│       │   ├── Icone.tsx             # ícones de traço desenhados no projeto
-│       │   ├── Selo.tsx              # selo (entrada, saída, alerta)
-│       │   ├── Selo.module.css
-│       │   ├── Skeleton.tsx          # carregando com tamanho fixo (sem salto de layout)
-│       │   ├── Skeleton.module.css
-│       │   ├── foco.ts               # foco preso em camadas modais
-│       │   └── presenca.ts           # animações de entrada/saída e menos movimento
-│       ├── graficos/                 # gráficos em SVG, sem biblioteca
+│       │   ├── avisos.tsx            # região viva ARIA para notificações rápidas (toasts)
+│       │   ├── consultas.ts          # configuração do QueryClient e política de retry
+│       │   ├── contexto.ts           # injeção de ClienteApi
+│       │   ├── cor-da-barra.ts       # sincroniza meta theme-color do navegador/PWA
+│       │   ├── menu.tsx              # estado persistido da barra lateral retrátil
+│       │   ├── online.ts             # detecção reativa de conectividade
+│       │   └── tema.tsx              # provedor de aparência sincronizado entre abas
+│       ├── componentes/              # sistema de componentes próprios e acessíveis
 │       │   ├── index.ts
-│       │   ├── BarrasHorizontais.tsx # ranking (ex.: gastos por categoria)
-│       │   ├── BarrasMensais.tsx     # entradas x saídas por mês, com lacunas
+│       │   ├── Aviso.tsx             # alertas inline e banner sem conexão
+│       │   ├── Botao.tsx             # botões com estado carregando e prevenção de duplo envio
+│       │   ├── Campo.tsx             # inputs e seletores rotulados com mensagens de erro associadas
+│       │   ├── Cartao.tsx            # regiões nomeadas de conteúdo
+│       │   ├── CartaoMetrica.tsx     # destaque numérico tabular com selo semântico
+│       │   ├── Dialogo.tsx           # modal de confirmação com foco inicial seguro em "Cancelar"
+│       │   ├── Estados.tsx           # estados vazios acionáveis e erro com retentativa
+│       │   ├── Folha.tsx             # bottom sheet no celular / painel lateral no desktop
+│       │   ├── Icone.tsx             # ícones vetoriais próprios do projeto
+│       │   ├── Selo.tsx              # badges semânticos com ícone + texto (cor nunca sozinha)
+│       │   ├── Skeleton.tsx          # placeholders com dimensões fixas (zero CLS)
+│       │   ├── foco.ts               # armadilha e restauração de foco em camadas modais
+│       │   └── presenca.ts           # animações de entrada/saída e suporte a menos movimento
+│       ├── graficos/                 # visualizações financeiras em SVG puro (sem bibliotecas pesadas)
+│       │   ├── index.ts
+│       │   ├── BarrasHorizontais.tsx # gastos por categoria com tabela equivalente para leitores de tela
+│       │   ├── BarrasMensais.tsx     # entradas vs. saídas com representação visual explícita de lacunas
 │       │   ├── Graficos.module.css
-│       │   └── escala.ts             # proporções e marcas do eixo
-│       ├── hooks/                    # ponte fina entre núcleo e TanStack Query
+│       │   └── escala.ts             # cálculo de domínio e marcas de eixo sem duplicidade
+│       ├── hooks/                    # adaptadores finos entre o núcleo e o TanStack Query
 │       │   ├── index.ts
-│       │   ├── consultas.ts          # leituras
-│       │   ├── mutacoes.ts           # escritas (com invalidação do núcleo)
-│       │   └── invalidar.ts          # aplica as regras de invalidação
-│       └── telas/
-│           ├── painel/
-│           │   ├── index.tsx         # Painel do mês (mês escolhido pela URL)
-│           │   ├── BlocoResumo.tsx   # cartões, avisos e gastos por categoria (/resumo)
-│           │   ├── BlocoEvolucao.tsx # evolução de até 12 meses (/meses)
-│           │   ├── mensagens.ts      # textos de erro dos blocos
-│           │   └── Painel.module.css
-│           ├── transacoes/
-│           │   ├── index.tsx         # tela Transações: lista, filtros e correção
-│           │   ├── Filtros.tsx       # mês, categoria, estado e busca
-│           │   ├── ListaTransacoes.tsx # lista das transações
-│           │   ├── FolhaCorrecao.tsx # corrigir categoria e criar regra
-│           │   ├── useFiltrosDaUrl.ts # filtros guardados na URL
-│           │   ├── useListaTransacoes.ts # consulta paginada mantendo itens anteriores
-│           │   └── Transacoes.module.css
-│           ├── importar/
-│           │   ├── index.tsx         # tela Importar
-│           │   ├── Envio.tsx         # arrastar/escolher o arquivo e enviar
-│           │   ├── Resultado.tsx     # resumo da importação
-│           │   ├── Fila.tsx          # progresso da classificação pela IA
-│           │   ├── Historico.tsx     # importações anteriores e desfazer
-│           │   ├── erros.ts          # mensagens de erro seguras
-│           │   └── Importar.module.css
-│           └── categorias/
-│               ├── index.tsx         # tela Categorias e regras
-│               ├── BlocoCategorias.tsx # categorias agrupadas por tipo
-│               ├── BlocoRegras.tsx   # regras: ativar, desativar, excluir
-│               ├── FolhaCategoria.tsx # criar e renomear
-│               ├── FolhaMover.tsx    # excluir em uso: mover transações para outra
-│               ├── SeletorDestino.tsx # destino agrupado (mesmo tipo primeiro)
-│               ├── apoio.ts          # envios canceláveis e invalidação
-│               └── Categorias.module.css
-├── tests/                            # Vitest + Testing Library + MSW + axe (valores fictícios)
-│   ├── setup.ts                      # limpeza entre testes
-│   ├── estilo/
-│   │   ├── cor.ts                    # cálculo de distância de cor (apoio)
-│   │   ├── fontes.test.ts            # fontes locais, woff2, algarismos tabulares
-│   │   └── temas.test.ts             # contraste WCAG AA das cores
-│   ├── nucleo/
-│   │   ├── cliente.test.ts           # cliente HTTP e erros
-│   │   ├── datas.test.ts
-│   │   ├── dinheiro.test.ts
-│   │   ├── dinheiro-compacto.test.ts # valores curtos dos eixos
-│   │   ├── endpoints-api.test.ts     # cada rota (ambiente Node)
-│   │   ├── estado-cache.test.ts      # chaves, invalidação e polling
-│   │   ├── fronteira.test.ts         # núcleo sem React/Vite (lista branca de imports)
-│   │   ├── meses.test.ts
-│   │   ├── preferencias.test.ts
-│   │   ├── tema.test.ts              # preferência de aparência
-│   │   ├── transacoes.test.ts
-│   │   ├── importacao.test.ts
-│   │   └── categorias.test.ts
-│   └── ui/
-│       ├── axe.ts                    # roda o axe e devolve violações legíveis
-│       ├── movimento.ts              # simula prefers-reduced-motion
-│       ├── App.test.tsx              # casca, navegação e rotas
-│       ├── componentes.test.tsx
-│       ├── escala.test.ts
-│       ├── hooks-api.test.tsx
-│       ├── presenca.test.tsx
-│       └── telas/
-│           ├── painel/
-│           │   └── painel.test.tsx
-│           ├── transacoes/
-│           │   └── transacoes.test.tsx
-│           ├── importar/
-│           │   ├── handlers.ts       # API simulada (MSW) da tela
-│           │   └── importar.test.tsx
-│           └── categorias/
-│               ├── servidor.ts       # API simulada (MSW) da tela
-│               └── categorias.test.tsx
-└── e2e/                              # ⏳ testes ponta a ponta (Playwright)
+│       │   ├── consultas.ts          # hooks de leitura e detecção de fila_concluida
+│       │   ├── mutacoes.ts           # hooks de escrita canceláveis com invalidação automática
+│       │   └── invalidar.ts          # executor das regras de invalidação do núcleo
+│       └── telas/                    # as 4 áreas funcionais do aplicativo
+│           ├── painel/               # resumo do mês, alertas acionáveis, gastos e evolução
+│           ├── transacoes/           # listagem paginada, filtros na URL, duplicatas e folha de correção
+│           ├── importar/             # upload validado, resumo, progresso ao vivo da fila e desfazer
+│           └── categorias/           # CRUD de categorias (com migração de transações) e gestão de regras
+├── tests/                            # suíte Vitest + Testing Library + MSW + axe-core
+│   ├── setup.ts
+│   ├── estilo/                       # contraste WCAG AA, paleta e fontes locais
+│   ├── nucleo/                       # testes puros (fronteira, dinheiro, datas, cliente, estado, domínio)
+│   └── ui/                           # casca, componentes, gráficos, hooks, PWA e as 4 telas
+└── e2e/                              # testes ponta a ponta com Playwright (fluxo completo no navegador)
 ```
 
 </details>
 
+---
+
 ## Instalação
 
-### Requisitos
+### Pré-requisitos
 
 - **Python 3.13+**
 - **Node.js 22.12+**
-- **Uma IA no formato da API da OpenAI** (opcional). Recomendado: **[LM Studio](https://lmstudio.ai/)**
-  com um modelo de ~8–9B quantizado (ex.: Qwen 3.5 9B Q4_K_M) e o servidor local ligado. Sem IA, as
-  regras continuam funcionando e a fila espera a IA ficar disponível.
+- **Servidor de IA compatível com a API da OpenAI** *(opcional)*:
+  - **Local (recomendado):** [LM Studio](https://lmstudio.ai/), Ollama ou `llama-server` (um modelo
+    quantizado de ~8–9B parâmetros em `Q4_K_M`, como `Qwen 3.5 9B`, roda bem em GPUs de 8 GB VRAM).
+  - **Em nuvem:** qualquer provedor que exponha `/v1/chat/completions` com chave `Bearer`.
 
-### 1. Clonar
+### Passo a passo
 
 ```sh
+# 1. Clonar o repositório
 git clone <url-do-repositorio> assistente
 cd assistente
+
+# 2. Preparar o ambiente Python (backend/)
+cd backend
+python -m venv .venv
+# No Windows:
+.venv\Scripts\pip install -e ".[dev]"
+# No Linux / macOS:
+.venv/bin/pip install -e ".[dev]"
+
+# 3. Instalar dependências e compilar o site/PWA (frontend/)
+cd ../frontend
+npm ci
+npm run build          # gera o site estático + service worker em frontend/dist/
 ```
 
-### 2. Backend
+---
+
+## Como utilizar (IA local, IA em nuvem ou sem IA)
+
+### 1. Usando com IA Local (Padrão Recomendado — 100% Privado)
+
+Neste modo, **nenhum dado sai do seu computador**.
+
+#### Com o LM Studio (configuração padrão pronta para uso)
+1. Abra o **LM Studio**, baixe um modelo como `qwen/qwen3.5-9b` (Q4_K_M) e inicie o servidor local
+   na porta `1235` (`http://localhost:1235/v1`).
+2. Na raiz do projeto, suba o sistema:
+
+```powershell
+# Terminal 1 — Worker da fila de classificação (em backend/)
+cd backend
+.\.venv\Scripts\python -m assistente.worker
+
+# Terminal 2 — API + Site estático na mesma origem (em backend/)
+cd backend
+$env:ASSISTENTE_FRONTEND_DIR = "..\frontend\dist"
+.\.venv\Scripts\python -m assistente.api
+```
+
+3. Abra **http://127.0.0.1:8000** no navegador (e clique em *Instalar aplicativo* na barra do
+   navegador se quiser usá-lo como PWA).
+
+> **Usando outro servidor local (ex.: Ollama ou `llama.cpp`):** aponte `ASSISTENTE_IA_URL` (por
+> exemplo `http://localhost:11434/v1`), `ASSISTENTE_IA_MODELO` (ex.: `qwen2.5:7b`) e defina
+> `ASSISTENTE_IA_PREFILL=0` (o prefill `<think></think>` é uma otimização específica para desligar o
+> raciocínio longo do Qwen 3.5 no LM Studio).
+
+---
+
+### 2. Usando com IA em Nuvem / por Assinatura (API compatível com OpenAI)
+
+Se o seu computador não tiver GPU ou você preferir usar um modelo em nuvem (OpenAI, OpenRouter,
+Groq, Together ou qualquer endpoint compatível com `/v1/chat/completions`), configure as quatro
+variáveis da IA no ambiente antes de subir a API e o *worker*:
+
+#### No Windows (PowerShell)
+
+```powershell
+cd backend
+$env:ASSISTENTE_FRONTEND_DIR = "..\frontend\dist"
+$env:ASSISTENTE_IA_URL       = "https://api.openai.com/v1"     # ou outro provedor /v1
+$env:ASSISTENTE_IA_MODELO    = "gpt-4o-mini"                   # modelo escolhido no provedor
+$env:ASSISTENTE_IA_CHAVE     = "sk-sua-chave-aqui"             # enviada como Authorization: Bearer
+$env:ASSISTENTE_IA_PREFILL   = "0"                             # obrigatório na maioria das APIs em nuvem
+
+# Em outro terminal (com as mesmas variáveis ASSISTENTE_IA_* definidas):
+# .\.venv\Scripts\python -m assistente.worker
+.\.venv\Scripts\python -m assistente.api
+```
+
+#### No Linux / macOS (Bash/Zsh)
 
 ```sh
 cd backend
-python -m venv .venv
-# Windows
-.venv\Scripts\pip install -e ".[dev]"
-# Linux / macOS
-.venv/bin/pip install -e ".[dev]"
+export ASSISTENTE_FRONTEND_DIR="../frontend/dist"
+export ASSISTENTE_IA_URL="https://api.openai.com/v1"
+export ASSISTENTE_IA_MODELO="gpt-4o-mini"
+export ASSISTENTE_IA_CHAVE="sk-sua-chave-aqui"
+export ASSISTENTE_IA_PREFILL="0"
+
+.venv/bin/python -m assistente.worker &
+.venv/bin/python -m assistente.api
 ```
 
-### 3. Frontend
+> **Compromisso de privacidade com IA em nuvem:**
+> - O banco de dados SQLite, os valores em dinheiro, os saldos e os números de conta **continuam
+>   100% locais** e nunca são enviados.
+> - Para classificar as transações que não bateram em nenhuma regra sua, o *worker* envia ao
+>   provedor escolhido **apenas o sinal (`DEBITO`/`CREDITO`), a descrição do lançamento e a lista de
+>   nomes das suas categorias ativas**.
+> - `ASSISTENTE_IA_CHAVE` fica protegida fora de `repr`, logs e mensagens de erro. **Nunca grave sua
+>   chave em arquivos versionados pelo Git.**
+
+---
+
+### 3. Usando sem IA (100% determinístico)
+
+Não quer ligar nenhuma IA agora? Basta iniciar apenas a API (`python -m assistente.api`). Você
+importa os extratos normalmente, as suas regras classificam o que já conhecem na hora, você corrige
+manualmente o que quiser (criando novas regras) e, se um dia ligar o *worker* com uma IA, a fila
+processa o restante sem perder nada.
+
+---
+
+### 4. Uso diário com os seus extratos reais (pasta privada `dados/`)
+
+Por padrão, os comandos acima usam o banco de demonstração `backend/exemplos/dev.db` (dados
+fictícios), evitando misturar testes com a sua vida financeira. Para usar para valer no Windows:
+
+1. Copie `backend/scripts/modelo_execucao_real.bat.txt` para a **raiz** do repositório e renomeie
+   para `rodar_real.bat` (arquivos `.bat` na raiz e a pasta `dados/` não vão para o Git).
+2. Se for usar IA em nuvem, descomente e preencha as linhas `ASSISTENTE_IA_*` dentro do seu
+   `rodar_real.bat` local.
+3. Para bancos que exportam CSV, crie o perfil `.toml` do seu banco dentro de `dados/perfis_csv/`
+   seguindo `backend/exemplos/perfis_csv/exemplo.toml`.
+4. Dê dois cliques em `rodar_real.bat`: ele aponta o SQLite para `dados/real/assistente.db`, serve
+   `frontend/dist` e sobe API + *worker* em **http://127.0.0.1:8000**.
+
+---
+
+### 5. Modo de desenvolvimento (com recarregamento ao vivo)
+
+Para alterar código com dados fictícios em três terminais:
 
 ```sh
-cd frontend
-npm ci
-npm run build          # gera frontend/dist
-```
-
-### 4. Rodar (modo de desenvolvimento, com dados fictícios)
-
-Em três terminais:
-
-```sh
-# API em http://127.0.0.1:8000  (usa backend/exemplos/dev.db)
+# 1. API em http://127.0.0.1:8000 (usa backend/exemplos/dev.db)
 cd backend && .venv/Scripts/python -m assistente.api
 
-# Worker da fila (precisa da IA ligada para classificar)
+# 2. Worker da fila
 cd backend && .venv/Scripts/python -m assistente.worker
 
-# Site com recarregamento automático em http://127.0.0.1:5173
+# 3. Vite em http://127.0.0.1:5173 (proxy /api -> 127.0.0.1:8000)
 cd frontend && npm run dev
 ```
 
-> Use `127.0.0.1`, não outro IP: a API recusa origens diferentes.
+> Acesse sempre por `127.0.0.1` (não por IP da rede local): o middleware de segurança recusa
+> cabeçalhos `Host`/`Origin` não autorizados.
 
-### 5. Usar com os seus extratos
+---
 
-O arquivo `backend/scripts/modelo_execucao_real.bat.txt` é um modelo para Windows: copie-o para a raiz
-do repositório, renomeie para `.bat` e execute. Ele aponta o banco e os perfis para a pasta privada
-`dados/` (ignorada pelo Git), serve o site de `frontend/dist` e abre a API e o worker.
-Depois é só acessar **http://127.0.0.1:8000**.
+## Configuração por variáveis de ambiente
 
-Para um banco que exporta CSV, crie um perfil `.toml` em `dados/perfis_csv/` seguindo
-`backend/exemplos/perfis_csv/exemplo.toml`.
+Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambiente:
 
-## Configuração
-
-Tudo por variáveis de ambiente (nenhum caminho fixo no código):
-
-| Variável | Padrão | Para quê |
+| Variável | Padrão | Descrição |
 |---|---|---|
-| `ASSISTENTE_DB_PATH` | `exemplos/dev.db` | arquivo SQLite |
-| `ASSISTENTE_PERFIS_DIR` | `exemplos/perfis_csv` | perfis de CSV dos bancos |
-| `ASSISTENTE_FRONTEND_DIR` | *(vazio)* | pasta do site compilado; vazio = API sem site |
-| `ASSISTENTE_IA_URL` | `http://localhost:1235/v1` | servidor de IA no formato da API da OpenAI |
-| `ASSISTENTE_IA_MODELO` | `qwen/qwen3.5-9b` | modelo a usar |
-| `ASSISTENTE_IA_CHAVE` | *(opcional)* | chave de API de uma IA de assinatura; nunca aparece em logs |
-| `ASSISTENTE_IA_PREFILL` | `1` | `0` desliga o prefill `<think></think>` (só útil para o Qwen local) |
-| `ASSISTENTE_HOST` | `127.0.0.1` | interface da API (mantenha local) |
-| `ASSISTENTE_PORTA` | `8000` | porta da API |
-| `ASSISTENTE_SEGREDO` | *(opcional)* | segredo local; sem ele, um é gerado ao lado do banco |
+| `ASSISTENTE_DB_PATH` | `exemplos/dev.db` | Caminho do arquivo SQLite (o segredo HMAC fica ao lado em `*.segredo`). |
+| `ASSISTENTE_PERFIS_DIR` | `exemplos/perfis_csv` | Pasta com os perfis `.toml` de leitura de CSV. |
+| `ASSISTENTE_FRONTEND_DIR` | *(vazio)* | Pasta do site compilado (`frontend/dist`); vazio expõe apenas a API. |
+| `ASSISTENTE_IA_URL` | `http://localhost:1235/v1` | Endpoint base compatível com OpenAI (`/models` e `/chat/completions`). |
+| `ASSISTENTE_IA_MODELO` | `qwen/qwen3.5-9b` | Identificador do modelo no servidor local ou no provedor em nuvem. |
+| `ASSISTENTE_IA_CHAVE` | *(vazio)* | Chave `Bearer` opcional para provedores de IA em nuvem (nunca registrada em logs). |
+| `ASSISTENTE_IA_PREFILL` | `1` | `1` envia prefill `<think></think>` (rápido no Qwen 3.5 local); use `0` em APIs na nuvem ou outros modelos. |
+| `ASSISTENTE_HOST` | `127.0.0.1` | Interface de rede da API (mantenha `127.0.0.1` para acesso exclusivamente local). |
+| `ASSISTENTE_PORTA` | `8000` | Porta TCP onde a API (e o site em produção) escutam. |
+| `ASSISTENTE_SEGREDO` | *(opcional)* | Segredo HMAC para mascaramento de contas; se omitido, um é gerado automaticamente ao lado do banco. |
 
-## Sobre a IA
+---
 
-O projeto foi pensado para uma **IA local** — é o padrão recomendado, com privacidade total. Mas
-**quem usa escolhe a IA**:
-
-- A classificação passa pela porta **`ClassificadorIA`** (`backend/src/assistente/portas/ia.py`),
-  então o resto do app não depende de nenhum fornecedor.
-- O adaptador atual fala o **formato da API da OpenAI** (`POST {ASSISTENTE_IA_URL}/chat/completions`
-  e `GET {ASSISTENTE_IA_URL}/models` para saber se a IA está online). Basta mudar
-  `ASSISTENTE_IA_URL` e `ASSISTENTE_IA_MODELO` para usar outro servidor ou modelo compatível
-  (testado com o LM Studio; outros servidores no formato OpenAI devem funcionar da mesma forma).
-- **IA de assinatura (chave de API):** defina `ASSISTENTE_IA_URL` (endereço do serviço, terminando em
-  `/v1`), `ASSISTENTE_IA_MODELO`, `ASSISTENTE_IA_CHAVE` (enviada como `Authorization: Bearer ...`; nunca
-  registrada em logs nem em erros) e `ASSISTENTE_IA_PREFILL=0` (serviços na nuvem costumam rejeitar o
-  truque `<think></think>` usado com o Qwen local). Faça isso nas variáveis de ambiente/no seu `.bat`,
-  nunca em arquivos versionados.
-- **Atenção:** com uma IA na nuvem, as **descrições das transações** (e o sinal entrada/saída) saem do
-  seu computador e vão para esse serviço, junto com os nomes das suas categorias. Valores, saldos e
-  números de conta não são enviados. A escolha é de quem usa.
-
-## Desenvolvimento e testes
+## Desenvolvimento, qualidade e testes
 
 ```sh
-# Backend (em backend/)
-.venv/Scripts/python -m pytest                 # testes rápidos
-.venv/Scripts/python -m pytest -m lento        # desempenho
-.venv/Scripts/python -m pytest -m ia_local     # fumaça com a IA local real
+# Backend (dentro de backend/)
+.venv/Scripts/python -m pytest                        # suíte unitária e de integração
+.venv/Scripts/python -m pytest -m lento               # testes de desempenho (10k transações)
+.venv/Scripts/python -m pytest -m ia_local            # fumaça com a IA local real ligada
+.venv/Scripts/python scripts/exportar_openapi.py --verificar
 
-# Frontend (em frontend/)
-npm run check      # contrato da API + TypeScript + Biome
-npm test           # Vitest (núcleo, componentes, telas, acessibilidade com axe)
-npm run build      # build de produção (falha se o JS inicial passar de 180 KB gzip)
+# Frontend (dentro de frontend/)
+npm run check             # sincronia OpenAPI + TypeScript (app e núcleo) + Biome
+npm test                  # Vitest (núcleo, componentes, 4 telas, MSW e axe-core)
+npm run build             # build de produção + auditoria de URLs + orçamento <= 180 KB gzip
+npx playwright test       # testes ponta a ponta (E2E) no navegador
+
+# Raiz do monorepo (CI local completo)
+backend/.venv/Scripts/pre-commit run --all-files
 ```
 
-**Contrato da API:** ao mudar uma rota, rode `scripts/exportar_openapi.py` no backend e
-`npm run gerar:api` no frontend, e versione os dois arquivos gerados.
+**Atualizando o contrato entre Backend e Frontend:** sempre que alterar rotas ou DTOs em
+`backend/src/assistente/adaptadores/api/`, execute:
 
-**pre-commit** (na raiz): `pip install pre-commit && pre-commit install`. Ele bloqueia extratos e
-segredos, roda ruff + pytest quando o backend muda e check + Vitest quando o frontend muda.
+```sh
+cd backend  && .venv/Scripts/python scripts/exportar_openapi.py
+cd frontend && npm run gerar:api
+```
+
+---
 
 ## Privacidade e segurança
 
-- API só em `127.0.0.1`, com allowlist de `Host`/`Origin`, CSP restritiva
-  (`default-src 'self'`) e erros no padrão RFC 7807 sem detalhes internos.
-- Nenhum número de conta completo e nenhum nome de arquivo é guardado. Logs só têm ids, contagens e
-  tempos.
-- O navegador não guarda nada financeiro: só preferências de interface. O site não chama nenhum
-  servidor de terceiros, e as fontes são locais.
-- Com a IA local (padrão), nada sai do computador. Se quem usa apontar para uma IA na nuvem, as
-  descrições das transações vão para esse serviço (veja [Sobre a IA](#sobre-a-ia)).
-- O repositório tem **apenas dados fictícios** (`backend/exemplos/`); um hook do pre-commit bloqueia
-  extratos reais e chaves.
+- **Isolamento local por padrão:** a API escuta apenas em `127.0.0.1`, valida allowlist de `Host`
+  (contra *DNS rebinding*) e `Origin` em métodos de escrita (contra *CSRF*), e entrega o HTML com
+  `Content-Security-Policy` estrita (`default-src 'self'; frame-ancestors 'none'`).
+- **Zero vazamento em erros e logs:** respostas de erro seguem **RFC 7807** sem incluir o valor
+  rejeitado; exceções de CSV informam apenas linha e coluna; logs registram somente método,
+  rota-template, status HTTP e duração.
+- **Proteção de contas e uploads:** números completos de conta nunca são gravados (identificação via
+  `HMAC-SHA256` com segredo local e exibição apenas dos 4 últimos dígitos); nomes de arquivos de
+  upload são descartados; leitores bloqueiam entidades XML externas (`defusedxml`) e *ReDoS*.
+- **Navegador limpo:** `localStorage` aceita apenas preferências visuais em lista branca; o *service
+  worker* aplica `NetworkOnly` em `/api/*` para que nenhum dado financeiro fique em `Cache Storage`;
+  fontes são servidas localmente sem chamadas a CDNs ou terceiros.
+- **Trava contra commits acidentais:** `.gitignore` e `verificar_arquivos_sensiveis.py` bloqueiam
+  `dados/`, bancos `.db`/WAL, extratos `.ofx`/`.qfx`, `.env` e arquivos `*.segredo`.
+
+---
 
 ## Roadmap
 
-1. **Finanças (fase atual)**: extratos, classificação, métricas, site/PWA.
-2. **Mercado**: notícias de investimentos e negócios filtradas.
-3. **Mensagens**: resumo diário pela manhã (ex.: WhatsApp).
-4. **Assistente**: perguntas em linguagem natural sobre os próprios gastos.
-5. **Preços**: busca e comparação de produtos.
-6. **Família**: PWA multiusuário, servidor 24h em casa e dicas proativas
-   ("cuidado para não fechar no vermelho").
+1. **Fase 1 — Finanças (versão atual):** importação OFX/CSV, regras, fila resiliente, IA plugável
+   (local ou nuvem), métricas mensais, evolução com lacunas e aplicativo web/PWA completo.
+2. **Fase 2 — Mercado e investimentos:** acompanhamento de indicadores e notícias relevantes
+   filtradas com cálculos determinísticos de renda fixa e mercado.
+3. **Fase 3 — Mensagens e resumos matinais:** envio automático de resumos diários no celular.
+4. **Fase 4 — Assistente conversacional:** perguntas em linguagem natural sobre os seus gastos
+   respondidas pela IA ancorada nas funções determinísticas do domínio.
+5. **Fase 5 — Pesquisa e comparação de preços:** apoio inteligente a compras recorrentes.
+6. **Fase 6 — Modo família e servidor doméstico 24h:** múltiplos perfis com permissões, acesso
+   remoto privado (Tailscale) e alertas proativos antes de fechar o mês no vermelho.
 
 ## Licença
 
