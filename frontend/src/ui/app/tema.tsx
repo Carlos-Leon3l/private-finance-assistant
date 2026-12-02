@@ -20,6 +20,7 @@ import {
   type Tema,
   type TemaEfetivo,
 } from "../../nucleo";
+import { aplicarCorDaBarra } from "./cor-da-barra";
 
 interface ValorTema {
   readonly tema: Tema;
@@ -72,6 +73,7 @@ export function ProvedorTema({ children, armazenamento }: PropsProvedorTema) {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.tema = tema;
+    aplicarCorDaBarra(tema);
   }, [tema]);
 
   // Outra aba trocou o tema: acompanha (o evento `storage` so dispara nas OUTRAS abas).

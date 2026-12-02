@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img">
+  <title>Assistente financeiro</title>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="#f2e8d5"/>
+  <rect x="132" y="248" width="64" height="104" rx="12" fill="#8b3906"/>
+  <rect x="224" y="184" width="64" height="168" rx="12" fill="#8b3906"/>
+  <rect x="316" y="120" width="64" height="232" rx="12" fill="#8b3906"/>
+  <rect x="116" y="364" width="280" height="18" rx="9" fill="#38291b"/>
+</svg>

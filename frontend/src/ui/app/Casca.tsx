@@ -8,7 +8,8 @@ import {
   useState,
 } from "react";
 import { NavLink, Outlet } from "react-router";
-import { BannerOffline } from "../componentes/Aviso";
+import { Aviso, BannerOffline } from "../componentes/Aviso";
+import { Botao } from "../componentes/Botao";
 import { Folha } from "../componentes/Folha";
 import { Icone, type NomeIcone } from "../componentes/Icone";
 import { transicaoDePaginaDisponivel } from "../componentes/presenca";
@@ -17,6 +18,7 @@ import estilos from "./Casca.module.css";
 import { IndicadorSaude, type PropsIndicadorSaude } from "./IndicadorSaude";
 import { useMenu } from "./menu";
 import { useOffline } from "./online";
+import { useAtualizacaoPwa } from "./pwa";
 import { SeletorTema } from "./SeletorTema";
 import { useTema } from "./tema";
 
@@ -53,6 +55,12 @@ export interface PropsCasca {
  */
 export function Casca({ saude }: PropsCasca) {
   const offline = useOffline();
+  const atualizacao = useAtualizacaoPwa();
+  const conteudoRef = useRef<HTMLElement>(null);
+  const dispensarAtualizacao = () => {
+    atualizacao.dispensar();
+    conteudoRef.current?.focus();
+  };
   const [temaAberto, setTemaAberto] = useState(false);
   const { salvo } = useTema();
   const { recolhido, alternarMenu } = useMenu();
@@ -166,7 +174,26 @@ export function Casca({ saude }: PropsCasca) {
 
       <div className={estilos.coluna}>
         <BannerOffline offline={offline} />
-        <main id="conteudo" tabIndex={-1} className={`${estilos.conteudo} transicao-pagina`}>
+        <div role="status">
+          {atualizacao.visivel ? (
+            <div className={estilos.caixaAtualizacao}>
+              <Aviso tom="info" anunciar={false} onFechar={dispensarAtualizacao}>
+                <div className={estilos.bannerAtualizacao}>
+                  <span>Nova versão disponível. Atualize para carregar as melhorias.</span>
+                  <Botao variante="primario" onClick={atualizacao.atualizar}>
+                    Atualizar agora
+                  </Botao>
+                </div>
+              </Aviso>
+            </div>
+          ) : null}
+        </div>
+        <main
+          ref={conteudoRef}
+          id="conteudo"
+          tabIndex={-1}
+          className={`${estilos.conteudo} transicao-pagina`}
+        >
           <Suspense fallback={<CarregandoTela />}>
             <Outlet />
           </Suspense>

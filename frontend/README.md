@@ -17,12 +17,14 @@ A API precisa estar rodando em `127.0.0.1:8000` (veja `backend/`). Abra o site p
 | Comando                        | O que faz                                                    |
 | ------------------------------ | ------------------------------------------------------------ |
 | `npm run check`                | contrato (`gerar:api -- --check`) + `tsc --noEmit` + `biome` |
-| `npm test`                     | Vitest (núcleo, componentes, hooks, MSW, axe)                |
+| `npm test`                     | Vitest (núcleo, componentes, hooks, PWA, MSW, axe)           |
 | `npm run test:watch`           | Vitest em modo observação                                    |
-| `npm run build`                | tipos + build de produção em `dist/`                         |
+| `npm run build`                | tipos + build de produção + `sw.js` e orçamento em `dist/`   |
+| `npm run e2e`                  | Playwright ponta a ponta contra a API real com banco limpo   |
 | `npm run preview`              | serve o `dist/` em `127.0.0.1:4173`                          |
 | `npm run gerar:api`            | gera `src/nucleo/api/schema.d.ts` a partir de `openapi.json` |
 | `npm run gerar:api -- --check` | falha se `schema.d.ts` estiver desatualizado                 |
+| `npm run gerar:icones`         | gera os ícones determinísticos do PWA em `public/icones/`    |
 
 `npx biome check --write .` corrige a formatação. O pre-commit da raiz roda `check` e
 `test` só quando algo em `frontend/` muda.

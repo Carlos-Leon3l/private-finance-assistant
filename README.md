@@ -629,6 +629,8 @@ Neste modo, **nenhum dado sai do seu computador**.
    na porta `1235` (`http://localhost:1235/v1`).
 2. Na raiz do projeto, suba o sistema:
 
+#### No Windows (PowerShell)
+
 ```powershell
 # Terminal 1 — Worker da fila de classificação (em backend/)
 cd backend
@@ -638,6 +640,19 @@ cd backend
 cd backend
 $env:ASSISTENTE_FRONTEND_DIR = "..\frontend\dist"
 .\.venv\Scripts\python -m assistente.api
+```
+
+#### No Windows (Git Bash)
+
+```bash
+# Terminal 1 — Worker da fila de classificação (em backend/)
+cd backend
+./.venv/Scripts/python -m assistente.worker
+
+# Terminal 2 — API + Site estático na mesma origem (em backend/)
+cd backend
+export ASSISTENTE_FRONTEND_DIR="../frontend/dist"
+./.venv/Scripts/python -m assistente.api
 ```
 
 3. Abra **http://127.0.0.1:8000** no navegador (e clique em *Instalar aplicativo* na barra do
@@ -669,6 +684,21 @@ $env:ASSISTENTE_IA_PREFILL   = "0"                             # obrigatório na
 # Em outro terminal (com as mesmas variáveis ASSISTENTE_IA_* definidas):
 # .\.venv\Scripts\python -m assistente.worker
 .\.venv\Scripts\python -m assistente.api
+```
+
+#### No Windows (Git Bash)
+
+```bash
+cd backend
+export ASSISTENTE_FRONTEND_DIR="../frontend/dist"
+export ASSISTENTE_IA_URL="https://api.openai.com/v1"
+export ASSISTENTE_IA_MODELO="gpt-4o-mini"
+export ASSISTENTE_IA_CHAVE="sk-sua-chave-aqui"
+export ASSISTENTE_IA_PREFILL="0"
+
+# Em outro terminal Git Bash (com as mesmas variáveis ASSISTENTE_IA_* definidas):
+# ./.venv/Scripts/python -m assistente.worker
+./.venv/Scripts/python -m assistente.api
 ```
 
 #### No Linux / macOS (Bash/Zsh)
