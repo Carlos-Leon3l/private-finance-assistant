@@ -11,6 +11,7 @@ import {
   ROTULOS_ESTADO,
   rotuloMes,
   TAMANHO_MAXIMO_BUSCA,
+  temFiltroAlemDoMes,
 } from "../../../nucleo/dominio/transacoes";
 import { Botao } from "../../componentes/Botao";
 import { Campo, type OpcaoSeletor, Seletor } from "../../componentes/Campo";
@@ -147,11 +148,7 @@ export const Filtros = memo(function Filtros({
   categorias,
   alterar,
 }: PropsFiltros) {
-  const algumFiltro =
-    filtros.categoria !== undefined ||
-    filtros.estado !== undefined ||
-    filtros.duplicatas === true ||
-    filtros.busca !== undefined;
+  const algumFiltro = temFiltroAlemDoMes(filtros);
   return (
     <div className={estilos.filtros}>
       <Seletor

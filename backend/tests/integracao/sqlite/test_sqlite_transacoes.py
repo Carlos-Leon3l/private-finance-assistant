@@ -196,12 +196,15 @@ def test_listar_filtro_possivel_duplicata(banco, conta_id):
     assert listar(possivel_duplicata=True) == {suspeita, fora_do_mes}
     assert listar(possivel_duplicata=False) == {normal}
     assert listar() == {normal, suspeita, fora_do_mes}
-    assert listar(mes="2026-03", possivel_duplicata=True) == {suspeita}
+    executadas: list[str] = []
+    banco.conexao.set_trace_callback(executadas.append)
+    try:
+        assert listar(mes="2026-03", possivel_duplicata=True) == {suspeita}
+    finally:
+        banco.conexao.set_trace_callback(None)
+    consulta_select = next(s for s in executadas if "ORDER BY data DESC" in s)
     plano = " ".join(
-        str(linha[-1])
-        for linha in banco.conexao.execute(
-            "EXPLAIN QUERY PLAN SELECT id FROM transacoes WHERE possivel_duplicata = 1"
-        )
+        str(linha[-1]) for linha in banco.conexao.execute(f"EXPLAIN QUERY PLAN {consulta_select}")
     )
     assert "idx_transacoes_possivel_duplicata" in plano
 

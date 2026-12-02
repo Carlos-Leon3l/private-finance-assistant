@@ -164,7 +164,7 @@ def processar_proxima_tarefa(
     inicio = cronometro()
     try:
         transacoes = repo.transacoes.por_ids(tarefa.itens)
-        nomes, por_chave = _permitidas(repo)
+        nomes, _ = _permitidas(repo)
         itens = [
             ItemClassificacao(id=t.id, descricao=t.descricao, sinal=t.sinal) for t in transacoes
         ]

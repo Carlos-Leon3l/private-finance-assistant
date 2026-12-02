@@ -387,7 +387,8 @@ backend/
 │           ├── fila.py                   # fila de tarefas em SQLite
 │           ├── repositorios.py           # repositórios (conta identificada por HMAC)
 │           └── migracoes/
-│               └── 0001_inicial.sql      # schema inicial da fase 1
+│               ├── 0001_inicial.sql          # schema inicial da fase 1
+│               └── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
 └── tests/                                # só dados fictícios
     ├── conftest.py                       # fixtures compartilhadas
     ├── fumaca/
