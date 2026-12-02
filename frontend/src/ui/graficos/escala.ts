@@ -75,7 +75,7 @@ export function marcasDoEixo(d: Dominio): Array<{ valor: number; posicao: number
   } else {
     valores = [d.positivo, 0, -d.negativo];
   }
-  return valores.map((valor) => ({ valor, posicao: posicaoNoEixo(valor, d) }));
+  return [...new Set(valores)].map((valor) => ({ valor, posicao: posicaoNoEixo(valor, d) }));
 }
 
 /** `useId()` do React tem ":" (invalido dentro de url(#...)). */

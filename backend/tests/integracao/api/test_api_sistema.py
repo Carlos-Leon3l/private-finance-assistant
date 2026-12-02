@@ -183,3 +183,19 @@ def test_log_de_acesso_so_com_rota_template(cliente, caplog):
     assert "termo-sigiloso" not in servidor
     assert "424242" not in servidor
     assert "/7" not in servidor
+
+
+def test_criar_app_repassa_ia_chave_e_ia_prefill_da_config(tmp_path):
+    cfg = carregar_config(
+        {
+            "ASSISTENTE_DB_PATH": str(tmp_path / "t.db"),
+            "ASSISTENTE_SEGREDO": "s",
+            "ASSISTENTE_IA_CHAVE": "sk-teste-falsa",
+            "ASSISTENTE_IA_PREFILL": "0",
+        }
+    )
+    app = criar_app(cfg)
+    ia = app.state.contexto.ia
+    assert ia._cabecalhos == {"Authorization": "Bearer sk-teste-falsa"}
+    assert ia._prefill is False
+    ia.close()

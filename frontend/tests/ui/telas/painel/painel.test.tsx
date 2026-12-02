@@ -96,12 +96,24 @@ const pedidosResumo: string[] = [];
 
 function api(opcoes: { meses?: () => Response; resumo?: (mes: string) => Response } = {}) {
   servidor.use(
+    http.get("*/api/v1/saude", () =>
+      HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
+    ),
     http.get("*/api/v1/meses", () => (opcoes.meses ? opcoes.meses() : HttpResponse.json(MESES))),
     http.get("*/api/v1/resumo", ({ request }) => {
       const mes = new URL(request.url).searchParams.get("mes") ?? "";
       pedidosResumo.push(mes);
       return opcoes.resumo ? opcoes.resumo(mes) : HttpResponse.json(resumoFalso(mes));
     }),
+    // Fallbacks para navegacao entre rotas nos testes de atalhos/CTA:
+    http.get("*/api/v1/categorias", () => HttpResponse.json([])),
+    http.get("*/api/v1/transacoes", () =>
+      HttpResponse.json({ itens: [], total: 0, pagina: 1, por_pagina: 50 }),
+    ),
+    http.get("*/api/v1/perfis", () => HttpResponse.json({ nomes: [] })),
+    http.get("*/api/v1/contas", () => HttpResponse.json([])),
+    http.get("*/api/v1/importacoes", () => HttpResponse.json([])),
+    http.get("*/api/v1/tarefas", () => HttpResponse.json([])),
   );
 }
 
@@ -305,9 +317,9 @@ describe("painel (RF-03)", () => {
     expect(screen.getByRole("link", { name: "Revisar pendentes" }).getAttribute("href")).toBe(
       "/transacoes?estado=pendente_revisao&mes=2026-11",
     );
-    expect(screen.getByRole("link", { name: "Ver transações do mês" }).getAttribute("href")).toBe(
-      "/transacoes?mes=2026-11",
-    );
+    expect(
+      screen.getByRole("link", { name: "Revisar possíveis duplicatas" }).getAttribute("href"),
+    ).toBe("/transacoes?duplicatas=1&mes=2026-11");
     fireEvent.click(screen.getByRole("link", { name: "Revisar pendentes" }));
     await screen.findByRole("heading", { level: 1, name: "Transações" });
     expect(window.location.search).toBe("?estado=pendente_revisao&mes=2026-11");

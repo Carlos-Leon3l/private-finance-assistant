@@ -52,6 +52,10 @@ def listar_transacoes(
     estado: Estado | None = None,
     sinal: Sinal | None = None,
     busca: Annotated[str | None, Query(max_length=TAMANHO_MAXIMO_BUSCA)] = None,
+    possivel_duplicata: Annotated[
+        bool | None,
+        Query(description="true: so as marcadas como possivel duplicata; false: so as demais"),
+    ] = None,
     pagina: Annotated[int, Query(ge=1)] = 1,
     por_pagina: Annotated[int, Query(ge=1, le=MAX_POR_PAGINA)] = 50,
 ) -> PaginaTransacoesDto:
@@ -61,6 +65,7 @@ def listar_transacoes(
         estado=estado,
         sinal=sinal,
         busca=busca,
+        possivel_duplicata=possivel_duplicata,
         pagina=pagina,
         por_pagina=por_pagina,
     )

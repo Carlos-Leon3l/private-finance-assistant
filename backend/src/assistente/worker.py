@@ -127,7 +127,13 @@ def main(
         if fabrica_ia is not None:
             ia = fabrica_ia(config.ia_url, config.ia_modelo)
         else:
-            lmstudio = ClassificadorLMStudio(config.ia_url, config.ia_modelo, timeout=TIMEOUT_IA)
+            lmstudio = ClassificadorLMStudio(
+                config.ia_url,
+                config.ia_modelo,
+                timeout=TIMEOUT_IA,
+                chave=config.ia_chave,
+                prefill=config.ia_prefill,
+            )
             ia = lmstudio
         _log.info("worker: iniciado uma_vez=%s intervalo_s=%s", args.uma_vez, args.intervalo)
         executar(

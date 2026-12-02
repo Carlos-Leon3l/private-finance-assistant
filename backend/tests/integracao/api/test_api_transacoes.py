@@ -38,9 +38,34 @@ def test_filtros(importado):
     assert todas_transacoes(importado, categoria_id=mercado) == []
 
 
+def test_filtro_possivel_duplicata(importado, config):
+    import sqlite3
+
+    todas = todas_transacoes(importado)
+    marcadas = {todas[0]["id"], todas[3]["id"]}
+    conn = sqlite3.connect(config.db_path)
+    with conn:
+        conn.executemany(
+            "UPDATE transacoes SET possivel_duplicata = 1 WHERE id = ?", [(i,) for i in marcadas]
+        )
+    conn.close()
+
+    sim = todas_transacoes(importado, possivel_duplicata="true")
+    assert {t["id"] for t in sim} == marcadas
+    assert all(t["possivel_duplicata"] for t in sim)
+    nao = todas_transacoes(importado, possivel_duplicata="false")
+    assert len(nao) == len(todas) - 2 and not any(t["possivel_duplicata"] for t in nao)
+    mes = todas[0]["data"][:7]
+    no_mes = todas_transacoes(importado, mes=mes, possivel_duplicata="true")
+    assert {t["id"] for t in no_mes} == {t["id"] for t in sim if t["data"].startswith(mes)}
+    pagina = importado.get(f"{V1}/transacoes", params={"possivel_duplicata": 1}).json()
+    assert pagina["total"] == 2
+
+
 @pytest.mark.parametrize(
     "params",
     [
+        {"possivel_duplicata": "talvez"},
         {"mes": "2026-13"},
         {"mes": "2026-1"},
         {"mes": "0000-01"},

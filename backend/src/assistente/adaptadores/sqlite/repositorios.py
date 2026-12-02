@@ -468,6 +468,10 @@ class TransacoesSqlite:
                 if Sinal(filtros.sinal) is Sinal.DEBITO
                 else "valor_centavos >= 0"
             )
+        if filtros.possivel_duplicata is not None:
+            condicoes.append(
+                "possivel_duplicata = 1" if filtros.possivel_duplicata else "possivel_duplicata = 0"
+            )
         termo = normalizar_para_hash_v1(filtros.busca or "")
         if termo:
             condicoes.append("norm_v1(descricao) LIKE ? ESCAPE '\\'")

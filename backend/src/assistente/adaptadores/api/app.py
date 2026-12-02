@@ -66,7 +66,9 @@ def criar_app(
 ) -> FastAPI:
     ia_propria: ClassificadorLMStudio | None = None
     if ia is None:
-        ia_propria = ClassificadorLMStudio(config.ia_url, config.ia_modelo)
+        ia_propria = ClassificadorLMStudio(
+            config.ia_url, config.ia_modelo, chave=config.ia_chave, prefill=config.ia_prefill
+        )
         ia = ia_propria
     contexto = ContextoApi(
         config=config,

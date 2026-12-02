@@ -199,5 +199,13 @@ export function handlers(estado: EstadoFalso) {
       estado.regras = estado.regras.filter((r) => r.id !== id);
       return new HttpResponse(null, { status: 204 });
     }),
+    // Fallbacks para o cabecalho (/saude) e navegacao para outras telas:
+    http.get("*/api/v1/saude", () =>
+      HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
+    ),
+    http.get("*/api/v1/meses", () => HttpResponse.json([])),
+    http.get("*/api/v1/transacoes", () =>
+      HttpResponse.json({ itens: [], total: 0, pagina: 1, por_pagina: 50 }),
+    ),
   ];
 }

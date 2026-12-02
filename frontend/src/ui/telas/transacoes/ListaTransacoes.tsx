@@ -74,6 +74,11 @@ export const ItemTransacao = memo(function ItemTransacao({
               <span aria-hidden="true">{origem.rotulo}</span>
               <span className="visualmente-oculto">{origem.completo}</span>
             </Selo>
+            {t.possivel_duplicata ? (
+              <Selo tom="alerta" icone="alerta">
+                Possível duplicata
+              </Selo>
+            ) : null}
           </span>
         </span>
         <span className={`${estilos.valor} ${estilos[valor.tom]} numero`}>

@@ -23,10 +23,21 @@ import {
 const url = (q: string) => new URLSearchParams(q);
 
 describe("filtros na URL", () => {
-  it("le os quatro filtros validos", () => {
+  it("le os filtros validos, incluindo duplicatas", () => {
     expect(
-      lerFiltrosDaUrl(url("mes=2026-10&categoria=3&estado=pendente_revisao&busca=padaria")),
-    ).toEqual({ mes: "2026-10", categoria: 3, estado: "pendente_revisao", busca: "padaria" });
+      lerFiltrosDaUrl(
+        url("mes=2026-10&categoria=3&estado=pendente_revisao&duplicatas=1&busca=padaria"),
+      ),
+    ).toEqual({
+      mes: "2026-10",
+      categoria: 3,
+      estado: "pendente_revisao",
+      duplicatas: true,
+      busca: "padaria",
+    });
+    expect(lerFiltrosDaUrl(url("duplicatas=true"))).toEqual({ duplicatas: true });
+    expect(lerFiltrosDaUrl(url("duplicatas=0"))).toEqual({});
+    expect(lerFiltrosDaUrl(url("duplicatas=sim"))).toEqual({});
   });
 
   it.each([
@@ -69,11 +80,14 @@ describe("filtros na URL", () => {
     expect(lerFiltrosDaUrl(url(filtrosParaUrl({ busca }).toString())).busca).toBe(busca);
   });
 
-  it("converte para a consulta da API (categoria -> categoria_id)", () => {
-    expect(filtrosParaConsulta({ categoria: 3, estado: ESTADO_REVISAR }, "2026-11")).toEqual({
+  it("converte para a consulta da API (categoria -> categoria_id, duplicatas -> possivel_duplicata)", () => {
+    expect(
+      filtrosParaConsulta({ categoria: 3, estado: ESTADO_REVISAR, duplicatas: true }, "2026-11"),
+    ).toEqual({
       mes: "2026-11",
       categoria_id: 3,
       estado: "pendente_revisao",
+      possivel_duplicata: true,
     });
     expect(filtrosParaConsulta({ mes: "2020-01" }, "2026-11")).toEqual({ mes: "2026-11" });
   });
@@ -81,6 +95,7 @@ describe("filtros na URL", () => {
   it("temFiltroAlemDoMes", () => {
     expect(temFiltroAlemDoMes({ mes: "2026-11" })).toBe(false);
     expect(temFiltroAlemDoMes({ busca: "x" })).toBe(true);
+    expect(temFiltroAlemDoMes({ duplicatas: true })).toBe(true);
   });
 
   it("lerIdCategoria", () => {

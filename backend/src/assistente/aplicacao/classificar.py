@@ -164,13 +164,16 @@ def processar_proxima_tarefa(
     inicio = cronometro()
     try:
         transacoes = repo.transacoes.por_ids(tarefa.itens)
-        nomes, por_chave = _permitidas(repo)
+        nomes, _ = _permitidas(repo)
         itens = [
             ItemClassificacao(id=t.id, descricao=t.descricao, sinal=t.sinal) for t in transacoes
         ]
         respostas = ia.classificar(itens, nomes) if itens else []
         with repo.transacao():
-            resultado = _gravar(repo, transacoes, respostas, por_chave)
+            # Revalida dentro da transacao: categoria desativada ou excluida durante a
+            # chamada a IA (ate 60 s) vira pendente_revisao em vez de gravar inativa/FK.
+            _, por_chave_atual = _permitidas(repo)
+            resultado = _gravar(repo, transacoes, respostas, por_chave_atual)
             fila.concluir(tarefa)  # TarefaObsoleta aqui desfaz as gravacoes do lote
     except TarefaObsoleta:
         _log.warning("classificacao: tarefa=%d obsoleta; resultado descartado", tarefa.id)

@@ -410,3 +410,31 @@ def test_falha_ao_registrar_erro_nao_propaga(banco, monkeypatch, caplog):
     assert _processar(banco, ClassificadorFalso(modo="timeout")) is True
     assert banco.fila.obter_tarefa(tarefa_id).status is StatusTarefa.PROCESSANDO
     assert "codigo=excecao:operationalerror original=timeout" in caplog.text
+
+
+def test_categoria_desativada_ou_excluida_durante_chamada_ia_vai_para_revisao(banco):
+    ids = _transacoes(banco, 3)
+    lazer = banco.categorias.criar(
+        "Hobby Temporario", banco.categorias.obter_por_nome("Lazer").tipo
+    )
+    banco.fila.enfileirar_lote(ids)
+
+    class MudaCategoriasNoMeio(ClassificadorFalso):
+        def classificar(self, itens, categorias_por_sinal):
+            respostas = super().classificar(itens, categorias_por_sinal)
+            banco.categorias.desativar(_cat(banco, "Mercado"))
+            banco.categorias.excluir(lazer.id)
+            return respostas
+
+    ia = MudaCategoriasNoMeio(
+        respostas={
+            ids[0]: "Mercado",
+            ids[1]: "Hobby Temporario",
+            ids[2]: "Saúde",
+        }
+    )
+    assert _processar(banco, ia) is True
+    r0, r1, r2 = banco.transacoes.por_ids(ids)
+    assert r0.estado is Estado.PENDENTE_REVISAO and r0.categoria_id is None
+    assert r1.estado is Estado.PENDENTE_REVISAO and r1.categoria_id is None
+    assert r2.estado is Estado.CLASSIFICADA and r2.categoria_id == _cat(banco, "Saúde")

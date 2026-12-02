@@ -104,8 +104,8 @@ class MiddlewareBorda:
         host = (urlsplit(origem).hostname or "").lower()
         if self._qualquer_host:
             meu_host = _cabecalho(scope, b"host")
-            return meu_host is not None and host == _host_sem_porta(meu_host)
-        return host in self._hosts
+            return meu_host is not None and host == _host_sem_porta(meu_host).strip("[]")
+        return host in {h.strip("[]") for h in self._hosts}
 
     def _limite(self, scope: Scope) -> int:
         if scope["method"] == "POST" and scope.get("path") == ROTA_UPLOAD:

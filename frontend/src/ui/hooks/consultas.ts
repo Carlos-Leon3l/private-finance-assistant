@@ -32,6 +32,7 @@ export function useSaude() {
   return useQuery({
     queryKey: chaves.saude(),
     queryFn: ({ signal }) => api.saude({ signal }),
+    staleTime: 0,
     retry: deveRetentar,
     refetchOnWindowFocus: true,
     refetchInterval: (consulta) => intervaloSaude(consulta.state.data),

@@ -1253,6 +1253,8 @@ export interface operations {
                 mes?: string | null;
                 pagina?: number;
                 por_pagina?: number;
+                /** @description true: so as marcadas como possivel duplicata; false: so as demais */
+                possivel_duplicata?: boolean | null;
                 sinal?: components["schemas"]["Sinal"] | null;
             };
             header?: never;

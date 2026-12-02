@@ -1928,6 +1928,24 @@
             }
           },
           {
+            "description": "true: so as marcadas como possivel duplicata; false: so as demais",
+            "in": "query",
+            "name": "possivel_duplicata",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: so as marcadas como possivel duplicata; false: so as demais",
+              "title": "Possivel Duplicata"
+            }
+          },
+          {
             "in": "query",
             "name": "pagina",
             "required": false,

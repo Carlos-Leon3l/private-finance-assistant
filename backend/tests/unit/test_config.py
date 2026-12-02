@@ -17,6 +17,8 @@ def test_padroes_seguros():
     assert c.porta == 8000
     assert c.segredo is None
     assert c.frontend_dir is None  # sem padrao: a API nao serve o site
+    assert c.ia_chave is None
+    assert c.ia_prefill is True
     assert not c.db_path.is_absolute() and not c.perfis_dir.is_absolute()
 
 
@@ -77,3 +79,18 @@ def test_sem_caminhos_absolutos_em_src():
         if padrao.search(linha)
     ]
     assert achados == []
+
+
+def test_chave_da_ia_opcional_e_fora_do_repr():
+    c = carregar_config({"ASSISTENTE_IA_CHAVE": "  sk-falsa-nao-mostrar  "})
+    assert c.ia_chave == "sk-falsa-nao-mostrar"
+    assert "sk-falsa-nao-mostrar" not in repr(c)
+    assert carregar_config({"ASSISTENTE_IA_CHAVE": "  "}).ia_chave is None
+
+
+@pytest.mark.parametrize(
+    ("bruto", "esperado"),
+    [("0", False), ("false", False), ("nao", False), ("1", True), ("sim", True), ("", True)],
+)
+def test_prefill_da_ia(bruto, esperado):
+    assert carregar_config({"ASSISTENTE_IA_PREFILL": bruto}).ia_prefill is esperado

@@ -265,8 +265,13 @@ export function plural(n: number, singular: string, varios: string): string {
 export function caminhoTransacoes(filtros: {
   readonly mes?: string;
   readonly estado?: NonNullable<ConsultaTransacoes["estado"]>;
+  readonly duplicatas?: boolean;
 }): string {
-  return `/transacoes${montarConsulta({ mes: filtros.mes, estado: filtros.estado })}`;
+  return `/transacoes${montarConsulta({
+    mes: filtros.mes,
+    estado: filtros.estado,
+    duplicatas: filtros.duplicatas === true ? 1 : undefined,
+  })}`;
 }
 
 /**
@@ -276,4 +281,9 @@ export function caminhoTransacoes(filtros: {
  */
 export function caminhoRevisarPendentes(mes: string): string {
   return caminhoTransacoes({ mes, estado: "pendente_revisao" });
+}
+
+/** Atalho "Revisar possíveis duplicatas" do Painel para a lista filtrada do mes. */
+export function caminhoPossiveisDuplicatas(mes: string): string {
+  return caminhoTransacoes({ mes, duplicatas: true });
 }
