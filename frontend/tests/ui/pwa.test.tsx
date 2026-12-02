@@ -496,5 +496,6 @@ describe("registro do Service Worker e banner de atualizacao na Casca", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dispensar aviso" }));
     expect(screen.queryByText(/Nova versão disponível/)).toBeNull();
+    expect(document.activeElement?.id).toBe("conteudo");
   });
 });
