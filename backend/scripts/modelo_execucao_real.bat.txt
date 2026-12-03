@@ -26,8 +26,10 @@ rem Site (build do frontend, gerado por "npm run build" em frontend\). A API o s
 rem em http://127.0.0.1:8000/ ; sem a pasta (ou sem index.html) a API funciona igual.
 set "ASSISTENTE_FRONTEND_DIR=%~dp0frontend\dist"
 
-rem Opcional: IA local (LM Studio) e porta da API.
-rem set "ASSISTENTE_IA_URL=http://localhost:1235/v1"
+rem Opcional: IA local (LM Studio) e ajustes de lote/timeout.
+rem set "ASSISTENTE_IA_URL=http://127.0.0.1:1235/v1"
+rem set "ASSISTENTE_IA_TIMEOUT=180"
+rem set "ASSISTENTE_IA_LOTE=5"
 rem set "ASSISTENTE_PORTA=8000"
 
 rem Opcional: IA de assinatura (nuvem) no formato da API da OpenAI.
@@ -41,6 +43,14 @@ rem set "ASSISTENTE_IA_PREFILL=0"
 rem Cria as pastas privadas se ainda nao existirem.
 if not exist "dados\real" mkdir "dados\real"
 if not exist "dados\perfis_csv" mkdir "dados\perfis_csv"
+
+rem Se nao houver chave de nuvem e o CLI do LM Studio existir, sobe o servidor local
+rem enxuto (sem precisar abrir a janela pesada do LM Studio: contexto 2048 e 1 lote por vez).
+set "LMS_EXE=%USERPROFILE%\.lmstudio\bin\lms.exe"
+if "%ASSISTENTE_IA_CHAVE%"=="" if exist "%LMS_EXE%" (
+    "%LMS_EXE%" server start --port 1235
+    "%LMS_EXE%" ps | findstr /i "qwen3.5-9b" >nul || "%LMS_EXE%" load qwen/qwen3.5-9b -c 2048 --parallel 1 --gpu max -y
+)
 
 rem Inicia o worker da fila de classificacao em outra janela.
 start "assistente-worker" backend\.venv\Scripts\python -m assistente.worker

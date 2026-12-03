@@ -62,6 +62,7 @@ def corrigir_categoria(
                 regra = repo.regras.criar_ou_atualizar(padrao, transacao.sinal, categoria_id)
                 reaplicadas = _reaplicar(repo, regra)
 
+        repo.fila.limpar_falhas_resolvidas()
         atualizada = repo.transacoes.obter(transacao_id)
         if atualizada is None:  # defesa: removida no meio da operacao
             raise NaoEncontrado("transacao inexistente")

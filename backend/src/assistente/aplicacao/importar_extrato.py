@@ -159,6 +159,8 @@ def importar_extrato(
     formato_detectado_ou_nome: str | None,
     leitores: LeitoresExtrato,
     conta_apelido: str | None,
+    *,
+    tamanho_lote: int = TAMANHO_MAXIMO_LOTE,
 ) -> ResumoImportacao:
     """Importa o extrato de forma atomica e devolve o resumo (RF-01..RF-03).
 
@@ -180,6 +182,12 @@ def importar_extrato(
         raise TypeError("leitores deve ser LeitoresExtrato")
     if not isinstance(conteudo, bytes | bytearray):
         raise TypeError("conteudo deve ser bytes")
+    if (
+        not isinstance(tamanho_lote, int)
+        or isinstance(tamanho_lote, bool)
+        or not 1 <= tamanho_lote <= TAMANHO_MAXIMO_LOTE
+    ):
+        raise ValueError(f"tamanho_lote deve estar entre 1 e {TAMANHO_MAXIMO_LOTE}")
     conteudo = bytes(conteudo)
     hash_arquivo = hashlib.sha256(conteudo).hexdigest()
     try:
@@ -192,6 +200,7 @@ def importar_extrato(
                 formato_detectado_ou_nome,
                 leitores,
                 conta_apelido,
+                tamanho_lote=tamanho_lote,
             )
     except ImportacaoDuplicada:
         # Corrida: outra importacao do mesmo arquivo terminou antes desta.
@@ -209,6 +218,8 @@ def _importar(
     dica: str | None,
     leitores: LeitoresExtrato,
     conta_apelido: str | None,
+    *,
+    tamanho_lote: int = TAMANHO_MAXIMO_LOTE,
 ) -> ResumoImportacao:
     existente = repo.importacoes.buscar_importacao_por_hash(hash_arquivo)
     if existente is not None:
@@ -261,8 +272,8 @@ def _importar(
         repo.saldos.inserir_saldo(conta.id, importacao.id, saldo.data, saldo.valor_centavos)
 
     enfileiradas = 0
-    for inicio in range(0, len(para_fila), TAMANHO_MAXIMO_LOTE):
-        lote = para_fila[inicio : inicio + TAMANHO_MAXIMO_LOTE]
+    for inicio in range(0, len(para_fila), tamanho_lote):
+        lote = para_fila[inicio : inicio + tamanho_lote]
         if fila.enfileirar_lote(lote) is not None:
             enfileiradas += len(lote)
 

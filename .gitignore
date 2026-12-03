@@ -13,10 +13,11 @@ dados/
 !backend/exemplos/**/*.ofx
 *.qfx
 
-# Segredos
+# Segredos e scripts locais de execucao real
 *.segredo
 .env
 .env.*
+/*.bat
 .claude/settings.local.json
 
 # Python

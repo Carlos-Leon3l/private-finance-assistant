@@ -21,15 +21,16 @@ from assistente.adaptadores.ia.lmstudio import ClassificadorLMStudio
 from assistente.adaptadores.sqlite.conexao import Relogio, agora_utc
 from assistente.adaptadores.sqlite.repositorios import BancoSqlite, abrir_banco_da_config
 from assistente.aplicacao.classificar import processar_proxima_tarefa
-from assistente.config import carregar_config
+from assistente.config import PADRAO_IA_TIMEOUT, carregar_config
 from assistente.portas.ia import ClassificadorIA
 
-__all__ = ["INTERVALO_PADRAO", "Parada", "executar", "main"]
+__all__ = ["INTERVALO_PADRAO", "PAUSA_APOS_FALHA", "Parada", "executar", "main"]
 
 _log = logging.getLogger(__name__)
 
 INTERVALO_PADRAO = 5.0
-TIMEOUT_IA = 60.0  # RNF-04
+PAUSA_APOS_FALHA = 5.0
+TIMEOUT_IA = float(PADRAO_IA_TIMEOUT)  # RNF-04 (sobrescrito por ASSISTENTE_IA_TIMEOUT)
 
 Dormir = Callable[[float], None]
 
@@ -57,6 +58,7 @@ def executar(
     *,
     uma_vez: bool = False,
     intervalo: float = INTERVALO_PADRAO,
+    pausa_falha: float = PAUSA_APOS_FALHA,
     dormir: Dormir | None = None,
     relogio: Relogio = agora_utc,
     parar: Callable[[], bool] = lambda: False,
@@ -67,16 +69,27 @@ def executar(
     processadas = 0
     try:
         while not parar():
+            houve_falha = False
+
+            def sinalizar_falha() -> None:
+                nonlocal houve_falha
+                houve_falha = True
+
             try:
                 devolvidas = banco.fila.recuperar_presas(relogio())
                 if devolvidas:
                     _log.warning("worker: tarefas_presas_devolvidas=%d", devolvidas)
-                trabalhou = processar_proxima_tarefa(banco, banco.fila, ia)
+                trabalhou = processar_proxima_tarefa(
+                    banco, banco.fila, ia, ao_falhar=sinalizar_falha
+                )
             except Exception as erro:  # falha inesperada: registra so o codigo e segue
                 _log.error("worker: erro codigo=%s", _codigo_excecao(erro))
                 trabalhou = False
+                houve_falha = True
             if trabalhou:
                 processadas += 1
+                if houve_falha and not uma_vez and not parar():
+                    dormir(pausa_falha)
                 continue
             if uma_vez:
                 break
@@ -130,7 +143,7 @@ def main(
             lmstudio = ClassificadorLMStudio(
                 config.ia_url,
                 config.ia_modelo,
-                timeout=TIMEOUT_IA,
+                timeout=float(config.ia_timeout),
                 chave=config.ia_chave,
                 prefill=config.ia_prefill,
             )

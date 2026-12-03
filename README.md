@@ -625,8 +625,7 @@ npm run build          # gera o site estático + service worker em frontend/dist
 Neste modo, **nenhum dado sai do seu computador**.
 
 #### Com o LM Studio (configuração padrão pronta para uso)
-1. Abra o **LM Studio**, baixe um modelo como `qwen/qwen3.5-9b` (Q4_K_M) e inicie o servidor local
-   na porta `1235` (`http://localhost:1235/v1`).
+1. Abra o **LM Studio** (ou use a CLI `lms server start --port 1235` e `lms load qwen/qwen3.5-9b -c 2048 --parallel 1 --gpu max`) com o servidor local na porta `1235` (`http://127.0.0.1:1235/v1`).
 2. Na raiz do projeto, suba o sistema:
 
 #### No Windows (PowerShell)
@@ -780,10 +779,12 @@ Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambient
 | `ASSISTENTE_DB_PATH` | `exemplos/dev.db` | Caminho do arquivo SQLite (o segredo HMAC fica ao lado em `*.segredo`). |
 | `ASSISTENTE_PERFIS_DIR` | `exemplos/perfis_csv` | Pasta com os perfis `.toml` de leitura de CSV. |
 | `ASSISTENTE_FRONTEND_DIR` | *(vazio)* | Pasta do site compilado (`frontend/dist`); vazio expõe apenas a API. |
-| `ASSISTENTE_IA_URL` | `http://localhost:1235/v1` | Endpoint base compatível com OpenAI (`/models` e `/chat/completions`). |
+| `ASSISTENTE_IA_URL` | `http://127.0.0.1:1235/v1` | Endpoint base compatível com OpenAI (`/models` e `/chat/completions`). |
 | `ASSISTENTE_IA_MODELO` | `qwen/qwen3.5-9b` | Identificador do modelo no servidor local ou no provedor em nuvem. |
 | `ASSISTENTE_IA_CHAVE` | *(vazio)* | Chave `Bearer` opcional para provedores de IA em nuvem (nunca registrada em logs). |
 | `ASSISTENTE_IA_PREFILL` | `1` | `1` envia prefill `<think></think>` (rápido no Qwen 3.5 local); use `0` em APIs na nuvem ou outros modelos. |
+| `ASSISTENTE_IA_TIMEOUT` | `180` | Tempo máximo (em segundos, `1..3600`) de espera por lote na chamada à IA. |
+| `ASSISTENTE_IA_LOTE` | `5` | Quantidade de transações por lote enviado à IA (`1..10`). |
 | `ASSISTENTE_HOST` | `127.0.0.1` | Interface de rede da API (mantenha `127.0.0.1` para acesso exclusivamente local). |
 | `ASSISTENTE_PORTA` | `8000` | Porta TCP onde a API (e o site em produção) escutam. |
 | `ASSISTENTE_SEGREDO` | *(opcional)* | Segredo HMAC para mascaramento de contas; se omitido, um é gerado automaticamente ao lado do banco. |

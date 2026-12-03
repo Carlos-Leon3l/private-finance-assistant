@@ -10,7 +10,7 @@ from assistente.config import carregar_config
 def test_padroes_seguros():
     c = carregar_config({})
     assert c.db_path == Path("exemplos/dev.db")
-    assert c.ia_url == "http://localhost:1235/v1"
+    assert c.ia_url == "http://127.0.0.1:1235/v1"
     assert c.ia_modelo == "qwen/qwen3.5-9b"
     assert c.perfis_dir == Path("exemplos/perfis_csv")
     assert c.host == "127.0.0.1"
@@ -19,6 +19,8 @@ def test_padroes_seguros():
     assert c.frontend_dir is None  # sem padrao: a API nao serve o site
     assert c.ia_chave is None
     assert c.ia_prefill is True
+    assert c.ia_timeout == 180
+    assert c.ia_lote == 5
     assert not c.db_path.is_absolute() and not c.perfis_dir.is_absolute()
 
 
@@ -94,3 +96,20 @@ def test_chave_da_ia_opcional_e_fora_do_repr():
 )
 def test_prefill_da_ia(bruto, esperado):
     assert carregar_config({"ASSISTENTE_IA_PREFILL": bruto}).ia_prefill is esperado
+
+
+def test_timeout_e_lote_da_ia():
+    c = carregar_config({"ASSISTENTE_IA_TIMEOUT": "240", "ASSISTENTE_IA_LOTE": "4"})
+    assert (c.ia_timeout, c.ia_lote) == (240, 4)
+
+
+@pytest.mark.parametrize("timeout", ["abc", "0", "-5", "3601"])
+def test_timeout_invalido(timeout):
+    with pytest.raises(ValueError):
+        carregar_config({"ASSISTENTE_IA_TIMEOUT": timeout})
+
+
+@pytest.mark.parametrize("lote", ["abc", "0", "-1", "11"])
+def test_lote_invalido(lote):
+    with pytest.raises(ValueError):
+        carregar_config({"ASSISTENTE_IA_LOTE": lote})

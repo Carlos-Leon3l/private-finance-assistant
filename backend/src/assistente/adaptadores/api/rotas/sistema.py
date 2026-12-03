@@ -25,9 +25,16 @@ router = APIRouter(prefix=PREFIXO)
     tags=["classificacao"],
     summary="Enfileira para a IA as transacoes sem categoria (e em revisao, se pedido)",
 )
-def reprocessar_classificacao(repo: RepoDep, incluir_revisao: bool = False) -> ReprocessarDto:
+def reprocessar_classificacao(
+    repo: RepoDep, config: ConfigDep, incluir_revisao: bool = False
+) -> ReprocessarDto:
     with repo.transacao():
-        enfileiradas = reprocessar(repo, repo.fila, incluir_revisao=incluir_revisao)
+        enfileiradas = reprocessar(
+            repo,
+            repo.fila,
+            incluir_revisao=incluir_revisao,
+            tamanho_lote=config.ia_lote,
+        )
     return ReprocessarDto(enfileiradas=enfileiradas)
 
 

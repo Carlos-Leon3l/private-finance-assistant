@@ -90,7 +90,13 @@ def importar(
         perfil_csv = carregar_perfil(nome_perfil, config.perfis_dir)
 
     resumo = importar_extrato(
-        repo, repo.fila, conteudo, formato, leitores_extrato(perfil_csv), apelido
+        repo,
+        repo.fila,
+        conteudo,
+        formato,
+        leitores_extrato(perfil_csv),
+        apelido,
+        tamanho_lote=config.ia_lote,
     )
     return ResumoImportacaoDto.de(resumo)
 

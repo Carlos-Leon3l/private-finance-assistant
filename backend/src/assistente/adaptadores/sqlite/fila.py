@@ -322,3 +322,16 @@ class FilaSqlite:
                 "SELECT count(*) FROM tarefas WHERE status = ?", (StatusTarefa(status).value,)
             ).fetchone()
         return n
+
+    def limpar_falhas_resolvidas(self) -> int:
+        with self._s.transacao():
+            cursor = self._conn.execute(
+                "DELETE FROM tarefas"
+                " WHERE status = 'falhou'"
+                "   AND NOT EXISTS ("
+                "     SELECT 1 FROM tarefa_itens ti"
+                "     JOIN transacoes tr ON tr.id = ti.transacao_id"
+                "     WHERE ti.tarefa_id = tarefas.id AND tr.estado = 'sem_categoria'"
+                "   )"
+            )
+            return cursor.rowcount

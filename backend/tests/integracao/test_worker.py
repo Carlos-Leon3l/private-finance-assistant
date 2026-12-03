@@ -196,3 +196,23 @@ def test_main_ctrl_c_pede_parada_cooperativa(caminho, relogio, monkeypatch):
     assert dormidas == []  # saiu sem esperar a proxima iteracao
     with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
         assert {r.estado for r in b.transacoes.por_ids(ids)} == {Estado.CLASSIFICADA}
+
+
+def test_pausa_apos_falha_evita_disparo_em_cascata_entre_lotes(banco, relogio):
+    ids = _transacoes(banco, 6)
+    banco.fila.enfileirar_lote(ids[:3])
+    banco.fila.enfileirar_lote(ids[3:])
+    ia = ClassificadorFalso(modo="timeout")
+    parada = worker.Parada()
+    dormidas: list[float] = []
+
+    def dormir(segundos: float) -> None:
+        dormidas.append(segundos)
+        parada.pedir()
+
+    n = worker.executar(
+        banco, ia, intervalo=30, pausa_falha=5.0, dormir=dormir, relogio=relogio, parar=parada
+    )
+    assert n == 1
+    assert ia.chamadas == 1  # pausou antes de reivindicar o 2o lote no mesmo instante
+    assert dormidas == [5.0]
