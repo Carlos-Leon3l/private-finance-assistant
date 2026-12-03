@@ -235,8 +235,9 @@ def reprocessar(
     estados = [Estado.SEM_CATEGORIA]
     if incluir_revisao:
         estados.append(Estado.PENDENTE_REVISAO)
-    ativos = fila.ids_em_tarefas_ativas()
-    ids = [i for i in repo.transacoes.ids_por_estado(estados) if i not in ativos]
-    enfileirados = enfileirar_em_lotes(fila, ids, tamanho=tamanho_lote)
-    fila.limpar_falhas_resolvidas()
+    with repo.transacao():
+        ativos = fila.ids_em_tarefas_ativas()
+        ids = [i for i in repo.transacoes.ids_por_estado(estados) if i not in ativos]
+        enfileirados = enfileirar_em_lotes(fila, ids, tamanho=tamanho_lote)
+        fila.limpar_falhas_resolvidas()
     return enfileirados

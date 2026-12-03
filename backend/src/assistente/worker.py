@@ -85,7 +85,6 @@ def executar(
             except Exception as erro:  # falha inesperada: registra so o codigo e segue
                 _log.error("worker: erro codigo=%s", _codigo_excecao(erro))
                 trabalhou = False
-                houve_falha = True
             if trabalhou:
                 processadas += 1
                 if houve_falha and not uma_vez and not parar():

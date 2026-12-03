@@ -43,7 +43,7 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
   const iaOffline = saude.data?.ia === "offline";
   const controleAbortar = useRef<AbortController | null>(null);
   const [retomada, setRetomada] = useState<RetomadaLocal | null>(null);
-  const [semItensParaRetomar, setSemItensParaRetomar] = useState(false);
+  const [semItensEm, setSemItensEm] = useState<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -56,12 +56,14 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
     retomada !== null && (enviadoEm === undefined || retomada.enviadoEm > enviadoEm);
   const baseEnfileiradas = usaRetomada ? retomada.enfileiradas : enfileiradas;
   const baseEnviadoEm = usaRetomada ? retomada.enviadoEm : enviadoEm;
+  const semItensParaRetomar =
+    semItensEm !== null && (enviadoEm === undefined || semItensEm > enviadoEm);
 
   const tentarNovamente = () => {
     controleAbortar.current?.abort();
     const ctrl = new AbortController();
     controleAbortar.current = ctrl;
-    setSemItensParaRetomar(false);
+    setSemItensEm(null);
     const inicio = Date.now();
     reprocessar.mutate(
       { signal: ctrl.signal },
@@ -70,7 +72,7 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
           if (resposta.enfileiradas > 0) {
             setRetomada({ enfileiradas: resposta.enfileiradas, enviadoEm: inicio });
           } else {
-            setSemItensParaRetomar(true);
+            setSemItensEm(inicio);
           }
         },
       },
@@ -173,7 +175,11 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
 
         {reprocessar.isError ? <Aviso tom="erro">{mensagemDeErro(reprocessar.error)}</Aviso> : null}
 
-        {semItensParaRetomar && p.lotesComFalha === 0 ? (
+        {semItensParaRetomar &&
+        !p.ativa &&
+        !conferindo &&
+        !terminouAgora &&
+        p.lotesComFalha === 0 ? (
           <p role="status" className={estilos.nota}>
             Nenhuma transação sem categoria ficou pendente.
           </p>

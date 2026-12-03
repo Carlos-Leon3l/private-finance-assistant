@@ -67,8 +67,9 @@ def desfazer_importacao(repo: UnidadeDeTrabalho, importacao_id: int) -> int:
 
     Transacoes tambem contidas em outra importacao sao mantidas. `NaoEncontrado` se nao existir.
     """
-    if repo.importacoes.obter_importacao(importacao_id) is None:
-        raise NaoEncontrado("importacao inexistente")
-    removidas = repo.importacoes.excluir_importacao(importacao_id)
-    repo.fila.limpar_falhas_resolvidas()
+    with repo.transacao():
+        if repo.importacoes.obter_importacao(importacao_id) is None:
+            raise NaoEncontrado("importacao inexistente")
+        removidas = repo.importacoes.excluir_importacao(importacao_id)
+        repo.fila.limpar_falhas_resolvidas()
     return removidas
