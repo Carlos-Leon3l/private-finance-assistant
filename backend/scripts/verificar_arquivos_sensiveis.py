@@ -23,6 +23,7 @@ REGRAS = [
     (re.compile(r"(^|/)\.env(\..+)?$", re.IGNORECASE), "arquivo de segredos (.env)"),
     (re.compile(r"\.(pem|key|p12|pfx)$", re.IGNORECASE), "chave ou certificado"),
     (re.compile(r"\.segredo$", re.IGNORECASE), "segredo local"),
+    (re.compile(r"(^|/)rodar_real\.bat$", re.IGNORECASE), "script de execucao real"),
 ]
 
 

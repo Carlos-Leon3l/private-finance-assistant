@@ -152,6 +152,8 @@ def processar_proxima_tarefa(
     fila: Fila,
     ia: ClassificadorIA,
     cronometro: Cronometro = time.perf_counter,
+    *,
+    ao_falhar: Callable[[], None] | None = None,
 ) -> bool:
     """Reivindica e processa UMA tarefa. Devolve False se nao havia tarefa disponivel.
 
@@ -180,6 +182,10 @@ def processar_proxima_tarefa(
         return True
     except Exception as erro:  # IA, banco ou bug: toda falha vira codigo sanitizado
         _tratar_falha(fila, tarefa, erro)
+        if ao_falhar is not None and not (
+            isinstance(erro, ErroIA) and erro.codigo in CODIGOS_JSON_INVALIDO
+        ):
+            ao_falhar()
         return True
     _log.info(
         "classificacao: tarefa=%d itens=%d classificadas=%d revisao=%d ignoradas=%d duracao_ms=%d",
@@ -198,7 +204,11 @@ def enfileirar_em_lotes(fila: Fila, ids: Iterable[int], tamanho: int = TAMANHO_M
 
     Ids ja em tarefa ativa ou com origem de categoria sao ignorados pela fila.
     """
-    if not isinstance(tamanho, int) or not 1 <= tamanho <= TAMANHO_MAXIMO_LOTE:
+    if (
+        not isinstance(tamanho, int)
+        or isinstance(tamanho, bool)
+        or not 1 <= tamanho <= TAMANHO_MAXIMO_LOTE
+    ):
         raise ValueError(f"tamanho deve estar entre 1 e {TAMANHO_MAXIMO_LOTE}")
     lista = list(dict.fromkeys(ids))
     enfileirados = tarefas = 0
@@ -213,12 +223,21 @@ def enfileirar_em_lotes(fila: Fila, ids: Iterable[int], tamanho: int = TAMANHO_M
     return enfileirados
 
 
-def reprocessar(repo: UnidadeDeTrabalho, fila: Fila, incluir_revisao: bool = False) -> int:
+def reprocessar(
+    repo: UnidadeDeTrabalho,
+    fila: Fila,
+    incluir_revisao: bool = False,
+    *,
+    tamanho_lote: int = TAMANHO_MAXIMO_LOTE,
+) -> int:
     """RF-07: enfileira `sem_categoria` (e `pendente_revisao`, se pedido) fora de tarefas
-    `pendente`/`processando`, em lotes de 10. Devolve quantas transacoes entraram."""
+    `pendente`/`processando`, em lotes de `tamanho_lote`, limpando falhas ja resolvidas."""
     estados = [Estado.SEM_CATEGORIA]
     if incluir_revisao:
         estados.append(Estado.PENDENTE_REVISAO)
-    ativos = fila.ids_em_tarefas_ativas()
-    ids = [i for i in repo.transacoes.ids_por_estado(estados) if i not in ativos]
-    return enfileirar_em_lotes(fila, ids)
+    with repo.transacao():
+        ativos = fila.ids_em_tarefas_ativas()
+        ids = [i for i in repo.transacoes.ids_por_estado(estados) if i not in ativos]
+        enfileirados = enfileirar_em_lotes(fila, ids, tamanho=tamanho_lote)
+        fila.limpar_falhas_resolvidas()
+    return enfileirados

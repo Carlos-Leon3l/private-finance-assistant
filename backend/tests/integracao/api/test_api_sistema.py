@@ -111,6 +111,11 @@ def test_tarefas_e_reprocessar(cliente, config):
     r = cliente.post(f"{V1}/classificacao/reprocessar", params={"incluir_revisao": True})
     assert r.status_code == 202
     assert r.json()["enfileiradas"] == sum(t["itens"] for t in tarefas)
+    assert cliente.get(f"{V1}/tarefas", params={"status": "falhou"}).json() == []
+    assert all(
+        t["itens"] <= config.ia_lote
+        for t in cliente.get(f"{V1}/tarefas", params={"status": "pendente"}).json()
+    )
     assert_problema(cliente.get(f"{V1}/tarefas", params={"status": "x"}), 422)
 
 

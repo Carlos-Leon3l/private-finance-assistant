@@ -363,6 +363,51 @@ describe("Importar: progresso da classificacao", () => {
     expect(link.getAttribute("href")).toBe("/transacoes?estado=pendente_revisao");
   });
 
+  it("lotes com falha mostram link para sem_categoria e botao 'Classificar novamente' retoma a fila", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let fase: "falhou" | "retomando" | "concluida" = "falhou";
+    let reprocessou = 0;
+    servidor.use(
+      http.get("*/api/v1/tarefas", () => {
+        c.tarefas += 1;
+        if (fase === "falhou") {
+          return HttpResponse.json([tarefa("falhou", 5)]);
+        }
+        if (fase === "retomando") {
+          return HttpResponse.json([tarefa("processando", 5)]);
+        }
+        return HttpResponse.json([tarefa("concluida", 5)]);
+      }),
+      http.post("*/api/v1/classificacao/reprocessar", () => {
+        reprocessou += 1;
+        fase = "retomando";
+        return HttpResponse.json({ enfileiradas: 5 }, { status: 202 });
+      }),
+    );
+
+    await abrir();
+    expect(await screen.findByText(/1 lote não foi classificado/)).toBeTruthy();
+    const linkSemCategoria = screen.getByRole("link", { name: "Ver sem categoria" });
+    expect(linkSemCategoria.getAttribute("href")).toBe("/transacoes?estado=sem_categoria");
+    expect(await violacoesAxe()).toEqual([]);
+
+    const botaoRetomar = screen.getByRole("button", { name: "Classificar novamente" });
+    fireEvent.click(botaoRetomar);
+
+    await screen.findByText("Classificando…");
+    expect(reprocessou).toBe(1);
+    const barra = screen.getByRole("progressbar", { name: "Progresso da classificação" });
+    expect(barra.getAttribute("value")).toBe("0");
+
+    fase = "concluida";
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await esperarRede();
+    });
+    await screen.findByText("Classificação concluída");
+    expect(screen.queryByText(/lote não foi classificado/)).toBeNull();
+  });
+
   it("sair da tela para o polling de tarefas; desmontar para tarefas e saude", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     servidor.use(

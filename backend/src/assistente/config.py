@@ -15,12 +15,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from assistente.portas.fila import TAMANHO_MAXIMO_LOTE
+
 PADRAO_DB_PATH = "exemplos/dev.db"
-PADRAO_IA_URL = "http://localhost:1235/v1"
+PADRAO_IA_URL = "http://127.0.0.1:1235/v1"
 PADRAO_IA_MODELO = "qwen/qwen3.5-9b"
 PADRAO_PERFIS_DIR = "exemplos/perfis_csv"
 PADRAO_HOST = "127.0.0.1"
 PADRAO_PORTA = 8000
+PADRAO_IA_TIMEOUT = 180
+PADRAO_IA_LOTE = 5
+MAXIMO_IA_TIMEOUT = 3600
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +40,8 @@ class Config:
     frontend_dir: Path | None = None
     ia_chave: str | None = field(default=None, repr=False)
     ia_prefill: bool = True
+    ia_timeout: int = PADRAO_IA_TIMEOUT
+    ia_lote: int = PADRAO_IA_LOTE
 
 
 def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
@@ -42,17 +49,17 @@ def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
     return valor or padrao
 
 
-def _ler_porta(env: Mapping[str, str]) -> int:
-    bruto = env.get("ASSISTENTE_PORTA", "").strip()
+def _ler_inteiro(env: Mapping[str, str], nome: str, padrao: int, minimo: int, maximo: int) -> int:
+    bruto = env.get(nome, "").strip()
     if not bruto:
-        return PADRAO_PORTA
+        return padrao
     try:
-        porta = int(bruto)
+        valor = int(bruto)
     except ValueError:
-        raise ValueError("ASSISTENTE_PORTA deve ser um numero inteiro") from None
-    if not 1 <= porta <= 65535:
-        raise ValueError("ASSISTENTE_PORTA deve estar entre 1 e 65535")
-    return porta
+        raise ValueError(f"{nome} deve ser um numero inteiro") from None
+    if not minimo <= valor <= maximo:
+        raise ValueError(f"{nome} deve estar entre {minimo} e {maximo}")
+    return valor
 
 
 _FALSOS = frozenset({"0", "false", "nao", "não", "off", "no"})
@@ -79,9 +86,13 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
         ia_modelo=_ler(env, "ASSISTENTE_IA_MODELO", PADRAO_IA_MODELO),
         perfis_dir=Path(_ler(env, "ASSISTENTE_PERFIS_DIR", PADRAO_PERFIS_DIR)),
         host=_ler(env, "ASSISTENTE_HOST", PADRAO_HOST),
-        porta=_ler_porta(env),
+        porta=_ler_inteiro(env, "ASSISTENTE_PORTA", PADRAO_PORTA, 1, 65535),
         segredo=segredo,
         frontend_dir=Path(frontend) if frontend else None,
         ia_chave=env.get("ASSISTENTE_IA_CHAVE", "").strip() or None,
         ia_prefill=_ler_bool(env, "ASSISTENTE_IA_PREFILL", True),
+        ia_timeout=_ler_inteiro(
+            env, "ASSISTENTE_IA_TIMEOUT", PADRAO_IA_TIMEOUT, 1, MAXIMO_IA_TIMEOUT
+        ),
+        ia_lote=_ler_inteiro(env, "ASSISTENTE_IA_LOTE", PADRAO_IA_LOTE, 1, TAMANHO_MAXIMO_LOTE),
     )

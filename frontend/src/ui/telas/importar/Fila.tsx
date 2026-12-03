@@ -1,23 +1,32 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AVISO_IA_OFFLINE, progressoFila, quantidade } from "../../../nucleo/dominio/importacao";
+import { useOffline } from "../../app/online";
 import { Aviso } from "../../componentes/Aviso";
+import { Botao } from "../../componentes/Botao";
 import { Cartao } from "../../componentes/Cartao";
 import { ErroComRetentativa } from "../../componentes/Estados";
 import { Icone } from "../../componentes/Icone";
 import { transicaoDePaginaDisponivel } from "../../componentes/presenca";
 import { Skeleton } from "../../componentes/Skeleton";
-import { useSaude, useTarefas } from "../../hooks";
+import { useReprocessar, useSaude, useTarefas } from "../../hooks";
 import { mensagemDeErro } from "./erros";
 import estilos from "./Importar.module.css";
 
-/** Estado de revisao da API (contrato de URL com Transacoes). */
+/** Estados da API (contrato de URL com Transacoes). */
 const LINK_REVISAR = "/transacoes?estado=pendente_revisao";
+const LINK_SEM_CATEGORIA = "/transacoes?estado=sem_categoria";
 
 export interface PropsFila {
   /** `enfileiradas` da importacao feita nesta visita (base da porcentagem). */
   readonly enfileiradas?: number | undefined;
   /** Inicio do envio: a fila so conta como "concluida" com leitura posterior a ele. */
   readonly enviadoEm?: number | undefined;
+}
+
+interface RetomadaLocal {
+  readonly enfileiradas: number;
+  readonly enviadoEm: number;
 }
 
 /**
@@ -28,8 +37,47 @@ export interface PropsFila {
 export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
   const tarefas = useTarefas();
   const saude = useSaude();
+  const reprocessar = useReprocessar();
+  const offline = useOffline();
   const transicao = transicaoDePaginaDisponivel();
   const iaOffline = saude.data?.ia === "offline";
+  const controleAbortar = useRef<AbortController | null>(null);
+  const [retomada, setRetomada] = useState<RetomadaLocal | null>(null);
+  const [semItensEm, setSemItensEm] = useState<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      controleAbortar.current?.abort();
+    };
+  }, []);
+
+  // Novo envio externo na visita substitui referencia anterior de retomada.
+  const usaRetomada =
+    retomada !== null && (enviadoEm === undefined || retomada.enviadoEm > enviadoEm);
+  const baseEnfileiradas = usaRetomada ? retomada.enfileiradas : enfileiradas;
+  const baseEnviadoEm = usaRetomada ? retomada.enviadoEm : enviadoEm;
+  const semItensParaRetomar =
+    semItensEm !== null && (enviadoEm === undefined || semItensEm > enviadoEm);
+
+  const tentarNovamente = () => {
+    controleAbortar.current?.abort();
+    const ctrl = new AbortController();
+    controleAbortar.current = ctrl;
+    setSemItensEm(null);
+    const inicio = Date.now();
+    reprocessar.mutate(
+      { signal: ctrl.signal },
+      {
+        onSuccess: (resposta) => {
+          if (resposta.enfileiradas > 0) {
+            setRetomada({ enfileiradas: resposta.enfileiradas, enviadoEm: inicio });
+          } else {
+            setSemItensEm(inicio);
+          }
+        },
+      },
+    );
+  };
 
   if (tarefas.isPending) {
     return (
@@ -57,11 +105,11 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
     );
   }
 
-  const p = progressoFila(tarefas.data, enfileiradas);
+  const p = progressoFila(tarefas.data, baseEnfileiradas);
   // Cache antigo (de antes do envio) sem tarefas ativas NAO significa que a fila deste envio
   // terminou: so vale uma leitura de /tarefas feita depois do envio comecar.
-  const leituraPosEnvio = enviadoEm !== undefined && tarefas.dataUpdatedAt > enviadoEm;
-  const esperaFila = !p.ativa && enfileiradas !== undefined && enfileiradas > 0;
+  const leituraPosEnvio = baseEnviadoEm !== undefined && tarefas.dataUpdatedAt > baseEnviadoEm;
+  const esperaFila = !p.ativa && baseEnfileiradas !== undefined && baseEnfileiradas > 0;
   const terminouAgora = esperaFila && leituraPosEnvio;
   const conferindo = esperaFila && !leituraPosEnvio;
 
@@ -121,14 +169,48 @@ export function Fila({ enfileiradas, enviadoEm }: PropsFila) {
               "lote não foi classificado",
               "lotes não foram classificados",
             )}
-            : essas transações ficam para você revisar.
+            : tente classificar novamente com a IA ou abra as transações sem categoria.
           </Aviso>
         ) : null}
 
-        {terminouAgora || p.lotesComFalha > 0 ? (
-          <Link to={LINK_REVISAR} viewTransition={transicao} className={estilos.link}>
-            Revisar pendentes
-          </Link>
+        {reprocessar.isError ? <Aviso tom="erro">{mensagemDeErro(reprocessar.error)}</Aviso> : null}
+
+        {semItensParaRetomar &&
+        !p.ativa &&
+        !conferindo &&
+        !terminouAgora &&
+        p.lotesComFalha === 0 ? (
+          <p role="status" className={estilos.nota}>
+            Nenhuma transação sem categoria ficou pendente.
+          </p>
+        ) : null}
+
+        {p.lotesComFalha > 0 || terminouAgora ? (
+          <div className={estilos.acoes}>
+            {!p.ativa && p.lotesComFalha > 0 ? (
+              <Botao
+                variante="secundario"
+                carregando={reprocessar.isPending}
+                disabled={offline}
+                icone={<Icone nome="ia" tamanho={18} />}
+                onClick={tentarNovamente}
+              >
+                {reprocessar.isPending ? "Reenviando à fila…" : "Classificar novamente"}
+              </Botao>
+            ) : null}
+
+            {p.lotesComFalha > 0 ? (
+              <Link to={LINK_SEM_CATEGORIA} viewTransition={transicao} className={estilos.link}>
+                Ver sem categoria
+              </Link>
+            ) : null}
+
+            {terminouAgora ? (
+              <Link to={LINK_REVISAR} viewTransition={transicao} className={estilos.link}>
+                Revisar pendentes
+              </Link>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </Cartao>
