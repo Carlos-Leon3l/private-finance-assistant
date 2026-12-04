@@ -85,6 +85,213 @@
         "title": "AnaliseDto",
         "type": "object"
       },
+      "AtivoDto": {
+        "properties": {
+          "ativo": {
+            "title": "Ativo",
+            "type": "boolean"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "ordem": {
+            "title": "Ordem",
+            "type": "integer"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoAtivo"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoAtivo"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nome",
+          "tipo",
+          "ordem",
+          "ativo",
+          "situacao"
+        ],
+        "title": "AtivoDto",
+        "type": "object"
+      },
+      "AtivoMercadoDto": {
+        "description": "Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`).",
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "data_referencia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Referencia"
+          },
+          "estado": {
+            "enum": [
+              "ok",
+              "desatualizado",
+              "sem_dados"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoAtivo"
+          },
+          "sparkline_e4": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sparkline E4",
+            "type": "array"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoAtivo"
+          },
+          "ultimo_valor_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Valor E4"
+          },
+          "variacao_12m_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacao 12M E4"
+          },
+          "variacao_dia_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacao Dia E4"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nome",
+          "tipo",
+          "situacao",
+          "ultimo_valor_e4",
+          "data_referencia",
+          "variacao_dia_e4",
+          "variacao_12m_e4",
+          "sparkline_e4",
+          "estado"
+        ],
+        "title": "AtivoMercadoDto",
+        "type": "object"
+      },
+      "AtualizarAtivoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "ativo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ativo"
+          },
+          "codigo": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "ordem": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordem"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoAtivo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AtualizarAtivoEntrada",
+        "type": "object"
+      },
       "AtualizarCategoriaEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -127,6 +334,50 @@
         "title": "AtualizarCategoriaEntrada",
         "type": "object"
       },
+      "AtualizarFonteEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "ativa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ativa"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "AtualizarFonteEntrada",
+        "type": "object"
+      },
       "Body_importar_api_v1_importacoes_post": {
         "properties": {
           "arquivo": {
@@ -166,6 +417,35 @@
           "arquivo"
         ],
         "title": "Body_importar_api_v1_importacoes_post",
+        "type": "object"
+      },
+      "BriefingDto": {
+        "description": "Resumo do dia. Os fatos usados ficam guardados no banco (auditoria), fora da API.",
+        "properties": {
+          "gerado_em": {
+            "format": "date-time",
+            "title": "Gerado Em",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemBriefing"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "gerado_em",
+          "origem",
+          "texto"
+        ],
+        "title": "BriefingDto",
         "type": "object"
       },
       "CategoriaDto": {
@@ -396,6 +676,34 @@
         "title": "Estado",
         "type": "string"
       },
+      "FonteNoticiaDto": {
+        "properties": {
+          "ativa": {
+            "title": "Ativa",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "url",
+          "ativa"
+        ],
+        "title": "FonteNoticiaDto",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -470,6 +778,76 @@
           "criada_em"
         ],
         "title": "ImportacaoDto",
+        "type": "object"
+      },
+      "IndicadorDto": {
+        "description": "Indicador do BCB. `taxa_e4`: ultimo valor publicado (Selic/CDI em % a.a.; IPCA em %\nno mes). `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (Selic: null).",
+        "properties": {
+          "acumulado_12m_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acumulado 12M E4"
+          },
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "data_referencia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Referencia"
+          },
+          "estado": {
+            "enum": [
+              "ok",
+              "desatualizado",
+              "sem_dados"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "periodicidade": {
+            "$ref": "#/components/schemas/Periodicidade"
+          },
+          "taxa_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa E4"
+          }
+        },
+        "required": [
+          "codigo",
+          "nome",
+          "periodicidade",
+          "taxa_e4",
+          "acumulado_12m_e4",
+          "data_referencia",
+          "estado"
+        ],
+        "title": "IndicadorDto",
         "type": "object"
       },
       "InsightDto": {
@@ -669,6 +1047,43 @@
         "title": "ItemValidacao",
         "type": "object"
       },
+      "MercadoDto": {
+        "properties": {
+          "ativos": {
+            "items": {
+              "$ref": "#/components/schemas/AtivoMercadoDto"
+            },
+            "title": "Ativos",
+            "type": "array"
+          },
+          "indicadores": {
+            "items": {
+              "$ref": "#/components/schemas/IndicadorDto"
+            },
+            "title": "Indicadores",
+            "type": "array"
+          },
+          "ultima_coleta": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Coleta"
+          }
+        },
+        "required": [
+          "indicadores",
+          "ativos",
+          "ultima_coleta"
+        ],
+        "title": "MercadoDto",
+        "type": "object"
+      },
       "MesAnaliseDto": {
         "properties": {
           "entradas": {
@@ -775,6 +1190,45 @@
         "title": "MesDto",
         "type": "object"
       },
+      "NoticiaDto": {
+        "properties": {
+          "fonte_id": {
+            "title": "Fonte Id",
+            "type": "integer"
+          },
+          "fonte_nome": {
+            "title": "Fonte Nome",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "publicada_em": {
+            "format": "date-time",
+            "title": "Publicada Em",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fonte_id",
+          "fonte_nome",
+          "titulo",
+          "link",
+          "publicada_em"
+        ],
+        "title": "NoticiaDto",
+        "type": "object"
+      },
       "NovaCategoriaEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -793,6 +1247,56 @@
           "tipo"
         ],
         "title": "NovaCategoriaEntrada",
+        "type": "object"
+      },
+      "NovaFonteEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "nome": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome",
+          "url"
+        ],
+        "title": "NovaFonteEntrada",
+        "type": "object"
+      },
+      "NovoAtivoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoAtivo"
+          }
+        },
+        "required": [
+          "codigo",
+          "nome",
+          "tipo"
+        ],
+        "title": "NovoAtivoEntrada",
         "type": "object"
       },
       "OrcamentoAnaliseDto": {
@@ -888,6 +1392,14 @@
         "title": "Origem",
         "type": "string"
       },
+      "OrigemBriefing": {
+        "enum": [
+          "ia",
+          "deterministico"
+        ],
+        "title": "OrigemBriefing",
+        "type": "string"
+      },
       "PaginaTransacoesDto": {
         "properties": {
           "itens": {
@@ -935,6 +1447,33 @@
           "nomes"
         ],
         "title": "PerfisDto",
+        "type": "object"
+      },
+      "Periodicidade": {
+        "enum": [
+          "diaria",
+          "mensal"
+        ],
+        "title": "Periodicidade",
+        "type": "string"
+      },
+      "PontoDto": {
+        "properties": {
+          "data": {
+            "format": "date",
+            "title": "Data",
+            "type": "string"
+          },
+          "valor_e4": {
+            "title": "Valor E4",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "valor_e4"
+        ],
+        "title": "PontoDto",
         "type": "object"
       },
       "Problema": {
@@ -1376,12 +1915,96 @@
         "title": "SemCategoriaDto",
         "type": "object"
       },
+      "SerieAtivoDto": {
+        "description": "Pontos em base 100 (`valor_e4`: 1000000 = 100). Lista vazia = sem dados.",
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "pontos": {
+            "items": {
+              "$ref": "#/components/schemas/PontoDto"
+            },
+            "title": "Pontos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codigo",
+          "nome",
+          "pontos"
+        ],
+        "title": "SerieAtivoDto",
+        "type": "object"
+      },
+      "SerieMercadoDto": {
+        "properties": {
+          "cdi": {
+            "items": {
+              "$ref": "#/components/schemas/PontoDto"
+            },
+            "title": "Cdi",
+            "type": "array"
+          },
+          "inicio": {
+            "format": "date",
+            "title": "Inicio",
+            "type": "string"
+          },
+          "periodo": {
+            "enum": [
+              "1m",
+              "6m",
+              "1a",
+              "5a"
+            ],
+            "title": "Periodo",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SerieAtivoDto"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periodo",
+          "inicio",
+          "series",
+          "cdi"
+        ],
+        "title": "SerieMercadoDto",
+        "type": "object"
+      },
       "Sinal": {
         "enum": [
           "debito",
           "credito"
         ],
         "title": "Sinal",
+        "type": "string"
+      },
+      "SituacaoAtivo": {
+        "enum": [
+          "ok",
+          "indisponivel",
+          "nao_encontrado"
+        ],
+        "title": "SituacaoAtivo",
         "type": "string"
       },
       "StatusTarefa": {
@@ -1438,6 +2061,31 @@
         ],
         "title": "TarefaDto",
         "type": "object"
+      },
+      "TarefaEnfileiradaDto": {
+        "properties": {
+          "tarefa_id": {
+            "title": "Tarefa Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tarefa_id"
+        ],
+        "title": "TarefaEnfileiradaDto",
+        "type": "object"
+      },
+      "TipoAtivo": {
+        "enum": [
+          "indice",
+          "acao",
+          "fii",
+          "etf",
+          "moeda",
+          "commodity"
+        ],
+        "title": "TipoAtivo",
+        "type": "string"
       },
       "TipoCategoria": {
         "enum": [
@@ -1686,6 +2334,37 @@
         "summary": "Cubo mes x categoria do periodo, investido, comparativo, metas e insights",
         "tags": [
           "resumo"
+        ]
+      }
+    },
+    "/api/v1/briefing": {
+      "get": {
+        "operationId": "briefing_api_v1_briefing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Ultimo resumo do dia (404 se ainda nao houver)",
+        "tags": [
+          "mercado"
         ]
       }
     },
@@ -2134,6 +2813,308 @@
         ]
       }
     },
+    "/api/v1/mercado": {
+      "get": {
+        "operationId": "mercado_api_v1_mercado_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MercadoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Indicadores do BCB, ativos acompanhados (variacoes) e a ultima coleta",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/v1/mercado/ativos": {
+      "get": {
+        "operationId": "listar_ativos_api_v1_mercado_ativos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AtivoDto"
+                  },
+                  "title": "Response Listar Ativos Api V1 Mercado Ativos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ativos acompanhados (inclusive os desligados), na ordem do usuario",
+        "tags": [
+          "mercado"
+        ]
+      },
+      "post": {
+        "operationId": "criar_ativo_api_v1_mercado_ativos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoAtivoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtivoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Acompanha um ticker (no maximo 30)",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/v1/mercado/ativos/{ativo_id}": {
+      "delete": {
+        "operationId": "remover_ativo_api_v1_mercado_ativos__ativo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ativo_id",
+            "required": true,
+            "schema": {
+              "title": "Ativo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deixa de acompanhar o ativo",
+        "tags": [
+          "mercado"
+        ]
+      },
+      "patch": {
+        "operationId": "atualizar_ativo_api_v1_mercado_ativos__ativo_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ativo_id",
+            "required": true,
+            "schema": {
+              "title": "Ativo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarAtivoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtivoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Edita ticker, nome, tipo, ordem ou se esta ligado (volta a situacao a ok)",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/v1/mercado/atualizar": {
+      "post": {
+        "operationId": "atualizar_api_v1_mercado_atualizar_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarefaEnfileiradaDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enfileira a coleta de mercado no worker (idempotente)",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/v1/mercado/serie": {
+      "get": {
+        "operationId": "serie_api_v1_mercado_serie_get",
+        "parameters": [
+          {
+            "description": "tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
+            "in": "query",
+            "name": "codigos",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
+              "title": "Codigos"
+            }
+          },
+          {
+            "in": "query",
+            "name": "periodo",
+            "required": false,
+            "schema": {
+              "default": "1a",
+              "enum": [
+                "1m",
+                "6m",
+                "1a",
+                "5a"
+              ],
+              "title": "Periodo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieMercadoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Series em base 100 no periodo, com o CDI acumulado como referencia",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
     "/api/v1/meses": {
       "get": {
         "operationId": "meses_api_v1_meses_get",
@@ -2156,6 +3137,244 @@
         "summary": "Meses com transacoes (mais recente primeiro) e seus totais (centavos)",
         "tags": [
           "resumo"
+        ]
+      }
+    },
+    "/api/v1/noticias": {
+      "get": {
+        "operationId": "noticias_api_v1_noticias_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NoticiaDto"
+                  },
+                  "title": "Response Noticias Api V1 Noticias Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Manchetes mais recentes (sem duplicatas entre feeds)",
+        "tags": [
+          "noticias"
+        ]
+      }
+    },
+    "/api/v1/noticias/fontes": {
+      "get": {
+        "operationId": "listar_fontes_api_v1_noticias_fontes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FonteNoticiaDto"
+                  },
+                  "title": "Response Listar Fontes Api V1 Noticias Fontes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fontes de noticias (feeds RSS/Atom)",
+        "tags": [
+          "noticias"
+        ]
+      },
+      "post": {
+        "operationId": "criar_fonte_api_v1_noticias_fontes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaFonteEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FonteNoticiaDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cadastra um feed (so https)",
+        "tags": [
+          "noticias"
+        ]
+      }
+    },
+    "/api/v1/noticias/fontes/{fonte_id}": {
+      "delete": {
+        "operationId": "remover_fonte_api_v1_noticias_fontes__fonte_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fonte_id",
+            "required": true,
+            "schema": {
+              "title": "Fonte Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a fonte e as manchetes dela",
+        "tags": [
+          "noticias"
+        ]
+      },
+      "patch": {
+        "operationId": "atualizar_fonte_api_v1_noticias_fontes__fonte_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fonte_id",
+            "required": true,
+            "schema": {
+              "title": "Fonte Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarFonteEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FonteNoticiaDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Edita nome, URL ou se a fonte esta ativa",
+        "tags": [
+          "noticias"
         ]
       }
     },

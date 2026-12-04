@@ -13,7 +13,7 @@ nunca viram zero. Calculos sem base suficiente devolvem `None` ("sem dados").
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Context, Decimal, InvalidOperation, localcontext
@@ -41,6 +41,7 @@ __all__ = [
     "anos_antes",
     "base_100",
     "cdi_acumulado_12m",
+    "cdi_base_100",
     "drawdown_maximo",
     "ipca_12m",
     "limpar_serie",
@@ -264,6 +265,24 @@ def _fator(taxa_e4: int) -> Decimal:
     return 1 + Decimal(taxa_e4) / (100 * ESCALA)
 
 
+def _fatores_diarios() -> Callable[[int], Decimal]:
+    """`(1 + taxa_aa)^(1/252)` memorizado por taxa (o CDI repete a taxa por semanas).
+
+    Mesmo valor que calcular a potencia a cada dia: so evita repetir a conta cara.
+    Chamar e usar dentro de `localcontext(_CONTEXTO)`.
+    """
+    expoente = Decimal(1) / DIAS_UTEIS_ANO
+    cache: dict[int, Decimal] = {}
+
+    def diario(taxa_e4: int) -> Decimal:
+        fator = cache.get(taxa_e4)
+        if fator is None:
+            fator = cache[taxa_e4] = _fator(taxa_e4) ** expoente
+        return fator
+
+    return diario
+
+
 def _mes_seguinte(mes: tuple[int, int]) -> tuple[int, int]:
     ano, numero = mes
     return (ano + 1, 1) if numero == 12 else (ano, numero + 1)
@@ -303,8 +322,29 @@ def cdi_acumulado_12m(diarios: Iterable[Ponto]) -> int | None:
     if serie[0][0] > inicio:
         return None
     with localcontext(_CONTEXTO):
-        expoente = Decimal(1) / DIAS_UTEIS_ANO
-        return _acumulado(_fator(v) ** expoente for d, v in serie if d > inicio)
+        diario = _fatores_diarios()
+        return _acumulado(diario(v) for d, v in serie if d > inicio)
+
+
+def cdi_base_100(diarios: Iterable[Ponto], inicio: date | None = None) -> list[Ponto]:
+    """Indice do CDI em base 100 (`CEM_E4`) a partir do primeiro ponto em ou depois de `inicio`.
+
+    Mesma regra de `cdi_acumulado_12m`: cada dia posterior ao primeiro multiplica o indice
+    pelo fator diario `(1 + taxa_aa)^(1/252)` da propria data. O produto fica em `Decimal`
+    e so cada ponto de saida e arredondado (sem acumular arredondamento).
+    Lista vazia = "sem dados" (menos de 2 pontos).
+    """
+    serie = [(d, v) for d, v in _pares(diarios) if inicio is None or d >= inicio]
+    if len(serie) < 2:
+        return []
+    with localcontext(_CONTEXTO):
+        diario = _fatores_diarios()
+        produto = Decimal(1)
+        saida = [Ponto(serie[0][0], CEM_E4)]
+        for d, v in serie[1:]:
+            produto *= diario(v)
+            saida.append(Ponto(d, _inteiro(produto * CEM_E4)))
+        return saida
 
 
 def drawdown_maximo(pontos: Iterable[Ponto]) -> int | None:
