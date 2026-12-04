@@ -359,7 +359,7 @@ Na raiz ficam apenas as configurações globais do monorepo, as pastas independe
 ```text
 assistente/
 ├── .gitattributes             # finais de linha (LF no frontend; exemplos comparados byte a byte)
-├── .gitignore                 # bloqueia dados/, bancos SQLite/WAL, extratos, segredos e builds
+├── .gitignore                 # bloqueia dados/, bancos SQLite/WAL, extratos (OFX/CSV/Excel/PDF), segredos e builds
 ├── .pre-commit-config.yaml    # CI local: segredos, ruff, pytest, contrato OpenAPI, tsc, biome, vitest
 ├── README.md                  # documentação geral do projeto
 ├── backend/                   # aplicação Python 3.13: API HTTP + worker da fila (independente do front)
@@ -384,7 +384,7 @@ backend/
 │   ├── gerar_exemplos.py                 # gera exemplos/ com semente fixa (--verificar)
 │   ├── modelo_execucao_real.bat.txt      # modelo .bat para rodar com seus extratos reais no Windows
 │   ├── pre_commit_pytest.py              # executa o pytest a partir de backend/ no pre-commit
-│   └── verificar_arquivos_sensiveis.py   # impede commit de extratos reais, bancos, .env e chaves
+│   └── verificar_arquivos_sensiveis.py   # impede commit de extratos (OFX/CSV/Excel/PDF), bancos, .env e chaves
 ├── src/assistente/
 │   ├── __init__.py                       # versão do pacote
 │   ├── api.py                            # ponto de entrada HTTP: python -m assistente.api
@@ -834,8 +834,10 @@ cd frontend && npm run gerar:api
 - **Navegador limpo:** `localStorage` aceita apenas preferências visuais em lista branca; o *service
   worker* aplica `NetworkOnly` em `/api/*` para que nenhum dado financeiro fique em `Cache Storage`;
   fontes são servidas localmente sem chamadas a CDNs ou terceiros.
-- **Trava contra commits acidentais:** `.gitignore` e `verificar_arquivos_sensiveis.py` bloqueiam
-  `dados/`, bancos `.db`/WAL, extratos `.ofx`/`.qfx`, `.env` e arquivos `*.segredo`.
+- **Trava contra commits acidentais:** `.gitignore` e `verificar_arquivos_sensiveis.py` (hook de
+  `pre-commit`, coberto por testes) bloqueiam `dados/`, bancos `.db`/WAL, extratos e planilhas
+  (`.ofx`, `.qfx`, `.csv`, `.tsv`, `.xls`, `.xlsx`, `.ods`, `.pdf`), `.env`, chaves e arquivos
+  `*.segredo`. A única exceção são os extratos fictícios de `backend/exemplos/`.
 
 ---
 
