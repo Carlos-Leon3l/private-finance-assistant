@@ -197,7 +197,7 @@ class MercadoSqlite:
         with self._s.transacao():
             self._conn.execute(
                 "UPDATE ativos_acompanhados SET situacao = ? WHERE codigo = ?",
-                (SituacaoAtivo(situacao).value, codigo),
+                (SituacaoAtivo(situacao).value, codigo.strip().upper()),
             )
 
     # ------------------------------------------------------------------ fontes
