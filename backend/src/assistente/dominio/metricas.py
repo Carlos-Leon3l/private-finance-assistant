@@ -34,6 +34,8 @@ __all__ = [
     "TotaisMes",
     "calcular_resumo",
     "calcular_totais",
+    "parcela_do_lancamento",
+    "percentual_de",
 ]
 
 _MES = re.compile(r"^(?P<ano>\d{4})-(?P<mes>0[1-9]|1[0-2])$", re.ASCII)
@@ -108,6 +110,9 @@ def _parcela(tipo: TipoCategoria | None, sinal: Sinal, valor: int) -> tuple[int,
     return 0, 0, valor
 
 
+parcela_do_lancamento = _parcela  # API publica para dominio/analise.py
+
+
 def _tipo_de(categorias_por_id: Mapping[int, Categoria], categoria_id: int) -> TipoCategoria:
     categoria = categorias_por_id.get(categoria_id)
     if categoria is None:
@@ -149,6 +154,9 @@ def _percentual(parte: int, total: int) -> Decimal | None:
     if total <= 0:
         return None
     return (Decimal(parte) * 100 / Decimal(total)).quantize(_CENTESIMO, ROUND_HALF_EVEN)
+
+
+percentual_de = _percentual  # API publica para dominio/analise.py
 
 
 def calcular_resumo(

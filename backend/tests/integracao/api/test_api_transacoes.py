@@ -143,3 +143,41 @@ def test_corrigir_erros(importado):
         422,
     )
     assert_problema(importado.patch(f"{V1}/transacoes/{alvo['id']}"), 422)
+
+
+def test_filtro_de_ate_inclusivo(importado):
+    todas = todas_transacoes(importado)
+    datas = sorted({t["data"] for t in todas})
+    de, ate = datas[1], datas[-2]
+    esperado = {t["id"] for t in todas if de <= t["data"] <= ate}
+    assert esperado and {t["id"] for t in todas_transacoes(importado, de=de, ate=ate)} == esperado
+    so_de = todas_transacoes(importado, de=de)
+    assert {t["id"] for t in so_de} == {t["id"] for t in todas if t["data"] >= de}
+    so_ate = todas_transacoes(importado, ate=ate)
+    assert {t["id"] for t in so_ate} == {t["id"] for t in todas if t["data"] <= ate}
+    um_dia = todas_transacoes(importado, de=de, ate=de)
+    assert {t["id"] for t in um_dia} == {t["id"] for t in todas if t["data"] == de}
+
+
+def test_filtro_de_ate_combina_com_categoria_e_pagina(importado):
+    total = importado.get(f"{V1}/transacoes", params={"de": "2000-01-01", "por_pagina": 5}).json()
+    assert total["total"] == len(ESP) and len(total["itens"]) == 5
+    assert todas_transacoes(importado, de="2000-01-01", ate="2000-12-31") == []
+
+
+def test_mes_junto_com_de_ou_ate_da_422(importado):
+    for extra in (
+        {"de": "2026-10-01"},
+        {"ate": "2026-10-31"},
+        {"de": "2026-10-01", "ate": "2026-10-31"},
+    ):
+        r = importado.get(f"{V1}/transacoes", params={"mes": "2026-10", **extra})
+        corpo = assert_problema(r, 422)
+        assert "2026-10" not in corpo["detail"]
+
+
+@pytest.mark.parametrize(
+    "params", [{"de": "2026-02-30"}, {"ate": "x"}, {"de": "2026-10-02", "ate": "2026-10-01"}]
+)
+def test_de_ate_invalidos_dao_422(importado, params):
+    assert_problema(importado.get(f"{V1}/transacoes", params=params), 422)
