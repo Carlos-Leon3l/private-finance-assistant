@@ -90,6 +90,12 @@ describe("resolverFiltros", () => {
       expect(r.avisos, q).toHaveLength(1);
     }
   });
+  it("categoria de entrada recebe um aviso proprio (nao e de saida)", () => {
+    const comEntrada = { ...ctx, naoSaida: new Set([9]) };
+    const r = resolverFiltros(pedido("categoria=9"), intervalo, comEntrada);
+    expect(r.categoria).toBeNull();
+    expect(r.avisos).toEqual([expect.stringContaining("não é uma categoria de saída")]);
+  });
   it("foco no modo mes nao existe", () => {
     const r = resolverFiltros(pedido("foco=2026-10"), periodoDoMesInteiro("2026-10"), ctx);
     expect(r.foco).toBeNull();

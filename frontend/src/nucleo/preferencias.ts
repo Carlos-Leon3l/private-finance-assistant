@@ -23,8 +23,13 @@ export const MENU_PADRAO: EstadoMenu = "expandido";
 
 export const CHAVE_MENU = "assistente.menu";
 
+/** Cartao "Primeiros passos" do Painel: so grava o valor `dispensado` (RF-06). */
+export const CHAVE_BOAS_VINDAS = "assistente.boas-vindas";
+
+export const BOAS_VINDAS_DISPENSADO = "dispensado";
+
 /** Lista branca: as UNICAS chaves de `localStorage` do site. */
-export const CHAVES_LOCAIS = [CHAVE_TEMA, CHAVE_MENU] as const;
+export const CHAVES_LOCAIS = [CHAVE_TEMA, CHAVE_MENU, CHAVE_BOAS_VINDAS] as const;
 
 export type ChaveLocal = (typeof CHAVES_LOCAIS)[number];
 
@@ -83,4 +88,17 @@ export function gravarPreferenciaMenu(
   menu: EstadoMenu,
 ): boolean {
   return ehEstadoMenu(menu) && gravarPreferencia(armazenamento, CHAVE_MENU, menu);
+}
+
+function ehDispensado(valor: unknown): valor is typeof BOAS_VINDAS_DISPENSADO {
+  return valor === BOAS_VINDAS_DISPENSADO;
+}
+
+/** `true` se o usuario dispensou o cartao "Primeiros passos" neste navegador. */
+export function boasVindasDispensadas(armazenamento: ArmazenamentoLocal | null | undefined) {
+  return lerPreferencia(armazenamento, CHAVE_BOAS_VINDAS, ehDispensado, "") !== "";
+}
+
+export function dispensarBoasVindas(armazenamento: ArmazenamentoLocal | null | undefined): boolean {
+  return gravarPreferencia(armazenamento, CHAVE_BOAS_VINDAS, BOAS_VINDAS_DISPENSADO);
 }

@@ -3,7 +3,12 @@
  * "Maiores gastos". Tudo ja calculado pelo backend para o periodo; aqui so se escolhe e mostra.
  */
 import { formatarCentavos } from "../../../nucleo";
-import { limitarInsights, textoDoInsight } from "../../../nucleo/dominio/insights";
+import {
+  limitarInsights,
+  MAX_INSIGHTS_VISIVEIS,
+  textoDoInsight,
+  textoDosRecorrentes,
+} from "../../../nucleo/dominio/insights";
 import { rotuloData } from "../../../nucleo/dominio/meses";
 import { selecionarInsights } from "../../../nucleo/dominio/selecao";
 import { Cartao } from "../../componentes/Cartao";
@@ -59,9 +64,23 @@ export function BlocoInsights({
   }
 
   const { insights, maiores } = selecionarInsights(cubo.data, ctx.filtros);
-  const visiveis = limitarInsights(insights)
+  // Sem filtro de categoria, os recorrentes viram UMA linha-resumo (total mensal do backend).
+  const resumo =
+    ctx.filtros.categoria === null
+      ? textoDosRecorrentes(cubo.data.recorrentes, cubo.data.insights)
+      : null;
+  const base = resumo === null ? insights : insights.filter((i) => i.tipo !== "recorrente");
+  const visiveis = limitarInsights(base)
+    .slice(0, resumo === null ? MAX_INSIGHTS_VISIVEIS : MAX_INSIGHTS_VISIVEIS - 1)
     .map((i) => ({ i, texto: textoDoInsight(i, ctx.nome) }))
     .filter((x) => x.texto !== null);
+  const linhas = [
+    ...visiveis.map(({ i, texto }, k) => ({
+      chave: `${i.tipo}-${i.categoria_id ?? ""}-${k}`,
+      texto,
+    })),
+    ...(resumo === null ? [] : [{ chave: "recorrentes", texto: resumo }]),
+  ];
 
   return (
     <Cartao titulo="O que mudou">
@@ -69,7 +88,7 @@ export function BlocoInsights({
         Calculado pelo app a partir dos seus lançamentos — sem IA.
       </p>
       <ul className={estilos.insights}>
-        {visiveis.length === 0 ? (
+        {linhas.length === 0 ? (
           <li className={`${estilos.insight} ${estilos.insightBom}`}>
             <span className={estilos.insightIcone} aria-hidden="true">
               ✓
@@ -79,13 +98,9 @@ export function BlocoInsights({
             </div>
           </li>
         ) : (
-          visiveis.map(({ i, texto }, k) =>
+          linhas.map(({ chave, texto }) =>
             texto === null ? null : (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: lista curta e estavel por render
-                key={`${i.tipo}-${i.categoria_id ?? ""}-${k}`}
-                className={`${estilos.insight} ${CLASSE_TOM[texto.tom]}`}
-              >
+              <li key={chave} className={`${estilos.insight} ${CLASSE_TOM[texto.tom]}`}>
                 <span className={estilos.insightIcone} aria-hidden="true">
                   {texto.icone}
                 </span>

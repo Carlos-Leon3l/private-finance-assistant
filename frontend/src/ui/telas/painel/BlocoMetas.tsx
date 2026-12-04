@@ -15,11 +15,12 @@ import type { ConsultaCubo, ContextoPainel } from "./apoio";
 import { mensagemDeErro } from "./mensagens";
 import estilos from "./Painel.module.css";
 
-const SITUACAO = {
-  ok: "dentro da meta",
-  atencao: "atenção",
-  estourou: "passou da meta",
-} as const;
+/** "restam R$ X" (dentro da meta) ou "R$ X acima" (passou); o valor vem pronto do backend. */
+function textoDoRestante(restante: number): string {
+  return restante >= 0
+    ? `restam ${formatarCentavos(restante)}`
+    : `${formatarCentavos(Math.abs(restante))} acima`;
+}
 
 function Titulo({ ctx }: { readonly ctx: ContextoPainel }) {
   return (
@@ -89,7 +90,7 @@ export function BlocoMetas({
                   tom={m.situacao}
                   textoPercentual={formatarPercentualDoTexto(m.percentual) ?? "—"}
                   textoEsquerda={`${formatarCentavos(m.gasto)} de ${formatarCentavos(m.limite_periodo)}`}
-                  textoDireita={SITUACAO[m.situacao]}
+                  textoDireita={textoDoRestante(m.restante_centavos)}
                   pressionado={pressionado}
                   esmaecido={filtros.categoria !== null && !pressionado}
                   onAlternar={() => ctx.alternarCategoria(m.categoria_id)}

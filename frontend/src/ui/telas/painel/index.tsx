@@ -53,6 +53,7 @@ import type { ContextoPainel } from "./apoio";
 import { BlocoEvolucao } from "./BlocoEvolucao";
 import { BlocoInsights } from "./BlocoInsights";
 import { BlocoMetas } from "./BlocoMetas";
+import { BlocoPrimeirosPassos } from "./BlocoPrimeirosPassos";
 import { BlocoCartoes, BlocoGastos } from "./BlocoResumo";
 import { anuncioDeFiltros, mensagemDeErro } from "./mensagens";
 import estilos from "./Painel.module.css";
@@ -317,20 +318,19 @@ function PainelDoPeriodo({ lista, resolvido, pedido }: PropsPainelDoPeriodo) {
       return { ...filtrosTentativos(pedido), avisos: [] as readonly string[] };
     }
     const ids = new Set<number>();
+    const naoSaida = new Set<number>();
+    const marcar = (id: number, tipo: string) => (tipo === "saida" ? ids : naoSaida).add(id);
     for (const fonte of [analise.categorias, janelaCubo.data?.categorias ?? []]) {
       for (const c of fonte) {
-        if (c.tipo === "saida") {
-          ids.add(c.categoria_id);
-        }
+        marcar(c.categoria_id, c.tipo);
       }
     }
     for (const c of categorias.data ?? []) {
-      if (c.tipo === "saida") {
-        ids.add(c.id);
-      }
+      marcar(c.id, c.tipo);
     }
     return resolverFiltros(pedido, periodo, {
       categorias: ids,
+      naoSaida,
       mesesDoPeriodo: new Set(analise.meses.map((m) => m.mes)),
     });
   }, [pronto, analise, janelaCubo.data, categorias.data, pedido, periodo]);
@@ -436,6 +436,8 @@ function PainelDoPeriodo({ lista, resolvido, pedido }: PropsPainelDoPeriodo) {
 
   return (
     <div className={estilos.pagina}>
+      <BlocoPrimeirosPassos lista={lista} transicao={transicao} />
+
       <Cabecalho
         extra={
           <div className={estilos.controles}>

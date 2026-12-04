@@ -272,8 +272,10 @@ export function resolverPeriodo(
 }
 
 export interface ContextoFiltros {
-  /** Ids de categorias conhecidas (do `/analise` e da lista de categorias). */
+  /** Ids de categorias de SAIDA conhecidas (do `/analise` e da lista de categorias). */
   readonly categorias: ReadonlySet<number>;
+  /** Ids conhecidos que NAO sao de saida (entrada/neutra): o aviso diz o motivo. */
+  readonly naoSaida?: ReadonlySet<number>;
   /** Meses do periodo (`meses[]` do `/analise`) que podem ser o foco. */
   readonly mesesDoPeriodo: ReadonlySet<string>;
 }
@@ -297,6 +299,8 @@ export function resolverFiltros(
     const id = /^[1-9]\d{0,9}$/.test(pedido.categoria) ? Number(pedido.categoria) : null;
     if (id !== null && contexto.categorias.has(id)) {
       categoria = id;
+    } else if (id !== null && contexto.naoSaida?.has(id) === true) {
+      avisos.push("A categoria pedida no endereço não é uma categoria de saída; ela foi ignorada.");
     } else {
       avisos.push("A categoria pedida no endereço não existe; ela foi ignorada.");
     }

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   type ArmazenamentoLocal,
+  boasVindasDispensadas,
+  CHAVE_BOAS_VINDAS,
   CHAVE_MENU,
   CHAVE_TEMA,
   CHAVES_LOCAIS,
   type ChaveLocal,
+  dispensarBoasVindas,
   ehChaveLocal,
   ehEstadoMenu,
   gravarPreferencia,
@@ -38,8 +41,8 @@ const quebrado: ArmazenamentoLocal = {
 };
 
 describe("lista branca do localStorage (CHAVES_LOCAIS)", () => {
-  it("so tema e menu", () => {
-    expect([...CHAVES_LOCAIS].sort()).toEqual([CHAVE_MENU, CHAVE_TEMA].sort());
+  it("so tema, menu e boas-vindas", () => {
+    expect([...CHAVES_LOCAIS].sort()).toEqual([CHAVE_BOAS_VINDAS, CHAVE_MENU, CHAVE_TEMA].sort());
     expect(CHAVES_LOCAIS.every((c) => c.startsWith("assistente."))).toBe(true);
     expect(ehChaveLocal(CHAVE_MENU)).toBe(true);
     expect(ehChaveLocal("assistente.extrato")).toBe(false);
@@ -85,5 +88,21 @@ describe("preferencia do menu lateral", () => {
     expect(m.valores).toEqual({ [CHAVE_MENU]: "recolhido" });
     expect(gravarPreferenciaMenu(quebrado, "expandido")).toBe(false);
     expect(gravarPreferenciaMenu(null, "expandido")).toBe(false);
+  });
+});
+
+describe("boas-vindas (cartao Primeiros passos)", () => {
+  it("so grava `dispensado` na chave propria e le de volta", () => {
+    const m = memoria();
+    expect(boasVindasDispensadas(m)).toBe(false);
+    expect(dispensarBoasVindas(m)).toBe(true);
+    expect(m.valores).toEqual({ [CHAVE_BOAS_VINDAS]: "dispensado" });
+    expect(boasVindasDispensadas(m)).toBe(true);
+  });
+  it("valor desconhecido ou armazenamento quebrado: nao dispensado, sem lancar", () => {
+    expect(boasVindasDispensadas(memoria({ [CHAVE_BOAS_VINDAS]: "talvez" }))).toBe(false);
+    expect(boasVindasDispensadas(quebrado)).toBe(false);
+    expect(dispensarBoasVindas(quebrado)).toBe(false);
+    expect(boasVindasDispensadas(null)).toBe(false);
   });
 });
