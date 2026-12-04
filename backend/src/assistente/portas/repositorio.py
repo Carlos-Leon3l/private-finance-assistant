@@ -12,7 +12,7 @@ from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from assistente.dominio.analise import DadosMes
 from assistente.dominio.categoria import Categoria, TipoCategoria
@@ -21,6 +21,9 @@ from assistente.dominio.orcamento import Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
 from assistente.portas.fila import Fila
+
+if TYPE_CHECKING:  # evita ciclo: portas.mercado importa os erros daqui
+    from assistente.portas.mercado import RepositorioMercado
 
 __all__ = [
     "FORMATOS",
@@ -504,5 +507,6 @@ class UnidadeDeTrabalho(Protocol):
     regras: RepositorioRegras
     saldos: RepositorioSaldos
     fila: Fila
+    mercado: "RepositorioMercado"
 
     def transacao(self) -> AbstractContextManager[None]: ...

@@ -31,6 +31,7 @@ __all__ = [
     "TAMANHO_MAXIMO_CODIGO_ERRO",
     "TAMANHO_MAXIMO_LOTE",
     "TIPO_CLASSIFICACAO",
+    "TIPO_COLETAR_MERCADO",
     "Fila",
     "StatusTarefa",
     "Tarefa",
@@ -39,6 +40,7 @@ __all__ = [
 ]
 
 TIPO_CLASSIFICACAO = "classificar"
+TIPO_COLETAR_MERCADO = "coletar_mercado"
 MAX_TENTATIVAS = 3
 ESPERAS_ENTRE_TENTATIVAS: tuple[timedelta, ...] = (timedelta(seconds=30), timedelta(minutes=2))
 LIMITE_PRESA = timedelta(minutes=10)
@@ -116,6 +118,15 @@ class Fila(Protocol):
 
     def enfileirar(self, transacao_ids: Iterable[int], tipo: str = TIPO_CLASSIFICACAO) -> list[int]:
         """Como `enfileirar_lote`, em lotes de ate `TAMANHO_MAXIMO_LOTE`; devolve as tarefas."""
+        ...
+
+    def enfileirar_tarefa(self, tipo: str) -> int:
+        """Cria uma tarefa SEM itens do `tipo` (ex.: `coletar_mercado`) e devolve o id.
+
+        Idempotente: se ja houver tarefa desse tipo `pendente`/`processando`, devolve o id
+        dela sem criar outra. `classificar` nao e aceito (exige itens: use `enfileirar`).
+        `tipo` invalido (fora de `[a-z0-9_]`, ate 40) -> `ValueError`.
+        """
         ...
 
     def reivindicar(self) -> Tarefa | None:

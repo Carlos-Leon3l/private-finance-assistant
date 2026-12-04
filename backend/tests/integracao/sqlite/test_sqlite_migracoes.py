@@ -1,5 +1,6 @@
 """Migracoes, pragmas, unidade de trabalho e segredo local (SQLite). Somente dados falsos."""
 
+import re
 import sqlite3
 
 import pytest
@@ -27,6 +28,12 @@ TABELAS = {
     "regras",
     "tarefas",
     "tarefa_itens",
+    "ativos_acompanhados",
+    "fontes_noticias",
+    "cotacoes",
+    "noticias",
+    "coletas",
+    "briefings",
 }
 
 
@@ -289,7 +296,7 @@ def test_migra_banco_da_fase_1_para_0004(tmp_path, monkeypatch):
             (nome, norm, tipo, padrao),
         )
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [3, 4]
+    assert aplicar_migracoes(conn) == [3, 4, 5]
     assert aplicar_migracoes(conn) == []
     marcadas = [
         r[0] for r in conn.execute("SELECT nome_normalizado FROM categorias WHERE investimento = 1")
@@ -312,3 +319,114 @@ def test_orcamentos_restricoes_e_cascade(tmp_path):
         assert conn.execute("SELECT count(*) FROM orcamentos").fetchone()[0] == 0
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("UPDATE categorias SET investimento = 2")
+
+
+_SQL_ESQUEMA = "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL"
+
+
+def test_0005_aplica_sobre_banco_0004_sem_tocar_no_existente(tmp_path, monkeypatch):
+    import assistente.adaptadores.sqlite.conexao as conexao
+
+    todas = conexao.migracoes_disponiveis()
+    monkeypatch.setattr(conexao, "migracoes_disponiveis", lambda: [m for m in todas if m[0] <= 4])
+    conn = conectar(tmp_path / "t.db")
+    assert aplicar_migracoes(conn) == [1, 2, 3, 4]
+    conn.execute(
+        "INSERT INTO tarefas (tipo, proxima_tentativa_em, criada_em, atualizada_em)"
+        " VALUES ('classificar', 'x', 'x', 'x'), ('classificar', 'x', 'x', 'x')"
+    )
+    antes = {
+        r[0]: r[1]
+        for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
+    }
+    monkeypatch.undo()
+    assert aplicar_migracoes(conn) == [5]
+    depois = {
+        r[0]: r[1]
+        for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
+    }
+    assert {k: depois[k] for k in antes} == antes  # expand-only: nada existente mudou
+    assert conn.execute("SELECT count(*) FROM tarefas").fetchone()[0] == 2
+    codigos = [r[0] for r in conn.execute("SELECT codigo FROM ativos_acompanhados ORDER BY ordem")]
+    assert codigos == ["^BVSP", "USDBRL=X", "^GSPC"]
+    assert conn.execute("SELECT count(*) FROM fontes_noticias").fetchone()[0] == 0
+    for tabela in ("ativos_acompanhados", "fontes_noticias", "cotacoes", "noticias", "coletas"):
+        assert "STRICT" in depois[tabela]
+    assert "STRICT" in depois["briefings"]
+    conn.close()
+
+
+def test_0005_documenta_rollback():
+    sql = dict(migracoes_disponiveis())[5]
+    for tabela in (
+        "ativos_acompanhados",
+        "fontes_noticias",
+        "cotacoes",
+        "noticias",
+        "coletas",
+        "briefings",
+    ):
+        assert f"--   DROP TABLE IF EXISTS {tabela};" in sql
+    assert "--   DROP INDEX IF EXISTS idx_tarefas_coletar_mercado_ativa;" in sql
+    # Expand-only: nenhum ALTER/DROP/UPDATE/DELETE fora dos comentarios.
+    sem_comentarios = re.sub(r"--[^\n]*", "", sql)
+    verbos = {c.split()[0].upper() for c in _comandos(sem_comentarios) if c.strip()}
+    assert verbos == {"CREATE", "INSERT"}
+
+
+def test_0005_restricoes(tmp_path):
+    with abrir_banco(tmp_path / "t.db") as banco:
+        conn = banco.conexao
+        for ruim in ("^bvsp", "PETR4 ", "A" * 16, "PE/TR"):
+            with pytest.raises(sqlite3.IntegrityError):
+                conn.execute(
+                    "INSERT INTO ativos_acompanhados (codigo, nome, tipo) VALUES (?, 'x', 'acao')",
+                    (ruim,),
+                )
+        conn.execute(
+            "INSERT INTO ativos_acompanhados (codigo, nome, tipo)"
+            " VALUES ('BRK-B.SA=^', 'x', 'acao')"
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO fontes_noticias (nome, url) VALUES ('x', 'http://a.b/r')")
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO cotacoes VALUES ('bcb:432', '2026-01-01', 1.5)")
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO briefings (gerado_em, origem, texto, fatos_json)"
+                " VALUES ('x', 'ia', 't', 'nao json')"
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO briefings (gerado_em, origem, texto, fatos_json)"
+                " VALUES ('x', 'nuvem', 't', '{}')"
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO coletas (fonte, ultima_tentativa_em, erro)"
+                " VALUES ('rss:1', 'x', 'Erro 1')"
+            )
+
+
+def test_0005_indice_parcial_uma_coleta_ativa(tmp_path):
+    with abrir_banco(tmp_path / "t.db") as banco:
+        conn = banco.conexao
+        sql = (
+            "INSERT INTO tarefas (tipo, status, proxima_tentativa_em, criada_em, atualizada_em)"
+            " VALUES ('coletar_mercado', ?, 'x', 'x', 'x')"
+        )
+        conn.execute(sql, ("pendente",))
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql, ("processando",))
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql, ("pendente",))
+        conn.execute(sql, ("concluida",))
+        conn.execute(sql, ("falhou",))
+        conn.execute("UPDATE tarefas SET status = 'concluida' WHERE status = 'pendente'")
+        conn.execute(sql, ("processando",))
+        # Outros tipos nao sao afetados.
+        for _ in range(2):
+            conn.execute(
+                "INSERT INTO tarefas (tipo, proxima_tentativa_em, criada_em, atualizada_em)"
+                " VALUES ('classificar', 'x', 'x', 'x')"
+            )

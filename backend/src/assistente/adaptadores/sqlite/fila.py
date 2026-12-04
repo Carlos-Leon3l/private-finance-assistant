@@ -1,5 +1,6 @@
 """Fila de tarefas sobre SQLite (RF-07). Ver regras em `assistente.portas.fila`."""
 
+import re
 import sqlite3
 from collections.abc import Iterable, Sequence
 from datetime import datetime
@@ -28,6 +29,7 @@ _COLUNAS = (
 _ATIVOS = "('pendente', 'processando')"
 _CODIGO_PRESA = "presa"
 _CODIGO_JSON_INVALIDO = "json_invalido"
+_TIPO_VALIDO = re.compile(r"[a-z0-9_]{1,40}", re.ASCII)
 
 
 def _marcadores(n: int) -> str:
@@ -120,6 +122,28 @@ class FilaSqlite:
                 lote = restantes[inicio : inicio + TAMANHO_MAXIMO_LOTE]
                 criadas.append(self._criar_tarefa(lote, tipo))
         return criadas
+
+    def enfileirar_tarefa(self, tipo: str) -> int:
+        if not isinstance(tipo, str) or not _TIPO_VALIDO.fullmatch(tipo):
+            raise ValueError("tipo de tarefa invalido")
+        if tipo == TIPO_CLASSIFICACAO:
+            raise ValueError("classificar exige itens; use enfileirar")
+        with self._s.transacao():  # BEGIN IMMEDIATE: consulta e insercao sob o mesmo lock
+            existente = self._conn.execute(
+                f"SELECT id FROM tarefas WHERE tipo = ? AND status IN {_ATIVOS}"
+                " ORDER BY id LIMIT 1",
+                (tipo,),
+            ).fetchone()
+            if existente is not None:
+                return existente[0]
+            agora = self._s.agora_texto()
+            (tarefa_id,) = self._conn.execute(
+                "INSERT INTO tarefas (tipo, status, tentativas, max_tentativas,"
+                " proxima_tentativa_em, criada_em, atualizada_em)"
+                " VALUES (?, 'pendente', 0, ?, ?, ?, ?) RETURNING id",
+                (tipo, MAX_TENTATIVAS, agora, agora, agora),
+            ).fetchone()
+            return tarefa_id
 
     # ------------------------------------------------------------- reivindicar
 
