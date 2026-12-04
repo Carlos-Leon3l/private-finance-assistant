@@ -4,16 +4,19 @@ Os DTOs sao montados explicitamente a partir dos registros das portas (nunca exp
 linhas cruas do banco: `fitid`, `hash_unico`, `descricao_hash` etc. ficam de fora).
 """
 
+from dataclasses import asdict
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from assistente.aplicacao.analise import Comparativo, ResultadoAnalise
 from assistente.aplicacao.corrigir_categoria import ResultadoCorrecao
 from assistente.aplicacao.importar_extrato import ResumoImportacao
 from assistente.aplicacao.meses import MesComTransacoes
 from assistente.aplicacao.resumo import ResumoDoMes
+from assistente.dominio.analise import TotaisAnalise
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.orcamento import LIMITE_MAXIMO_CENTAVOS, Orcamento
 from assistente.dominio.regra import Regra
@@ -23,6 +26,7 @@ from assistente.portas.repositorio import MAX_POR_PAGINA, Conta, Importacao, Tra
 
 __all__ = [
     "PADRAO_MES",
+    "AnaliseDto",
     "CategoriaDto",
     "ContaDto",
     "CorrecaoDto",
@@ -416,3 +420,146 @@ class SaudeDto(BaseModel):
     banco: Literal["ok", "erro"]
     ia: Literal["online", "offline"]
     tarefas_pendentes: int
+
+
+# ----------------------------------------------------------------------- analise
+
+
+class InvestidoDto(BaseModel):
+    aplicado: int
+    resgatado: int
+    liquido: int
+
+
+class TotaisAnaliseDto(BaseModel):
+    entradas: int
+    saidas: int
+    saldo: int
+    investido: InvestidoDto
+
+    @classmethod
+    def de_totais(cls, t: TotaisAnalise) -> "TotaisAnaliseDto":
+        return cls(
+            entradas=t.entradas,
+            saidas=t.saidas,
+            saldo=t.saldo,
+            investido=InvestidoDto(
+                aplicado=t.investido.aplicado,
+                resgatado=t.investido.resgatado,
+                liquido=t.investido.liquido,
+            ),
+        )
+
+
+class ComparativoDto(TotaisAnaliseDto):
+    """Totais do periodo anterior (mesmo numero de dias; meses cheios deslocam por meses)."""
+
+    de: date
+    ate: date
+
+    @classmethod
+    def de_comparativo(cls, c: Comparativo) -> "ComparativoDto":
+        base = TotaisAnaliseDto.de_totais(c.totais)
+        return cls(**base.model_dump(), de=c.de, ate=c.ate)
+
+
+class MesAnaliseDto(BaseModel):
+    mes: str = Field(pattern=PADRAO_MES)
+    entradas: int
+    saidas: int
+    saldo: int
+    neutras: int
+    investido_liquido: int
+    quantidade: int
+    parcial: bool
+    sem_extrato: bool
+
+
+class CelulaAnaliseDto(BaseModel):
+    """Total do mes na categoria (orientacao do `tipo`, como `/resumo`); so nao vazias."""
+
+    mes: str = Field(pattern=PADRAO_MES)
+    categoria_id: int | None
+    tipo: TipoCategoria
+    total_centavos: int
+    quantidade: int
+
+
+class OrcamentoAnaliseDto(BaseModel):
+    categoria_id: int
+    limite_periodo: int
+    gasto: int
+    percentual: Decimal | None
+    situacao: Literal["ok", "atencao", "estourou"]
+
+
+class ItemGastoDto(BaseModel):
+    transacao_id: int
+    data: date
+    descricao: str
+    categoria_id: int | None
+    valor_centavos: int
+
+
+class InsightDto(BaseModel):
+    """Insight tipado: so `tipo` + numeros (sem texto livre). `descricao`/`itens` repetem
+    descricoes que o app ja mostra nas transacoes."""
+
+    tipo: Literal[
+        "categoria_acima_media",
+        "categoria_abaixo_media",
+        "maiores_gastos",
+        "recorrente",
+        "meta_estourada",
+        "meta_em_atencao",
+    ]
+    categoria_id: int | None = None
+    valor_centavos: int | None = None
+    referencia_centavos: int | None = None
+    variacao: Decimal | None = None
+    transacao_ids: list[int] | None = None
+    descricao: str | None = None
+    itens: list[ItemGastoDto] | None = None
+
+
+class AnaliseDto(BaseModel):
+    """`GET /analise` (RF-01): cubo mes x categoria, totais, comparativo, metas e insights."""
+
+    de: date
+    ate: date
+    meses: list[MesAnaliseDto]
+    categorias: list[ResumoCategoriaDto]
+    celulas: list[CelulaAnaliseDto]
+    sem_categoria: SemCategoriaDto
+    totais: TotaisAnaliseDto
+    comparativo: ComparativoDto | None
+    orcamentos: list[OrcamentoAnaliseDto]
+    insights: list[InsightDto]
+
+    @classmethod
+    def de_resultado(cls, r: ResultadoAnalise) -> "AnaliseDto":
+        c = r.cubo
+        return cls(
+            de=r.periodo.de,
+            ate=r.periodo.ate,
+            meses=[MesAnaliseDto(**asdict(m)) for m in c.meses],
+            categorias=[ResumoCategoriaDto(**asdict(k)) for k in c.categorias],
+            celulas=[CelulaAnaliseDto(**asdict(x)) for x in c.celulas],
+            sem_categoria=SemCategoriaDto(**asdict(c.sem_categoria)),
+            totais=TotaisAnaliseDto.de_totais(c.totais),
+            comparativo=(ComparativoDto.de_comparativo(r.comparativo) if r.comparativo else None),
+            orcamentos=[OrcamentoAnaliseDto(**asdict(o)) for o in c.orcamentos],
+            insights=[
+                InsightDto(
+                    tipo=i.tipo.value,
+                    categoria_id=i.categoria_id,
+                    valor_centavos=i.valor_centavos,
+                    referencia_centavos=i.referencia_centavos,
+                    variacao=i.variacao,
+                    transacao_ids=list(i.transacao_ids) or None,
+                    descricao=i.descricao,
+                    itens=[ItemGastoDto(**asdict(x)) for x in i.itens] or None,
+                )
+                for i in r.insights
+            ],
+        )

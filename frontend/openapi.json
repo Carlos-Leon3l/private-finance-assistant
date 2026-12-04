@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "AnaliseDto": {
+        "description": "`GET /analise` (RF-01): cubo mes x categoria, totais, comparativo, metas e insights.",
+        "properties": {
+          "ate": {
+            "format": "date",
+            "title": "Ate",
+            "type": "string"
+          },
+          "categorias": {
+            "items": {
+              "$ref": "#/components/schemas/ResumoCategoriaDto"
+            },
+            "title": "Categorias",
+            "type": "array"
+          },
+          "celulas": {
+            "items": {
+              "$ref": "#/components/schemas/CelulaAnaliseDto"
+            },
+            "title": "Celulas",
+            "type": "array"
+          },
+          "comparativo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparativoDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "de": {
+            "format": "date",
+            "title": "De",
+            "type": "string"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightDto"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "meses": {
+            "items": {
+              "$ref": "#/components/schemas/MesAnaliseDto"
+            },
+            "title": "Meses",
+            "type": "array"
+          },
+          "orcamentos": {
+            "items": {
+              "$ref": "#/components/schemas/OrcamentoAnaliseDto"
+            },
+            "title": "Orcamentos",
+            "type": "array"
+          },
+          "sem_categoria": {
+            "$ref": "#/components/schemas/SemCategoriaDto"
+          },
+          "totais": {
+            "$ref": "#/components/schemas/TotaisAnaliseDto"
+          }
+        },
+        "required": [
+          "de",
+          "ate",
+          "meses",
+          "categorias",
+          "celulas",
+          "sem_categoria",
+          "totais",
+          "comparativo",
+          "orcamentos",
+          "insights"
+        ],
+        "title": "AnaliseDto",
+        "type": "object"
+      },
       "AtualizarCategoriaEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -124,6 +204,87 @@
           "investimento"
         ],
         "title": "CategoriaDto",
+        "type": "object"
+      },
+      "CelulaAnaliseDto": {
+        "description": "Total do mes na categoria (orientacao do `tipo`, como `/resumo`); so nao vazias.",
+        "properties": {
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          },
+          "mes": {
+            "pattern": "^([1-9][0-9]{3}|0[1-9][0-9]{2}|00[1-9][0-9]|000[1-9])-(0[1-9]|1[0-2])$",
+            "title": "Mes",
+            "type": "string"
+          },
+          "quantidade": {
+            "title": "Quantidade",
+            "type": "integer"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoCategoria"
+          },
+          "total_centavos": {
+            "title": "Total Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mes",
+          "categoria_id",
+          "tipo",
+          "total_centavos",
+          "quantidade"
+        ],
+        "title": "CelulaAnaliseDto",
+        "type": "object"
+      },
+      "ComparativoDto": {
+        "description": "Totais do periodo anterior (mesmo numero de dias; meses cheios deslocam por meses).",
+        "properties": {
+          "ate": {
+            "format": "date",
+            "title": "Ate",
+            "type": "string"
+          },
+          "de": {
+            "format": "date",
+            "title": "De",
+            "type": "string"
+          },
+          "entradas": {
+            "title": "Entradas",
+            "type": "integer"
+          },
+          "investido": {
+            "$ref": "#/components/schemas/InvestidoDto"
+          },
+          "saidas": {
+            "title": "Saidas",
+            "type": "integer"
+          },
+          "saldo": {
+            "title": "Saldo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entradas",
+          "saidas",
+          "saldo",
+          "investido",
+          "de",
+          "ate"
+        ],
+        "title": "ComparativoDto",
         "type": "object"
       },
       "ContaDto": {
@@ -307,6 +468,175 @@
         "title": "ImportacaoDto",
         "type": "object"
       },
+      "InsightDto": {
+        "description": "Insight tipado: so `tipo` + numeros (sem texto livre). `descricao`/`itens` repetem\ndescricoes que o app ja mostra nas transacoes.",
+        "properties": {
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          },
+          "descricao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descricao"
+          },
+          "itens": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ItemGastoDto"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itens"
+          },
+          "referencia_centavos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referencia Centavos"
+          },
+          "tipo": {
+            "enum": [
+              "categoria_acima_media",
+              "categoria_abaixo_media",
+              "maiores_gastos",
+              "recorrente",
+              "meta_estourada",
+              "meta_em_atencao"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "transacao_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transacao Ids"
+          },
+          "valor_centavos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Centavos"
+          },
+          "variacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacao"
+          }
+        },
+        "required": [
+          "tipo"
+        ],
+        "title": "InsightDto",
+        "type": "object"
+      },
+      "InvestidoDto": {
+        "properties": {
+          "aplicado": {
+            "title": "Aplicado",
+            "type": "integer"
+          },
+          "liquido": {
+            "title": "Liquido",
+            "type": "integer"
+          },
+          "resgatado": {
+            "title": "Resgatado",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "aplicado",
+          "resgatado",
+          "liquido"
+        ],
+        "title": "InvestidoDto",
+        "type": "object"
+      },
+      "ItemGastoDto": {
+        "properties": {
+          "categoria_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoria Id"
+          },
+          "data": {
+            "format": "date",
+            "title": "Data",
+            "type": "string"
+          },
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "transacao_id": {
+            "title": "Transacao Id",
+            "type": "integer"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transacao_id",
+          "data",
+          "descricao",
+          "categoria_id",
+          "valor_centavos"
+        ],
+        "title": "ItemGastoDto",
+        "type": "object"
+      },
       "ItemValidacao": {
         "properties": {
           "loc": {
@@ -333,6 +663,60 @@
           "type"
         ],
         "title": "ItemValidacao",
+        "type": "object"
+      },
+      "MesAnaliseDto": {
+        "properties": {
+          "entradas": {
+            "title": "Entradas",
+            "type": "integer"
+          },
+          "investido_liquido": {
+            "title": "Investido Liquido",
+            "type": "integer"
+          },
+          "mes": {
+            "pattern": "^([1-9][0-9]{3}|0[1-9][0-9]{2}|00[1-9][0-9]|000[1-9])-(0[1-9]|1[0-2])$",
+            "title": "Mes",
+            "type": "string"
+          },
+          "neutras": {
+            "title": "Neutras",
+            "type": "integer"
+          },
+          "parcial": {
+            "title": "Parcial",
+            "type": "boolean"
+          },
+          "quantidade": {
+            "title": "Quantidade",
+            "type": "integer"
+          },
+          "saidas": {
+            "title": "Saidas",
+            "type": "integer"
+          },
+          "saldo": {
+            "title": "Saldo",
+            "type": "integer"
+          },
+          "sem_extrato": {
+            "title": "Sem Extrato",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mes",
+          "entradas",
+          "saidas",
+          "saldo",
+          "neutras",
+          "investido_liquido",
+          "quantidade",
+          "parcial",
+          "sem_extrato"
+        ],
+        "title": "MesAnaliseDto",
         "type": "object"
       },
       "MesDto": {
@@ -405,6 +789,51 @@
           "tipo"
         ],
         "title": "NovaCategoriaEntrada",
+        "type": "object"
+      },
+      "OrcamentoAnaliseDto": {
+        "properties": {
+          "categoria_id": {
+            "title": "Categoria Id",
+            "type": "integer"
+          },
+          "gasto": {
+            "title": "Gasto",
+            "type": "integer"
+          },
+          "limite_periodo": {
+            "title": "Limite Periodo",
+            "type": "integer"
+          },
+          "percentual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percentual"
+          },
+          "situacao": {
+            "enum": [
+              "ok",
+              "atencao",
+              "estourou"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "categoria_id",
+          "limite_periodo",
+          "gasto",
+          "percentual",
+          "situacao"
+        ],
+        "title": "OrcamentoAnaliseDto",
         "type": "object"
       },
       "OrcamentoDto": {
@@ -991,6 +1420,33 @@
         "title": "TipoCategoria",
         "type": "string"
       },
+      "TotaisAnaliseDto": {
+        "properties": {
+          "entradas": {
+            "title": "Entradas",
+            "type": "integer"
+          },
+          "investido": {
+            "$ref": "#/components/schemas/InvestidoDto"
+          },
+          "saidas": {
+            "title": "Saidas",
+            "type": "integer"
+          },
+          "saldo": {
+            "title": "Saldo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entradas",
+          "saidas",
+          "saldo",
+          "investido"
+        ],
+        "title": "TotaisAnaliseDto",
+        "type": "object"
+      },
       "TransacaoDto": {
         "properties": {
           "categoria_id": {
@@ -1148,6 +1604,63 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/analise": {
+      "get": {
+        "operationId": "analise_api_v1_analise_get",
+        "parameters": [
+          {
+            "description": "AAAA-MM-DD, inclusivo",
+            "in": "query",
+            "name": "de",
+            "required": true,
+            "schema": {
+              "description": "AAAA-MM-DD, inclusivo",
+              "format": "date",
+              "title": "De",
+              "type": "string"
+            }
+          },
+          {
+            "description": "AAAA-MM-DD, inclusivo; ate 731 dias apos `de`",
+            "in": "query",
+            "name": "ate",
+            "required": true,
+            "schema": {
+              "description": "AAAA-MM-DD, inclusivo; ate 731 dias apos `de`",
+              "format": "date",
+              "title": "Ate",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnaliseDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cubo mes x categoria do periodo, investido, comparativo, metas e insights",
+        "tags": [
+          "resumo"
+        ]
+      }
+    },
     "/api/v1/categorias": {
       "get": {
         "operationId": "listar_api_v1_categorias_get",
@@ -2039,6 +2552,44 @@
               ],
               "description": "AAAA-MM",
               "title": "Mes"
+            }
+          },
+          {
+            "description": "AAAA-MM-DD inclusivo; sem `mes`",
+            "in": "query",
+            "name": "de",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AAAA-MM-DD inclusivo; sem `mes`",
+              "title": "De"
+            }
+          },
+          {
+            "description": "AAAA-MM-DD inclusivo; sem `mes`",
+            "in": "query",
+            "name": "ate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AAAA-MM-DD inclusivo; sem `mes`",
+              "title": "Ate"
             }
           },
           {

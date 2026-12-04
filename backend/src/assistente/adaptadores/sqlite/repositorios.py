@@ -21,6 +21,7 @@ from assistente.adaptadores.sqlite.conexao import (
 )
 from assistente.adaptadores.sqlite.fila import FilaSqlite
 from assistente.config import Config
+from assistente.dominio.analise import DadosMes
 from assistente.dominio.categoria import CATEGORIAS_PADRAO, Categoria, TipoCategoria
 from assistente.dominio.metricas import AgregadoMes
 from assistente.dominio.normalizacao import normalizar_para_hash_v1
@@ -66,6 +67,10 @@ __all__ = [
 SEED_CATEGORIAS = "categorias_padrao_v1"
 TAMANHO_MAXIMO_NOME_CATEGORIA = 60
 _LOTE_IN = 500
+# Debito que e gasto: sem categoria ou em categoria do tipo `saida` (neutras/entradas fora).
+_GASTO = (
+    "(categoria_id IS NULL OR categoria_id IN (SELECT id FROM categorias WHERE tipo = 'saida'))"
+)
 
 
 _APELIDO_USADO = "apelido ja usado por outra conta"
@@ -456,6 +461,12 @@ class TransacoesSqlite:
             inicio, fim = _limites_mes(filtros.mes)
             condicoes.append("data >= ? AND data < ?")
             params += [inicio, fim]
+        if filtros.de is not None:
+            condicoes.append("data >= ?")
+            params.append(filtros.de.isoformat())
+        if filtros.ate is not None:
+            condicoes.append("data <= ?")
+            params.append(filtros.ate.isoformat())
         if filtros.conta_id is not None:
             condicoes.append("conta_id = ?")
             params.append(filtros.conta_id)
@@ -530,6 +541,90 @@ class TransacoesSqlite:
                 )
             )
         return meses
+
+    def agregados_no_intervalo_por_mes(self, de: date, ate: date) -> list[DadosMes]:
+        # Le da pre-agregacao diaria (`resumo_diario`, migracao 0004), nao de `transacoes`.
+        linhas = self._s.conn.execute(
+            "SELECT substr(data, 1, 7) AS mes, categoria_id, debito, sum(soma_centavos),"
+            " sum(quantidade), min(data), max(data)"
+            " FROM resumo_diario WHERE data >= ? AND data <= ?"
+            " GROUP BY mes, categoria_id, debito ORDER BY mes, categoria_id, debito",
+            (_exigir_data(de), _exigir_data(ate)),
+        ).fetchall()
+        meses: list[DadosMes] = []
+        for mes, grupo in groupby(linhas, key=lambda linha: linha[0]):
+            itens = list(grupo)
+            meses.append(
+                DadosMes(
+                    mes=mes,
+                    quantidade=sum(linha[4] for linha in itens),
+                    primeira_data=date.fromisoformat(min(linha[5] for linha in itens)),
+                    ultima_data=date.fromisoformat(max(linha[6] for linha in itens)),
+                    agregados=tuple(
+                        AgregadoMes(
+                            categoria_id=categoria_id or None,
+                            sinal=Sinal.DEBITO if debito else Sinal.CREDITO,
+                            soma_centavos=soma,
+                            quantidade=quantidade,
+                        )
+                        for _, categoria_id, debito, soma, quantidade, _, _ in itens
+                    ),
+                )
+            )
+        return meses
+
+    def agregados_no_intervalo(self, de: date, ate: date) -> list[AgregadoMes]:
+        linhas = self._s.conn.execute(
+            "SELECT categoria_id, debito, sum(soma_centavos), sum(quantidade)"
+            " FROM resumo_diario WHERE data >= ? AND data <= ?"
+            " GROUP BY categoria_id, debito ORDER BY categoria_id, debito",
+            (_exigir_data(de), _exigir_data(ate)),
+        )
+        return [
+            AgregadoMes(
+                categoria_id=categoria_id or None,
+                sinal=Sinal.DEBITO if debito else Sinal.CREDITO,
+                soma_centavos=soma,
+                quantidade=quantidade,
+            )
+            for categoria_id, debito, soma, quantidade in linhas
+        ]
+
+    def maiores_saidas(self, de: date, ate: date, limite: int) -> list[Transacao]:
+        # `INDEXED BY` (migracao 0004): percorre as saidas por valor e para no `limite`.
+        linhas = self._s.conn.execute(
+            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes INDEXED BY idx_transacoes_saida_valor"
+            f" WHERE valor_centavos < 0 AND data >= ? AND data <= ? AND {_GASTO}"
+            " ORDER BY valor_centavos, data DESC, id DESC LIMIT ?",
+            (_exigir_data(de), _exigir_data(ate), limite),
+        )
+        return [self._montar(r).para_dominio() for r in linhas]
+
+    def saidas_recorrentes_candidatas(self, de: date, ate: date) -> list[Transacao]:
+        # Pre-filtro barato (superconjunto): descricoes com >= 3 debitos na janela; o dominio
+        # confere os meses distintos, a faixa de +-10% e a categoria de gasto.
+        janela = (_exigir_data(de), _exigir_data(ate))
+        hashes = [
+            r[0]
+            for r in self._s.conn.execute(
+                "SELECT descricao_hash FROM transacoes"
+                " WHERE data >= ? AND data <= ? AND valor_centavos < 0"
+                " GROUP BY descricao_hash HAVING count(*) >= 3",
+                janela,
+            )
+        ]
+        candidatas: list[Transacao] = []
+        for i in range(0, len(hashes), _LOTE_IN):
+            lote = hashes[i : i + _LOTE_IN]
+            linhas = self._s.conn.execute(
+                f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes"
+                " WHERE data >= ? AND data <= ? AND valor_centavos < 0"
+                f" AND descricao_hash IN ({_marcadores(len(lote))})",
+                (*janela, *lote),
+            )
+            candidatas += [self._montar(r).para_dominio() for r in linhas]
+        candidatas.sort(key=lambda t: (t.data, t.id or 0))
+        return candidatas
 
     def ids_por_estado(self, estados: Sequence[Estado]) -> list[int]:
         valores = [Estado(e).value for e in estados]

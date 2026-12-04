@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal, Protocol
 
+from assistente.dominio.analise import DadosMes
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.metricas import AgregadoMes
 from assistente.dominio.orcamento import Orcamento
@@ -219,9 +220,14 @@ class TransacaoRegistro:
 
 @dataclass(frozen=True, slots=True)
 class FiltroTransacoes:
-    """Filtros de `GET /transacoes` (RF-04/RF-09). `mes` no formato `AAAA-MM`."""
+    """Filtros de `GET /transacoes` (RF-04/RF-09). `mes` no formato `AAAA-MM`.
+
+    `de`/`ate` (datas inclusivas, ambos opcionais) sao exclusivos com `mes` (RF-03).
+    """
 
     mes: str | None = None
+    de: date | None = None
+    ate: date | None = None
     categoria_id: int | None = None
     estado: Estado | None = None
     sinal: Sinal | None = None
@@ -234,6 +240,10 @@ class FiltroTransacoes:
     def __post_init__(self) -> None:
         if self.mes is not None and not _MES.match(self.mes):
             raise ValueError("mes deve estar no formato AAAA-MM")
+        if self.mes is not None and (self.de is not None or self.ate is not None):
+            raise ValueError("mes e exclusivo com de/ate")
+        if self.de is not None and self.ate is not None and self.ate < self.de:
+            raise ValueError("ate nao pode ser anterior a de")
         if not isinstance(self.pagina, int) or self.pagina < 1:
             raise ValueError("pagina deve ser >= 1")
         if not isinstance(self.por_pagina, int) or not 1 <= self.por_pagina <= MAX_POR_PAGINA:
@@ -340,6 +350,25 @@ class RepositorioTransacoes(Protocol):
     def agregados_por_mes(self) -> list[AgregadosDoMes]:
         """Um item por mes com ao menos uma transacao, mais recente primeiro; dentro do
         mes, somas por (categoria, sinal); sem categoria primeiro."""
+        ...
+
+    def agregados_no_intervalo_por_mes(self, de: date, ate: date) -> list[DadosMes]:
+        """Somas por (mes, categoria, sinal) das transacoes com `de <= data <= ate`, uma
+        consulta agregada; so meses com transacao, em ordem cronologica."""
+        ...
+
+    def agregados_no_intervalo(self, de: date, ate: date) -> list[AgregadoMes]:
+        """Somas por (categoria, sinal) do intervalo inclusivo, sem separar por mes."""
+        ...
+
+    def maiores_saidas(self, de: date, ate: date, limite: int) -> list[Transacao]:
+        """Os `limite` maiores debitos de gasto (sem categoria ou categoria `saida`) do
+        intervalo, por valor absoluto desc, data desc, id desc."""
+        ...
+
+    def saidas_recorrentes_candidatas(self, de: date, ate: date) -> list[Transacao]:
+        """Debitos do intervalo cuja descricao normalizada aparece em >= 3 debitos do intervalo
+        (superconjunto barato para `detectar_recorrentes`; nao filtra categoria nem meses)."""
         ...
 
     def ids_por_estado(self, estados: Sequence[Estado]) -> list[int]: ...

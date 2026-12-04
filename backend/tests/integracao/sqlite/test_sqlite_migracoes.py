@@ -272,7 +272,7 @@ def test_segredo_vazio_e_recusado(tmp_path):
         carregar_segredo(caminho)
 
 
-def test_migra_banco_da_fase_1_para_0003(tmp_path, monkeypatch):
+def test_migra_banco_da_fase_1_para_0004(tmp_path, monkeypatch):
     import assistente.adaptadores.sqlite.conexao as conexao
 
     todas = conexao.migracoes_disponiveis()
@@ -289,7 +289,7 @@ def test_migra_banco_da_fase_1_para_0003(tmp_path, monkeypatch):
             (nome, norm, tipo, padrao),
         )
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [3]
+    assert aplicar_migracoes(conn) == [3, 4]
     assert aplicar_migracoes(conn) == []
     marcadas = [
         r[0] for r in conn.execute("SELECT nome_normalizado FROM categorias WHERE investimento = 1")
