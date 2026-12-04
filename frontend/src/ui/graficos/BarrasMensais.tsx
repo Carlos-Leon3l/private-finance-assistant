@@ -3,7 +3,7 @@ import { formatarCentavos, formatarCentavosCompacto } from "../../nucleo";
 import { dominio, idSvg, marcasDoEixo, posicaoNoEixo } from "./escala";
 import estilos from "./Graficos.module.css";
 import { useFocoItinerante } from "./navegacao";
-import { useLargura } from "./tamanho";
+import { useDimensoes } from "./tamanho";
 
 export interface MesGrafico {
   /** "AAAA-MM" */
@@ -42,8 +42,13 @@ export interface PropsBarrasMensais {
   readonly onAlternar?: (chave: string) => void;
   /** Texto lido por leitor de tela depois de alternar. */
   readonly textoAnuncio?: (mes: MesGrafico, selecionado: boolean) => string;
-  /** Opacidade dos meses nao selecionados (padrao 0,4). */
+  /** Opacidade dos meses nao selecionados (padrao 0,55: piso para manter o contraste). */
   readonly esmaecimento?: number;
+  /**
+   * O grafico ocupa a altura que o cartao lhe der (minimo 260 px), desenhado em pixels reais.
+   * O cartao pai precisa ser uma coluna flex que estica o grafico.
+   */
+  readonly preencher?: boolean;
 }
 
 const ESQUERDA = 58;
@@ -95,13 +100,16 @@ export function BarrasMensais({
   selecionado = null,
   onAlternar,
   textoAnuncio = anuncioPadrao,
-  esmaecimento = 0.4,
+  esmaecimento = 0.55,
+  preencher = false,
 }: PropsBarrasMensais) {
   const base = idSvg(useId());
   const idHachura = `${base}-hachura`;
   const caixa = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
-  const medida = useLargura(caixa, LARGURA_PADRAO);
+  const medidas = useDimensoes(caixa);
+  const medida = medidas.largura > 0 ? medidas.largura : LARGURA_PADRAO;
+  const altura = preencher ? Math.max(ALTURA, medidas.altura) : ALTURA;
   const [dica, setDica] = useState<Dica | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const interativo = onAlternar !== undefined;
@@ -113,7 +121,7 @@ export function BarrasMensais({
   });
 
   const largura = Math.max(medida, ESQUERDA + DIREITA + n * LARGURA_MIN_MES);
-  const alturaUtil = ALTURA - TOPO - BASE;
+  const alturaUtil = altura - TOPO - BASE;
   const larguraUtil = largura - ESQUERDA - DIREITA;
   const passoMes = n === 0 ? 1 : larguraUtil / n;
   const larguraBarra = Math.min(26, passoMes * (serieUnica === undefined ? 0.3 : 0.5));
@@ -211,7 +219,7 @@ export function BarrasMensais({
 
   return (
     <figure
-      className={estilos.grafico}
+      className={`${estilos.grafico} ${preencher ? estilos.graficoPreenche : ""}`}
       aria-labelledby={`${base}-titulo`}
       aria-describedby={descricao === undefined ? undefined : `${base}-descricao`}
     >
@@ -268,12 +276,16 @@ export function BarrasMensais({
         ) : null}
       </ul>
 
-      <div className={estilos.rolagem} ref={caixa}>
-        <div className={estilos.areaPx} ref={area} style={{ width: largura, height: ALTURA }}>
+      <div className={`${estilos.rolagem} ${preencher ? estilos.rolagemPreenche : ""}`} ref={caixa}>
+        <div
+          className={`${estilos.areaPx} ${preencher ? estilos.areaPreenche : ""}`}
+          ref={area}
+          style={{ width: largura, height: altura }}
+        >
           <svg
             width={largura}
-            height={ALTURA}
-            viewBox={`0 0 ${largura} ${ALTURA}`}
+            height={altura}
+            viewBox={`0 0 ${largura} ${altura}`}
             className={estilos.svgPx}
             role={interativo ? "group" : undefined}
             aria-label={interativo ? `${titulo}: um botão por mês` : undefined}
@@ -324,8 +336,7 @@ export function BarrasMensais({
               const ativo = selecionado === mes.chave;
               const parcial = mes.nota !== undefined;
               const lacuna = mes.valores === null;
-              const opacidade =
-                selecionado !== null && selecionado !== "" && !ativo ? esmaecimento : 1;
+              const opacidade = selecionado !== null && !ativo ? esmaecimento : 1;
               const rotulo = descricaoDoMes(mes, serieUnica);
               const mostraRotulo = i % passoRotulo === 0 || ativo;
               const interior = (
@@ -366,7 +377,7 @@ export function BarrasMensais({
                   {mostraRotulo ? (
                     <text
                       x={centro}
-                      y={ALTURA - BASE + 16}
+                      y={altura - BASE + 16}
                       textAnchor="middle"
                       className={ativo ? estilos.textoEixoAtivo : estilos.textoEixo}
                     >
@@ -376,7 +387,7 @@ export function BarrasMensais({
                   {mostraRotulo && (lacuna || parcial) ? (
                     <text
                       x={centro}
-                      y={ALTURA - BASE + 29}
+                      y={altura - BASE + 29}
                       textAnchor="middle"
                       className={estilos.textoNota}
                     >
@@ -387,7 +398,7 @@ export function BarrasMensais({
                     <rect
                       className={estilos.marcador}
                       x={centro - 10}
-                      y={ALTURA - BASE + 21}
+                      y={altura - BASE + 21}
                       width={20}
                       height={2.5}
                       rx={1}

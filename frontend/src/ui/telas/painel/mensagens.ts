@@ -10,3 +10,8 @@ export function mensagemDeErro(erro: unknown, offline: boolean): string {
   }
   return "Não consegui falar com o assistente. Verifique se ele está rodando e tente de novo.";
 }
+
+/** Anuncio (leitor de tela) ao mudar os filtros: "Filtrando por Restaurantes · outubro de 2026". */
+export function anuncioDeFiltros(partes: readonly string[]): string {
+  return partes.length === 0 ? "Filtros removidos" : `Filtrando por ${partes.join(" · ")}`;
+}

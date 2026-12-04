@@ -341,7 +341,7 @@ describe("BarrasMensais v2", () => {
     );
     const grupos = [...container.querySelectorAll("g[data-mes]")];
     const opacidades = grupos.map((g) => g.querySelector("g[opacity]")?.getAttribute("opacity"));
-    expect(opacidades).toEqual(["1", "0.4", "0.4"]);
+    expect(opacidades).toEqual(["1", "0.55", "0.55"]);
     expect(container.querySelectorAll("polyline")).toHaveLength(0); // saldo: 1o e 3o separados pela lacuna
     expect(container.querySelectorAll("circle")).toHaveLength(2);
     expect(container.textContent).toContain("meta R$ 4 mil/mês");
@@ -491,5 +491,145 @@ describe("movimento reduzido", () => {
   ])("%s desliga transicoes com prefers-reduced-motion", (arquivo) => {
     const css = readFileSync(resolve(__dirname, "../..", arquivo), "utf8");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition: none/);
+  });
+});
+
+function Tela() {
+  const [mostrar, setMostrar] = useState(true);
+  return mostrar ? (
+    <BotaoCalendario de="2026-09-01" ate="2026-11-30" onAplicar={() => setMostrar(false)} />
+  ) : (
+    <p>outra tela</p>
+  );
+}
+
+describe("ajustes da revisao da #20", () => {
+  it("esmaecido nunca fica abaixo de 0,55 (contraste) nos graficos e na meta", () => {
+    for (const arquivo of [
+      "src/ui/graficos/Graficos.module.css",
+      "src/ui/componentes/BarraProgresso.module.css",
+    ]) {
+      const css = readFileSync(resolve(__dirname, "../..", arquivo), "utf8");
+      const bloco = /\.esmaecido\s*\{[^}]*opacity:\s*([\d.]+)/.exec(css);
+      expect(Number(bloco?.[1]), arquivo).toBeGreaterThanOrEqual(0.55);
+    }
+  });
+
+  it("'nada selecionado' e null nos dois graficos (nada esmaece)", () => {
+    const { container } = render(
+      <BarrasMensais titulo="E" meses={MESES} selecionado={null} onAlternar={() => undefined} />,
+    );
+    const opacidades = [...container.querySelectorAll("g[data-mes] g[opacity]")].map((g) =>
+      g.getAttribute("opacity"),
+    );
+    expect(opacidades.every((o) => o === "1")).toBe(true);
+    render(
+      <BarrasHorizontais
+        titulo="C"
+        itens={[{ chave: "a", rotulo: "A", centavos: 100 }]}
+        selecionado={null}
+        onAlternar={() => undefined}
+      />,
+    );
+    for (const b of screen.getAllByRole("button", { name: /^A:/ })) {
+      expect(b.className).not.toContain("esmaecido");
+    }
+  });
+
+  it("o popover do calendario nao passa da largura da janela (360 px)", () => {
+    const css = readFileSync(
+      resolve(__dirname, "../../src/ui/componentes/BotaoCalendario.module.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/width:\s*min\(22rem,\s*calc\(100vw - 2rem\)\)/);
+    expect(css).toMatch(/max-width:\s*calc\(100vw - 2rem\)/);
+    expect(css).toMatch(/@media \(max-width: 30rem\)[\s\S]*position:\s*static/);
+  });
+
+  it("aplicar: avisa a tela ANTES de devolver o foco", () => {
+    let focoNaChamada: Element | null = null;
+    const onAplicar = vi.fn(() => {
+      focoNaChamada = document.activeElement;
+    });
+    render(
+      <BotaoCalendario
+        de="2026-09-01"
+        ate="2026-11-30"
+        min="2024-12-01"
+        max="2026-11-30"
+        onAplicar={onAplicar}
+      />,
+    );
+    const gatilho = screen.getByRole("button", { name: "Escolher período" });
+    fireEvent.click(gatilho);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(onAplicar).toHaveBeenCalledOnce();
+    expect(focoNaChamada).not.toBe(gatilho);
+    expect(document.activeElement).toBe(gatilho);
+  });
+
+  it("aplicar: se o botao saiu da pagina, nao tenta focar nem quebra", () => {
+    render(<Tela />);
+    fireEvent.click(screen.getByRole("button", { name: "Escolher período" }));
+    expect(() => fireEvent.click(screen.getByRole("button", { name: "Aplicar" }))).not.toThrow();
+    expect(screen.getByText("outra tela")).toBeTruthy();
+  });
+
+  it("ResizeObserver: varias notificacoes no mesmo quadro medem uma vez", () => {
+    const quadros: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => quadros.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    let notificar: () => void = () => undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          notificar = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let leituras = 0;
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get() {
+        leituras += 1;
+        return 500;
+      },
+    });
+    render(<BarrasMensais titulo="E" meses={MESES} />);
+    const antes = leituras;
+    notificar();
+    notificar();
+    notificar();
+    expect(quadros).toHaveLength(1);
+    expect(leituras).toBe(antes);
+    quadros[0]?.(0);
+    expect(leituras).toBe(antes + 1);
+  });
+
+  it("BarrasMensais 'preencher' usa a altura medida (minimo 260)", () => {
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => 420,
+    });
+    const { container } = render(<BarrasMensais titulo="E" meses={MESES} preencher />);
+    Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
+    expect(container.querySelector("svg")?.getAttribute("height")).toBe("420");
+  });
+
+  it("ItemBarra somenteLeitura nao vira botao", () => {
+    render(
+      <BarrasHorizontais
+        titulo="C"
+        itens={[
+          { chave: "a", rotulo: "A", centavos: 100 },
+          { chave: "b", rotulo: "B", centavos: 50, somenteLeitura: true },
+        ]}
+        onAlternar={() => undefined}
+      />,
+    );
+    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 });

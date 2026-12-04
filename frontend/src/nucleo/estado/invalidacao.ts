@@ -19,6 +19,7 @@ export type Mutacao =
 
 const APOS_IMPORTACAO: readonly Raiz[] = [
   "resumo",
+  "analise",
   "meses",
   "transacoes",
   "importacoes",
@@ -31,6 +32,7 @@ const APOS_CATEGORIA_OU_REGRA: readonly Raiz[] = [
   "categorias",
   "regras",
   "resumo",
+  "analise",
   "meses",
   "transacoes",
 ];
@@ -44,9 +46,9 @@ export type Gatilho = Mutacao | Evento;
 
 export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   // A classificacao em segundo plano mudou categorias/estados das transacoes.
-  fila_concluida: ["transacoes", "resumo", "meses", "tarefas", "saude"],
+  fila_concluida: ["transacoes", "resumo", "analise", "meses", "tarefas", "saude"],
   // A correcao pode criar regra e reaplicar em outras transacoes.
-  corrigir_transacao: ["resumo", "meses", "transacoes", "regras"],
+  corrigir_transacao: ["resumo", "analise", "meses", "transacoes", "regras"],
   importar: APOS_IMPORTACAO,
   desfazer_importacao: APOS_IMPORTACAO,
   criar_categoria: APOS_CATEGORIA_OU_REGRA,
@@ -55,11 +57,11 @@ export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   excluir_categoria: [...APOS_CATEGORIA_OU_REGRA, "orcamentos"],
   atualizar_regra: APOS_CATEGORIA_OU_REGRA,
   excluir_regra: APOS_CATEGORIA_OU_REGRA,
-  // Meta mensal: so a propria lista de metas muda.
-  definir_orcamento: ["orcamentos"],
-  remover_orcamento: ["orcamentos"],
+  // Meta mensal: a lista de metas e as metas/insights do /analise mudam.
+  definir_orcamento: ["orcamentos", "analise"],
+  remover_orcamento: ["orcamentos", "analise"],
   // Reprocessar enfileira tarefas e devolve transacoes para a fila.
-  reprocessar: ["tarefas", "saude", "transacoes", "resumo", "meses"],
+  reprocessar: ["tarefas", "saude", "transacoes", "resumo", "analise", "meses"],
 };
 
 /** Chaves-prefixo a invalidar apos `gatilho` (mutacao ou evento). */

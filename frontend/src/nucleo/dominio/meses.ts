@@ -110,6 +110,12 @@ export function rotuloMesCurto(texto: string, comAno = false): string {
   return comAno ? `${curto}/${(m.ano % 100).toString().padStart(2, "0")}` : curto;
 }
 
+/** `"2026-01-05"` -> `"5 jan 2026"` (rotulo curto de data; `null` se invalida). */
+export function rotuloData(texto: string): string | null {
+  const d = tentarLerDataCivil(texto);
+  return d === null ? null : `${d.dia} ${nomeMes(d.mes).slice(0, 3)} ${d.ano}`;
+}
+
 function diaMes(d: DataCivil): string {
   return `${d.dia.toString().padStart(2, "0")}/${d.mes.toString().padStart(2, "0")}`;
 }

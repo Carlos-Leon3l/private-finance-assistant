@@ -1,6 +1,7 @@
 export {
   POR_PAGINA_TRANSACOES,
   proximaPagina,
+  useAnalise,
   useCategorias,
   useContas,
   useEndpoints,

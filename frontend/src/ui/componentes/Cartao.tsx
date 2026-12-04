@@ -8,7 +8,7 @@ export interface PropsCartao {
   /** Conteudo a direita do titulo (ex.: um selo ou uma acao). */
   readonly extra?: ReactNode;
   readonly children: ReactNode;
-  readonly className?: string;
+  readonly className?: string | undefined;
 }
 
 export function Cartao({ titulo, nivel = 2, extra, children, className }: PropsCartao) {

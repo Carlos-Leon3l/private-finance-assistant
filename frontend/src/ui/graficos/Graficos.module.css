@@ -72,8 +72,9 @@
   background: var(--cor-superficie-2);
 }
 
+/* Piso de 0,55: abaixo disso o texto do item esmaecido perde o contraste minimo. */
 .esmaecido {
-  opacity: 0.4;
+  opacity: 0.55;
 }
 
 .rotuloRanking {
@@ -187,6 +188,24 @@
 
 .areaPx {
   position: relative;
+}
+
+/* Modo "preencher": o grafico toma a altura do cartao (minimo 260 px). */
+.graficoPreenche {
+  flex: 1;
+  min-height: 0;
+}
+
+.rolagemPreenche {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+}
+
+.areaPreenche {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 .svgPx {

@@ -59,6 +59,17 @@ export function useResumo(mes: string | undefined) {
   });
 }
 
+/** Cubo de um periodo; `undefined` desliga a consulta. Uma chave por periodo (filtros nao entram). */
+export function useAnalise(periodo: { readonly de: string; readonly ate: string } | undefined) {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.analise(periodo?.de ?? "", periodo?.ate ?? ""),
+    queryFn: ({ signal }) => api.analise(periodo?.de ?? "", periodo?.ate ?? "", { signal }),
+    enabled: periodo !== undefined,
+    retry: deveRetentar,
+  });
+}
+
 export function proximaPagina(ultima: PaginaTransacoes): number | undefined {
   return ultima.pagina * ultima.por_pagina < ultima.total ? ultima.pagina + 1 : undefined;
 }
