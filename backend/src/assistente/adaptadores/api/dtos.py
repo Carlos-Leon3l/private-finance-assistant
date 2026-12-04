@@ -15,6 +15,7 @@ from assistente.aplicacao.importar_extrato import ResumoImportacao
 from assistente.aplicacao.meses import MesComTransacoes
 from assistente.aplicacao.resumo import ResumoDoMes
 from assistente.dominio.categoria import Categoria, TipoCategoria
+from assistente.dominio.orcamento import LIMITE_MAXIMO_CENTAVOS, Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal
 from assistente.portas.fila import StatusTarefa, Tarefa
@@ -29,6 +30,8 @@ __all__ = [
     "ImportacaoDto",
     "MesDto",
     "NovaCategoriaEntrada",
+    "OrcamentoDto",
+    "OrcamentoEntrada",
     "PaginaTransacoesDto",
     "PerfisDto",
     "ReprocessarDto",
@@ -205,12 +208,19 @@ class CategoriaDto(BaseModel):
     padrao: bool
     ativa: bool
     protegida: bool
+    investimento: bool
 
     @classmethod
     def de(cls, c: Categoria) -> "CategoriaDto":
         assert c.id is not None
         return cls(
-            id=c.id, nome=c.nome, tipo=c.tipo, padrao=c.padrao, ativa=c.ativa, protegida=c.protegida
+            id=c.id,
+            nome=c.nome,
+            tipo=c.tipo,
+            padrao=c.padrao,
+            ativa=c.ativa,
+            protegida=c.protegida,
+            investimento=c.investimento,
         )
 
 
@@ -222,6 +232,23 @@ class NovaCategoriaEntrada(_Entrada):
 class AtualizarCategoriaEntrada(_Entrada):
     nome: NomeCategoria | None = None
     ativa: bool | None = None
+    investimento: bool | None = None
+
+
+# -------------------------------------------------------------------- orcamentos
+
+
+class OrcamentoDto(BaseModel):
+    categoria_id: int
+    limite_centavos: int
+
+    @classmethod
+    def de(cls, o: Orcamento) -> "OrcamentoDto":
+        return cls(categoria_id=o.categoria_id, limite_centavos=o.limite_centavos)
+
+
+class OrcamentoEntrada(_Entrada):
+    limite_centavos: Annotated[int, Field(ge=1, le=LIMITE_MAXIMO_CENTAVOS)]
 
 
 # ------------------------------------------------------------------------ regras

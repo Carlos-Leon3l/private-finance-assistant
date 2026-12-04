@@ -44,7 +44,7 @@ def criar(entrada: NovaCategoriaEntrada, repo: RepoDep) -> CategoriaDto:
     response_model=CategoriaDto,
     tags=["categorias"],
     responses={404: _P, 409: _P, 422: _P},
-    summary="Renomeia e/ou ativa/desativa (tudo ou nada)",
+    summary="Renomeia, ativa/desativa e/ou marca investimento (tudo ou nada)",
 )
 def atualizar(categoria_id: int, entrada: AtualizarCategoriaEntrada, repo: RepoDep) -> CategoriaDto:
     with repo.transacao():
@@ -55,6 +55,8 @@ def atualizar(categoria_id: int, entrada: AtualizarCategoriaEntrada, repo: RepoD
             categoria = casos.ativar_categoria(repo, categoria_id)
         if entrada.nome is not None:
             categoria = casos.renomear_categoria(repo, categoria_id, entrada.nome)
+        if entrada.investimento is not None:
+            categoria = casos.definir_investimento(repo, categoria_id, entrada.investimento)
     return CategoriaDto.de(categoria)
 
 

@@ -15,6 +15,17 @@
             ],
             "title": "Ativa"
           },
+          "investimento": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investimento"
+          },
           "nome": {
             "anyOf": [
               {
@@ -83,6 +94,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "investimento": {
+            "title": "Investimento",
+            "type": "boolean"
+          },
           "nome": {
             "title": "Nome",
             "type": "string"
@@ -105,7 +120,8 @@
           "tipo",
           "padrao",
           "ativa",
-          "protegida"
+          "protegida",
+          "investimento"
         ],
         "title": "CategoriaDto",
         "type": "object"
@@ -389,6 +405,40 @@
           "tipo"
         ],
         "title": "NovaCategoriaEntrada",
+        "type": "object"
+      },
+      "OrcamentoDto": {
+        "properties": {
+          "categoria_id": {
+            "title": "Categoria Id",
+            "type": "integer"
+          },
+          "limite_centavos": {
+            "title": "Limite Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "categoria_id",
+          "limite_centavos"
+        ],
+        "title": "OrcamentoDto",
+        "type": "object"
+      },
+      "OrcamentoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "limite_centavos": {
+            "maximum": 1000000000000.0,
+            "minimum": 1.0,
+            "title": "Limite Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limite_centavos"
+        ],
+        "title": "OrcamentoEntrada",
         "type": "object"
       },
       "Origem": {
@@ -1330,7 +1380,7 @@
             "description": "Unprocessable Content"
           }
         },
-        "summary": "Renomeia e/ou ativa/desativa (tudo ou nada)",
+        "summary": "Renomeia, ativa/desativa e/ou marca investimento (tudo ou nada)",
         "tags": [
           "categorias"
         ]
@@ -1565,6 +1615,136 @@
         "summary": "Meses com transacoes (mais recente primeiro) e seus totais (centavos)",
         "tags": [
           "resumo"
+        ]
+      }
+    },
+    "/api/v1/orcamentos": {
+      "get": {
+        "operationId": "listar_api_v1_orcamentos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrcamentoDto"
+                  },
+                  "title": "Response Listar Api V1 Orcamentos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Lista as metas",
+        "tags": [
+          "orcamentos"
+        ]
+      }
+    },
+    "/api/v1/orcamentos/{categoria_id}": {
+      "delete": {
+        "operationId": "remover_api_v1_orcamentos__categoria_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoria_id",
+            "required": true,
+            "schema": {
+              "title": "Categoria Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a meta de uma categoria",
+        "tags": [
+          "orcamentos"
+        ]
+      },
+      "put": {
+        "operationId": "definir_api_v1_orcamentos__categoria_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoria_id",
+            "required": true,
+            "schema": {
+              "title": "Categoria Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrcamentoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrcamentoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Define (ou troca) a meta mensal de uma categoria de saida",
+        "tags": [
+          "orcamentos"
         ]
       }
     },

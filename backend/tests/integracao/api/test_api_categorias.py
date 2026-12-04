@@ -8,7 +8,7 @@ from assistente.dominio.categoria import CATEGORIAS_PADRAO
 def test_lista_categorias_padrao(cliente):
     lista = cliente.get(f"{V1}/categorias").json()
     assert {c["nome"] for c in lista} == {s.nome for s in CATEGORIAS_PADRAO}
-    assert set(lista[0]) == {"id", "nome", "tipo", "padrao", "ativa", "protegida"}
+    assert set(lista[0]) == {"id", "nome", "tipo", "padrao", "ativa", "protegida", "investimento"}
 
 
 def test_criar_categoria_201_e_duplicada_409(cliente):
@@ -99,3 +99,22 @@ def test_regras_listar_desativar_excluir(cliente):
     assert cliente.delete(f"{V1}/regras/{regra['id']}").status_code == 204
     assert_problema(cliente.delete(f"{V1}/regras/{regra['id']}"), 404)
     assert cliente.get(f"{V1}/regras").json() == []
+
+
+def test_investimento_no_dto_e_patch(cliente):
+    lista = {c["nome"]: c for c in cliente.get(f"{V1}/categorias").json()}
+    assert lista["Investimentos"]["investimento"] is True
+    assert lista["Mercado"]["investimento"] is False
+    transf = lista["Transferências entre Contas"]["id"]
+    r = cliente.patch(f"{V1}/categorias/{transf}", json={"investimento": True})
+    assert r.status_code == 200 and r.json()["investimento"] is True
+    r = cliente.patch(f"{V1}/categorias/{transf}", json={"investimento": False})
+    assert r.json()["investimento"] is False
+
+
+def test_investimento_em_saida_422_e_tudo_ou_nada(cliente):
+    mercado = id_categoria(cliente, "Mercado")
+    r = cliente.patch(f"{V1}/categorias/{mercado}", json={"nome": "Feira", "investimento": True})
+    assert_problema(r, 422)
+    nomes = {c["nome"] for c in cliente.get(f"{V1}/categorias").json()}
+    assert "Mercado" in nomes and "Feira" not in nomes

@@ -43,7 +43,7 @@ function mes(m: string, quantidade: number): Mes {
 }
 
 function cat(id: number, nome: string, tipo: Categoria["tipo"]): Categoria {
-  return { id, nome, tipo, ativa: true, padrao: true, protegida: false };
+  return { id, nome, tipo, ativa: true, padrao: true, protegida: false, investimento: false };
 }
 
 function tx(id: number, extra: Partial<Transacao> = {}): Transacao {

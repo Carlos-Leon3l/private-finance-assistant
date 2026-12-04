@@ -23,7 +23,16 @@ export function categoriasIniciais(): Categoria[] {
     nome: string,
     tipo: Categoria["tipo"],
     extra: Partial<Categoria> = {},
-  ): Categoria => ({ id, nome, tipo, ativa: true, padrao: true, protegida: false, ...extra });
+  ): Categoria => ({
+    id,
+    nome,
+    tipo,
+    ativa: true,
+    padrao: true,
+    protegida: false,
+    investimento: false,
+    ...extra,
+  });
   return [
     c(1, "Mercado", "saida"),
     c(2, "Lazer", "saida"),
@@ -112,6 +121,7 @@ export function handlers(estado: EstadoFalso) {
         ativa: true,
         padrao: false,
         protegida: false,
+        investimento: false,
       };
       estado.categorias.push(nova);
       return HttpResponse.json(nova, { status: 201 });
