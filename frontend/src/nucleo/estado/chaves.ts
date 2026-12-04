@@ -10,6 +10,7 @@ export const RAIZES = [
   "resumo",
   "transacoes",
   "categorias",
+  "orcamentos",
   "regras",
   "contas",
   "perfis",
@@ -39,6 +40,7 @@ export const chaves = {
     ["transacoes", normalizarFiltros(filtros)] as const,
   categorias: (incluirInativas = false) =>
     ["categorias", { incluir_inativas: incluirInativas }] as const,
+  orcamentos: () => ["orcamentos"] as const,
   regras: () => ["regras"] as const,
   contas: () => ["contas"] as const,
   perfis: () => ["perfis"] as const,

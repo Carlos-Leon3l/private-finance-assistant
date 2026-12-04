@@ -5,6 +5,7 @@ import {
   permissoesCategoria,
   soCategoriasPadrao,
 } from "../../../nucleo/dominio/categorias";
+import { formatarMetaReais } from "../../../nucleo/dominio/orcamentos";
 import { Botao } from "../../componentes/Botao";
 import { Cartao } from "../../componentes/Cartao";
 import { EstadoVazio } from "../../componentes/Estados";
@@ -23,12 +24,15 @@ export interface PropsBlocoCategorias extends AcoesCategoria {
   readonly offline: boolean;
   /** A linha tem ativar/desativar em envio (o botao dela fica ocupado). */
   readonly ocupada: (id: number) => boolean;
+  /** Metas por categoria (centavos). `undefined`: ainda carregando ou indisponivel. */
+  readonly metas?: ReadonlyMap<number, number> | undefined;
 }
 
 function LinhaCategoria({
   categoria: c,
   offline,
   alternando,
+  meta,
   onRenomear,
   onAlternar,
   onExcluir,
@@ -36,6 +40,7 @@ function LinhaCategoria({
   readonly categoria: Categoria;
   readonly offline: boolean;
   readonly alternando: boolean;
+  readonly meta: number | undefined;
 }) {
   const idMotivo = useId();
   const permissoes = permissoesCategoria(c);
@@ -62,6 +67,9 @@ function LinhaCategoria({
             </Selo>
           )}
         </span>
+        {meta === undefined ? null : (
+          <p className={estilos.meta}>Meta {formatarMetaReais(meta)}/mês</p>
+        )}
         {motivo === undefined ? null : (
           <p id={idMotivo} className={estilos.motivo}>
             {motivo}
@@ -72,11 +80,11 @@ function LinhaCategoria({
         <Botao
           variante="fantasma"
           disabled={!permissoes.renomear || offline}
-          aria-label={`Renomear ${c.nome}`}
+          aria-label={`Editar ${c.nome}`}
           aria-describedby={descrito}
           onClick={() => onRenomear(c)}
         >
-          Renomear
+          Editar
         </Botao>
         <Botao
           variante="fantasma"
@@ -108,6 +116,7 @@ export function BlocoCategorias({
   categorias,
   offline,
   ocupada,
+  metas,
   onCriar,
   ...acoes
 }: PropsBlocoCategorias) {
@@ -158,6 +167,7 @@ export function BlocoCategorias({
                     categoria={c}
                     offline={offline}
                     alternando={ocupada(c.id)}
+                    meta={metas?.get(c.id)}
                     {...acoes}
                   />
                 ))}

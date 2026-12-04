@@ -8,8 +8,10 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { Categoria, Mutacao, Regra } from "../../../nucleo";
 import { linhasDeRegras, mensagemDeErro, pedeDestino } from "../../../nucleo/dominio/categorias";
+import { mapaMetas } from "../../../nucleo/dominio/orcamentos";
 import { useAvisos } from "../../app/avisos";
 import { useOffline } from "../../app/online";
+import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
 import { Cartao } from "../../componentes/Cartao";
 import { Dialogo } from "../../componentes/Dialogo";
@@ -22,6 +24,7 @@ import {
   useCategorias,
   useExcluirCategoria,
   useExcluirRegra,
+  useOrcamentos,
   useRegras,
 } from "../../hooks";
 import { comoErro, useEnvios, useOcupados, useUltimoNaoNulo } from "./apoio";
@@ -56,6 +59,7 @@ export default function Categorias() {
   const envios = useEnvios();
   const categorias = useCategorias(true);
   const regras = useRegras();
+  const orcamentos = useOrcamentos();
 
   const alternarCategoria = useAtualizarCategoria();
   const excluirCategoria = useExcluirCategoria();
@@ -76,6 +80,11 @@ export default function Categorias() {
   const regraVisivel = useUltimoNaoNulo(regraAExcluir);
 
   const lista = categorias.data ?? [];
+  // Sem metas carregadas (ainda ou erro): a lista segue sem o valor da meta.
+  const metas = useMemo(
+    () => (orcamentos.data === undefined ? undefined : mapaMetas(orcamentos.data)),
+    [orcamentos.data],
+  );
   const linhas = useMemo(
     () => linhasDeRegras(regras.data ?? [], categorias.data ?? []),
     [regras.data, categorias.data],
@@ -205,18 +214,26 @@ export default function Categorias() {
             onTentarNovamente={() => void categorias.refetch()}
           />
         ) : (
-          <BlocoCategorias
-            categorias={lista}
-            offline={offline}
-            ocupada={categoriasOcupadas.tem}
-            onCriar={abrirCriacao}
-            onRenomear={(c) => {
-              setEdicao({ modo: "renomear", categoria: c });
-              setFolhaAberta(true);
-            }}
-            onAlternar={aoAlternarCategoria}
-            onExcluir={setAExcluir}
-          />
+          <>
+            {orcamentos.isError ? (
+              <Aviso tom="alerta">
+                Não consegui carregar as metas agora. As categorias seguem disponíveis.
+              </Aviso>
+            ) : null}
+            <BlocoCategorias
+              categorias={lista}
+              offline={offline}
+              ocupada={categoriasOcupadas.tem}
+              metas={metas}
+              onCriar={abrirCriacao}
+              onRenomear={(c) => {
+                setEdicao({ modo: "renomear", categoria: c });
+                setFolhaAberta(true);
+              }}
+              onAlternar={aoAlternarCategoria}
+              onExcluir={setAExcluir}
+            />
+          </>
         )}
       </section>
 
@@ -254,6 +271,7 @@ export default function Categorias() {
         edicao={edicao}
         offline={offline}
         envios={envios}
+        metas={metas}
         onFechar={() => setFolhaAberta(false)}
         onConcluir={(mensagem) => {
           setFolhaAberta(false);
@@ -267,6 +285,7 @@ export default function Categorias() {
         categorias={lista}
         offline={offline}
         envios={envios}
+        temMeta={movendoVisivel !== null && metas?.has(movendoVisivel.id) === true}
         onRecarregar={() => void categorias.refetch()}
         onFechar={() => setAMover(null)}
         onConcluir={(mensagem) => {

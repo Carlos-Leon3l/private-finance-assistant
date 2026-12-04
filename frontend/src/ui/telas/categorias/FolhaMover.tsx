@@ -24,6 +24,8 @@ export interface PropsFolhaMover {
   readonly categorias: readonly Categoria[];
   readonly offline: boolean;
   readonly envios: Envios;
+  /** A categoria tem meta mensal: avisa que ela nao vai junto com as transacoes. */
+  readonly temMeta?: boolean;
   /** Recarrega as categorias (a lista ficou velha: destino recusado ou origem sumiu). */
   readonly onRecarregar: () => void;
   readonly onFechar: () => void;
@@ -41,6 +43,7 @@ export function FolhaMover({
   categorias,
   offline,
   envios,
+  temMeta = false,
   onRecarregar,
   onFechar,
   onConcluir,
@@ -151,6 +154,7 @@ export function FolhaMover({
       <form id={idForm} className={estilos.formulario} onSubmit={aoEnviar} noValidate>
         {erroGeral === undefined ? null : <Aviso tom="erro">{erroGeral}</Aviso>}
         {offline ? <Aviso tom="alerta">Sem conexão: exclua quando a rede voltar.</Aviso> : null}
+        {temMeta ? <Aviso tom="info">A meta desta categoria não é transferida.</Aviso> : null}
         {semDestino ? (
           <Aviso tom="alerta">
             Não há outra categoria ativa para receber as transações. Crie ou ative uma categoria e

@@ -36,6 +36,7 @@ export {
   montarConsulta,
   type NovaCategoria,
   type OpcoesEndpoint,
+  type Orcamento,
   type PaginaTransacoes,
   type Perfis,
   type Regra,
@@ -66,6 +67,15 @@ export {
   formatarCentavosCompacto,
   paraCentavosInteiros,
 } from "./dominio/dinheiro";
+export {
+  centavosParaCampo,
+  formatarMetaReais,
+  MENSAGEM_META_INVALIDA,
+  mapaMetas,
+  mensagemErroMeta,
+  parseReaisParaCentavos,
+  type ResultadoValor,
+} from "./dominio/orcamentos";
 export {
   diasDoPeriodo,
   type LimitesPeriodo,

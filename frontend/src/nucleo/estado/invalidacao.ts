@@ -13,6 +13,8 @@ export type Mutacao =
   | "excluir_categoria"
   | "atualizar_regra"
   | "excluir_regra"
+  | "definir_orcamento"
+  | "remover_orcamento"
   | "reprocessar";
 
 const APOS_IMPORTACAO: readonly Raiz[] = [
@@ -52,6 +54,9 @@ export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   excluir_categoria: APOS_CATEGORIA_OU_REGRA,
   atualizar_regra: APOS_CATEGORIA_OU_REGRA,
   excluir_regra: APOS_CATEGORIA_OU_REGRA,
+  // Meta mensal: so a propria lista de metas muda.
+  definir_orcamento: ["orcamentos"],
+  remover_orcamento: ["orcamentos"],
   // Reprocessar enfileira tarefas e devolve transacoes para a fila.
   reprocessar: ["tarefas", "saude", "transacoes", "resumo", "meses"],
 };
