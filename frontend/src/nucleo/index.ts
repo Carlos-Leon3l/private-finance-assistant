@@ -70,7 +70,9 @@ export {
 export {
   centavosParaCampo,
   formatarMetaReais,
+  LIMITE_META_CENTAVOS,
   MENSAGEM_META_INVALIDA,
+  MENSAGEM_META_MAXIMA,
   mapaMetas,
   mensagemErroMeta,
   parseReaisParaCentavos,

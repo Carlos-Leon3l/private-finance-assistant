@@ -91,6 +91,15 @@ export function FolhaCategoria({
   // um refetch durante a edicao nao apagar o que o usuario ja digitou.
   const abertura = useRef({ renomeando, metaAtual });
   abertura.current = { renomeando, metaAtual };
+  const salvo = useRef<{
+    readonly nome: string;
+    readonly investimento: boolean;
+    readonly meta: number | null;
+  }>({
+    nome: "",
+    investimento: false,
+    meta: null,
+  });
   const { reset: limparCriar } = criar;
   const { reset: limparAtualizar } = atualizar;
   const { reset: limparDefinir } = definir;
@@ -98,6 +107,12 @@ export function FolhaCategoria({
   useEffect(() => {
     if (aberta) {
       const { renomeando: alvo, metaAtual: meta0 } = abertura.current;
+      // Ultimo estado salvo: uma nova tentativa compara com ele, nao com a leitura de abertura.
+      salvo.current = {
+        nome: alvo?.nome ?? "",
+        investimento: alvo?.investimento ?? false,
+        meta: meta0 ?? null,
+      };
       setNome(alvo?.nome ?? "");
       setTipo(alvo?.tipo ?? "saida");
       setInvestimento(alvo?.investimento ?? false);
@@ -149,26 +164,27 @@ export function FolhaCategoria({
 
     // Validacao da meta antes de qualquer envio: valor ruim nao muda nada no servidor.
     // `null` = remover a meta; numero = definir; `undefined` = sem mudanca (ou meta indisponivel).
+    // Compara sempre com o ultimo estado salvo (`salvo`), que avanca a cada etapa concluida.
+    const base = salvo.current;
     let novaMeta: number | null | undefined;
     if (tipoExibido === "saida" && metas !== undefined) {
       const texto = meta.trim();
-      const atualCentavos = metaAtual ?? null;
       if (texto === "") {
-        novaMeta = atualCentavos === null ? undefined : null;
+        novaMeta = base.meta === null ? undefined : null;
       } else {
         const lido = parseReaisParaCentavos(texto);
         if (!lido.ok) {
           setErroMeta(lido.mensagem);
           return;
         }
-        novaMeta = lido.centavos === atualCentavos ? undefined : lido.centavos;
+        novaMeta = lido.centavos === base.meta ? undefined : lido.centavos;
       }
     }
-    const nomeMudou = nome !== renomeando.nome;
-    const investimentoMudou = tipoExibido === "neutra" && investimento !== renomeando.investimento;
+    const nomeMudou = nome !== base.nome;
+    const investimentoMudou = tipoExibido === "neutra" && investimento !== base.investimento;
     const atualizarCategoria = nomeMudou || investimentoMudou;
     if (!atualizarCategoria && novaMeta === undefined) {
-      onConcluir(`Nenhuma alteração em “${renomeando.nome}”.`);
+      onConcluir(`Nenhuma alteração em “${base.nome}”.`);
       return;
     }
 
@@ -178,7 +194,7 @@ export function FolhaCategoria({
     const categoriaId = renomeando.id;
     const mensagem = nomeMudou
       ? `Categoria renomeada para “${nome}”.`
-      : `Categoria “${renomeando.nome}” atualizada.`;
+      : `Categoria “${base.nome}” atualizada.`;
     let etapa: Etapa = "atualizar_categoria";
     const salvar = async () => {
       if (atualizarCategoria) {
@@ -190,13 +206,21 @@ export function FolhaCategoria({
           },
           signal,
         });
+        // PATCH aplicado: uma nova tentativa nao reenvia nome/flag.
+        salvo.current = {
+          ...salvo.current,
+          nome: nomeMudou ? nome : salvo.current.nome,
+          investimento: investimentoMudou ? investimento : salvo.current.investimento,
+        };
       }
       if (novaMeta === null) {
         etapa = "remover_orcamento";
         await remover.mutateAsync({ categoriaId, signal });
+        salvo.current = { ...salvo.current, meta: null };
       } else if (novaMeta !== undefined) {
         etapa = "definir_orcamento";
         await definir.mutateAsync({ categoriaId, limiteCentavos: novaMeta, signal });
+        salvo.current = { ...salvo.current, meta: novaMeta };
       }
     };
     salvar().then(

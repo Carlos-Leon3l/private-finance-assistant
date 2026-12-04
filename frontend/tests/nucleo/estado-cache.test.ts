@@ -72,7 +72,6 @@ describe("regras de invalidacao", () => {
     const m: Mutacao[] = [
       "criar_categoria",
       "atualizar_categoria",
-      "excluir_categoria",
       "atualizar_regra",
       "excluir_regra",
     ];
@@ -81,6 +80,12 @@ describe("regras de invalidacao", () => {
         new Set(["categorias", "regras", "resumo", "meses", "transacoes"]),
       );
     }
+  });
+
+  it("excluir categoria tambem invalida orcamentos (CASCADE das metas)", () => {
+    expect(conjunto("excluir_categoria")).toEqual(
+      new Set(["categorias", "regras", "resumo", "meses", "transacoes", "orcamentos"]),
+    );
   });
 
   it("toda raiz invalidada existe e cada chave e um prefixo de 1 elemento", () => {

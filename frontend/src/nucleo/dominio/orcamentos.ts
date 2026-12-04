@@ -7,6 +7,11 @@ import type { Orcamento } from "../api/endpoints";
 import type { ErroComCodigo } from "./categorias";
 import { formatarCentavos } from "./dinheiro";
 
+/** Teto da API para `limite_centavos` (10^12 centavos = R$ 10.000.000.000,00). */
+export const LIMITE_META_CENTAVOS = BigInt("1000000000000");
+
+export const MENSAGEM_META_MAXIMA = "Valor máximo: R$ 10.000.000.000,00.";
+
 export const MENSAGEM_META_INVALIDA =
   "Use um valor em reais maior que zero, com no máximo 2 casas (ex.: 1.200 ou 450,50).";
 
@@ -42,11 +47,10 @@ export function parseReaisParaCentavos(entrada: string): ResultadoValor {
   if (total <= ZERO) {
     return { ok: false, mensagem: MENSAGEM_META_INVALIDA };
   }
-  const numero = Number(total);
-  if (!Number.isSafeInteger(numero)) {
-    return { ok: false, mensagem: MENSAGEM_META_INVALIDA };
+  if (total > LIMITE_META_CENTAVOS) {
+    return { ok: false, mensagem: MENSAGEM_META_MAXIMA };
   }
-  return { ok: true, centavos: numero };
+  return { ok: true, centavos: Number(total) };
 }
 
 /** Texto para o campo de edicao: `1200` -> "1200", `120050` -> "1200,50" (sem `R$`). */

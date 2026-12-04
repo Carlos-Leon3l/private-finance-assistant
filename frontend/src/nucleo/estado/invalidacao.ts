@@ -51,7 +51,8 @@ export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   desfazer_importacao: APOS_IMPORTACAO,
   criar_categoria: APOS_CATEGORIA_OU_REGRA,
   atualizar_categoria: APOS_CATEGORIA_OU_REGRA,
-  excluir_categoria: APOS_CATEGORIA_OU_REGRA,
+  // O banco remove as metas da categoria excluida (CASCADE).
+  excluir_categoria: [...APOS_CATEGORIA_OU_REGRA, "orcamentos"],
   atualizar_regra: APOS_CATEGORIA_OU_REGRA,
   excluir_regra: APOS_CATEGORIA_OU_REGRA,
   // Meta mensal: so a propria lista de metas muda.

@@ -45,6 +45,16 @@ describe("parseReaisParaCentavos", () => {
     expect(recusado("90.071.992.547.409,92")).toBe(true);
   });
 
+  it("aceita exatamente o teto da API (10^12 centavos) e rejeita um centavo acima", () => {
+    expect(aceito("10.000.000.000")).toBe(1_000_000_000_000);
+    expect(aceito("10.000.000.000,00")).toBe(1_000_000_000_000);
+    expect(parseReaisParaCentavos("10.000.000.000,01")).toEqual({
+      ok: false,
+      mensagem: "Valor máximo: R$ 10.000.000.000,00.",
+    });
+    expect(recusado("10.000.000.001")).toBe(true);
+  });
+
   it("devolve a mensagem em portugues quando recusa", () => {
     const r = parseReaisParaCentavos("0");
     expect(r.ok === false && r.mensagem).toContain("maior que zero");
@@ -95,6 +105,7 @@ describe("endpoints de metas", () => {
     expect(() => api.definirOrcamento(4, 0)).toThrow(RangeError);
     expect(() => api.definirOrcamento(4, 10.5)).toThrow(RangeError);
     expect(() => api.definirOrcamento(0, 100)).toThrow(RangeError);
+    expect(() => api.definirOrcamento(4, 1_000_000_000_001)).toThrow(RangeError);
   });
 });
 

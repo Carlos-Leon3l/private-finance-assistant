@@ -157,8 +157,12 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
       ),
     orcamentos: (o) => cliente.get("/orcamentos", opcoes(o)),
     definirOrcamento: (categoriaId, limiteCentavos, o) => {
-      if (!Number.isSafeInteger(limiteCentavos) || limiteCentavos < 1) {
-        throw new RangeError("limite deve ser um inteiro positivo em centavos");
+      if (
+        !Number.isSafeInteger(limiteCentavos) ||
+        limiteCentavos < 1 ||
+        limiteCentavos > 10 ** 12
+      ) {
+        throw new RangeError("limite deve ser um inteiro entre 1 e 10^12 centavos");
       }
       return cliente.put(
         `/orcamentos/${id(categoriaId)}`,

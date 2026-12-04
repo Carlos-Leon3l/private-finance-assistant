@@ -691,3 +691,47 @@ describe("categorias: meta mensal e conta como investimento", () => {
     expect(await violacoesAxe()).toEqual([]);
   });
 });
+
+describe("categorias: nova tentativa em salvamento em etapas", () => {
+  it.each([
+    ["422", () => problema(422, "validacao")],
+    ["500", () => problema(500, "erro_interno")],
+  ])(
+    "PATCH ok + PUT %s: a nova tentativa envia so o PUT e o erro fica no campo da meta",
+    async (_r, resposta) => {
+      servidor.use(
+        http.put(
+          "*/api/v1/orcamentos/:id",
+          () => {
+            // A primeira tentativa falha: registra a chamada como o handler padrao faria.
+            estado.chamadas.push("PUT /orcamentos/1");
+            return resposta();
+          },
+          { once: true },
+        ),
+      );
+      estado.orcamentos = [{ categoria_id: 1, limite_centavos: 60000 }];
+      abrir();
+      const saidas = await carregada();
+      fireEvent.click(botao("Editar Mercado", saidas));
+      const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+      fireEvent.change(within(folha).getByLabelText("Nome"), { target: { value: "Mercado Novo" } });
+      fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), {
+        target: { value: "300" },
+      });
+      fireEvent.click(botao(/Salvar/, folha));
+      await waitFor(() =>
+        expect(within(folha).getByLabelText("Meta mensal (R$)").getAttribute("aria-invalid")).toBe(
+          "true",
+        ),
+      );
+      expect(estado.chamadas.filter((c) => c.startsWith("PATCH"))).toHaveLength(1);
+
+      fireEvent.click(botao(/Salvar/, folha));
+      expect(await screen.findByText("Categoria “Mercado Novo” atualizada.")).toBeTruthy();
+      expect(estado.chamadas.filter((c) => c.startsWith("PATCH"))).toHaveLength(1);
+      expect(estado.chamadas.filter((c) => c.startsWith("PUT"))).toHaveLength(2);
+      expect(estado.orcamentos).toEqual([{ categoria_id: 1, limite_centavos: 30000 }]);
+    },
+  );
+});
