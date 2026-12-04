@@ -50,6 +50,7 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 - [Desenvolvimento, qualidade e testes](#desenvolvimento-qualidade-e-testes)
 - [Privacidade e segurança](#privacidade-e-segurança)
 - [Roadmap](#roadmap)
+- [Licença](#licença)
 
 ---
 
@@ -361,6 +362,7 @@ assistente/
 ├── .gitattributes             # finais de linha (LF no frontend; exemplos comparados byte a byte)
 ├── .gitignore                 # bloqueia dados/, bancos SQLite/WAL, extratos (OFX/CSV/Excel/PDF), segredos e builds
 ├── .pre-commit-config.yaml    # CI local: segredos, ruff, pytest, contrato OpenAPI, tsc, biome, vitest
+├── LICENSE                    # Licença MIT
 ├── README.md                  # documentação geral do projeto
 ├── backend/                   # aplicação Python 3.13: API HTTP + worker da fila (independente do front)
 ├── frontend/                  # aplicação Web/PWA em camadas: núcleo TS + CSS puro + UI React
@@ -856,4 +858,6 @@ cd frontend && npm run gerar:api
 
 ## Licença
 
-A definir.
+Distribuído sob a **Licença MIT**: você pode usar, copiar, modificar e redistribuir o código,
+inclusive para fins comerciais, desde que mantenha o aviso de copyright e a licença. O software é
+fornecido "como está", sem garantias. Veja o texto completo em [`LICENSE`](LICENSE).
