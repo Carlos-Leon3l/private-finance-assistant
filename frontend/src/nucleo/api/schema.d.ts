@@ -35,7 +35,7 @@ export interface paths {
         delete: operations["excluir_api_v1_categorias__categoria_id__delete"];
         options?: never;
         head?: never;
-        /** Renomeia e/ou ativa/desativa (tudo ou nada) */
+        /** Renomeia, ativa/desativa e/ou marca investimento (tudo ou nada) */
         patch: operations["atualizar_api_v1_categorias__categoria_id__patch"];
         trace?: never;
     };
@@ -120,6 +120,41 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orcamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista as metas */
+        get: operations["listar_api_v1_orcamentos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orcamentos/{categoria_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define (ou troca) a meta mensal de uma categoria de saida */
+        put: operations["definir_api_v1_orcamentos__categoria_id__put"];
+        post?: never;
+        /** Remove a meta de uma categoria */
+        delete: operations["remover_api_v1_orcamentos__categoria_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -270,6 +305,8 @@ export interface components {
         AtualizarCategoriaEntrada: {
             /** Ativa */
             ativa?: boolean | null;
+            /** Investimento */
+            investimento?: boolean | null;
             /** Nome */
             nome?: string | null;
         };
@@ -297,6 +334,8 @@ export interface components {
             ativa: boolean;
             /** Id */
             id: number;
+            /** Investimento */
+            investimento: boolean;
             /** Nome */
             nome: string;
             /** Padrao */
@@ -415,6 +454,18 @@ export interface components {
             /** Nome */
             nome: string;
             tipo: components["schemas"]["TipoCategoria"];
+        };
+        /** OrcamentoDto */
+        OrcamentoDto: {
+            /** Categoria Id */
+            categoria_id: number;
+            /** Limite Centavos */
+            limite_centavos: number;
+        };
+        /** OrcamentoEntrada */
+        OrcamentoEntrada: {
+            /** Limite Centavos */
+            limite_centavos: number;
         };
         /**
          * Origem
@@ -1034,6 +1085,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MesDto"][];
+                };
+            };
+        };
+    };
+    listar_api_v1_orcamentos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrcamentoDto"][];
+                };
+            };
+        };
+    };
+    definir_api_v1_orcamentos__categoria_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrcamentoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrcamentoDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    remover_api_v1_orcamentos__categoria_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

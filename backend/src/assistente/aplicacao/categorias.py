@@ -11,6 +11,7 @@ __all__ = [
     "ativar_categoria",
     "criar_categoria",
     "desativar_categoria",
+    "definir_investimento",
     "excluir_categoria",
     "listar_categorias",
     "obter_categoria",
@@ -63,3 +64,10 @@ def excluir_categoria(
     `CategoriaProtegida`. Com `mover_para`, transacoes e regras passam para o destino."""
     _exigir(repo, categoria_id)
     repo.categorias.excluir(categoria_id, mover_para=mover_para)
+
+
+def definir_investimento(
+    repo: UnidadeDeTrabalho, categoria_id: int, investimento: bool
+) -> Categoria:
+    _exigir(repo, categoria_id)
+    return repo.categorias.definir_investimento(categoria_id, investimento)

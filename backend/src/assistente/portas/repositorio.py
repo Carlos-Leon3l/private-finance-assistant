@@ -16,6 +16,7 @@ from typing import Literal, Protocol
 
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.metricas import AgregadoMes
+from assistente.dominio.orcamento import Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
 from assistente.portas.fila import Fila
@@ -41,7 +42,9 @@ __all__ = [
     "NomeDuplicado",
     "NovaTransacao",
     "RegraDuplicada",
+    "OrcamentoInvalido",
     "RepositorioCategorias",
+    "RepositorioOrcamentos",
     "RepositorioContas",
     "RepositorioImportacoes",
     "RepositorioRegras",
@@ -108,6 +111,10 @@ class CategoriaProtegida(Invalido):
 
 class CategoriaInvalida(Invalido):
     """Nome/tipo de categoria invalido ou destino de `mover_para` invalido."""
+
+
+class OrcamentoInvalido(Invalido):
+    """Meta em categoria que nao e de saida, ou limite invalido."""
 
 
 class ViolacaoIntegridade(Invalido):
@@ -396,6 +403,10 @@ class RepositorioCategorias(Protocol):
 
     def desativar(self, categoria_id: int) -> Categoria: ...
 
+    def definir_investimento(self, categoria_id: int, investimento: bool) -> Categoria:
+        """`True` so em categoria neutra (senao `CategoriaInvalida`)."""
+        ...
+
     def contar_em_uso(self, categoria_id: int) -> int: ...
 
     def excluir(self, categoria_id: int, mover_para: int | None = None) -> None:
@@ -429,6 +440,18 @@ class RepositorioSaldos(Protocol):
     def ultimo_saldo_ate(self, conta_id: int, data: date) -> SaldoInformado | None: ...
 
 
+class RepositorioOrcamentos(Protocol):
+    def listar(self) -> list[Orcamento]: ...
+
+    def definir(self, categoria_id: int, limite_centavos: int) -> Orcamento:
+        """Upsert; so categoria `saida` (senao `OrcamentoInvalido`); inexistente -> 404."""
+        ...
+
+    def remover(self, categoria_id: int) -> None:
+        """Sem meta -> `NaoEncontrado`."""
+        ...
+
+
 class UnidadeDeTrabalho(Protocol):
     """Agrupa os repositorios sobre a mesma conexao.
 
@@ -440,6 +463,7 @@ class UnidadeDeTrabalho(Protocol):
     importacoes: RepositorioImportacoes
     transacoes: RepositorioTransacoes
     categorias: RepositorioCategorias
+    orcamentos: RepositorioOrcamentos
     regras: RepositorioRegras
     saldos: RepositorioSaldos
     fila: Fila

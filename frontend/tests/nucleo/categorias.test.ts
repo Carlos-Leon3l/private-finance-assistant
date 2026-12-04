@@ -22,7 +22,16 @@ import {
 } from "../../src/nucleo/dominio/categorias";
 
 function cat(id: number, nome: string, extra: Partial<Categoria> = {}): Categoria {
-  return { id, nome, tipo: "saida", ativa: true, padrao: false, protegida: false, ...extra };
+  return {
+    id,
+    nome,
+    tipo: "saida",
+    ativa: true,
+    padrao: false,
+    protegida: false,
+    investimento: false,
+    ...extra,
+  };
 }
 
 const erro = (status: number, codigo: string) => ({ status, codigo, mensagem: `msg ${codigo}` });

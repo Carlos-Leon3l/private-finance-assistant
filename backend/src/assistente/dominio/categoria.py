@@ -28,6 +28,7 @@ class Categoria:
     padrao: bool = False
     ativa: bool = True
     protegida: bool = False
+    investimento: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +36,7 @@ class SementeCategoria:
     nome: str
     tipo: TipoCategoria
     protegida: bool = False
+    investimento: bool = False
 
 
 _S = TipoCategoria.SAIDA
@@ -58,7 +60,7 @@ CATEGORIAS_PADRAO: tuple[SementeCategoria, ...] = (
     SementeCategoria("Salário e Renda", _E),
     SementeCategoria("Outras Entradas", _E, protegida=True),
     SementeCategoria("Transferências entre Contas", _N),
-    SementeCategoria("Investimentos", _N),
+    SementeCategoria("Investimentos", _N, investimento=True),
 )
 
 _TIPO_DO_SINAL = {Sinal.DEBITO: TipoCategoria.SAIDA, Sinal.CREDITO: TipoCategoria.ENTRADA}

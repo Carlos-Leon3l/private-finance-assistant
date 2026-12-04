@@ -270,3 +270,45 @@ def test_segredo_vazio_e_recusado(tmp_path):
     caminho_segredo(caminho).write_text("")
     with pytest.raises(RuntimeError):
         carregar_segredo(caminho)
+
+
+def test_migra_banco_da_fase_1_para_0003(tmp_path, monkeypatch):
+    import assistente.adaptadores.sqlite.conexao as conexao
+
+    todas = conexao.migracoes_disponiveis()
+    monkeypatch.setattr(conexao, "migracoes_disponiveis", lambda: [m for m in todas if m[0] <= 2])
+    conn = conectar(tmp_path / "t.db")
+    assert aplicar_migracoes(conn) == [1, 2]
+    for nome, norm, tipo, padrao in (
+        ("Investimentos", "investimentos", "neutra", 1),
+        ("Mercado", "mercado", "saida", 1),
+        ("Investimentos", "investimentos-meu", "neutra", 0),
+    ):
+        conn.execute(
+            "INSERT INTO categorias (nome, nome_normalizado, tipo, padrao) VALUES (?, ?, ?, ?)",
+            (nome, norm, tipo, padrao),
+        )
+    monkeypatch.undo()
+    assert aplicar_migracoes(conn) == [3]
+    assert aplicar_migracoes(conn) == []
+    marcadas = [
+        r[0] for r in conn.execute("SELECT nome_normalizado FROM categorias WHERE investimento = 1")
+    ]
+    assert marcadas == ["investimentos"]
+    assert {"categoria_id", "limite_centavos", "criado_em"} <= _colunas(conn, "orcamentos")
+    conn.close()
+
+
+def test_orcamentos_restricoes_e_cascade(tmp_path):
+    with abrir_banco(tmp_path / "t.db") as banco:
+        conn = banco.conexao
+        mercado = banco.categorias.obter_por_nome("Mercado").id
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO orcamentos VALUES (?, 0, 'x')", (mercado,))
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO orcamentos VALUES (999999, 100, 'x')")
+        conn.execute("INSERT INTO orcamentos VALUES (?, 100, 'x')", (mercado,))
+        conn.execute("DELETE FROM categorias WHERE id = ?", (mercado,))
+        assert conn.execute("SELECT count(*) FROM orcamentos").fetchone()[0] == 0
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE categorias SET investimento = 2")

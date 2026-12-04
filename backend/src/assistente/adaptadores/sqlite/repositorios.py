@@ -24,6 +24,7 @@ from assistente.config import Config
 from assistente.dominio.categoria import CATEGORIAS_PADRAO, Categoria, TipoCategoria
 from assistente.dominio.metricas import AgregadoMes
 from assistente.dominio.normalizacao import normalizar_para_hash_v1
+from assistente.dominio.orcamento import Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
 from assistente.portas.repositorio import (
@@ -42,6 +43,7 @@ from assistente.portas.repositorio import (
     NaoEncontrado,
     NomeDuplicado,
     NovaTransacao,
+    OrcamentoInvalido,
     RegraDuplicada,
     SaldoInformado,
     TransacaoRegistro,
@@ -51,6 +53,7 @@ from assistente.portas.repositorio import (
 __all__ = [
     "BancoSqlite",
     "CategoriasSqlite",
+    "OrcamentosSqlite",
     "ContasSqlite",
     "ImportacoesSqlite",
     "RegrasSqlite",
@@ -619,7 +622,7 @@ class TransacoesSqlite:
 
 # ---------------------------------------------------------------------- categorias
 
-_COLUNAS_CATEGORIA = "id, nome, tipo, padrao, ativa, protegida"
+_COLUNAS_CATEGORIA = "id, nome, tipo, padrao, ativa, protegida, investimento"
 
 
 class CategoriasSqlite:
@@ -635,6 +638,7 @@ class CategoriasSqlite:
             padrao=bool(linha["padrao"]),
             ativa=bool(linha["ativa"]),
             protegida=bool(linha["protegida"]),
+            investimento=bool(linha["investimento"]),
         )
 
     @staticmethod
@@ -663,13 +667,14 @@ class CategoriasSqlite:
             for semente in CATEGORIAS_PADRAO:
                 criadas += conn.execute(
                     "INSERT INTO categorias (nome, nome_normalizado, tipo, padrao, ativa,"
-                    " protegida) VALUES (?, ?, ?, 1, 1, ?)"
+                    " protegida, investimento) VALUES (?, ?, ?, 1, 1, ?, ?)"
                     " ON CONFLICT (nome_normalizado) DO NOTHING",
                     (
                         semente.nome,
                         normalizar_para_hash_v1(semente.nome),
                         semente.tipo.value,
                         int(semente.protegida),
+                        int(semente.investimento),
                     ),
                 ).rowcount
             conn.execute(
@@ -739,6 +744,16 @@ class CategoriasSqlite:
             if self._exigir(categoria_id).protegida:
                 raise CategoriaProtegida("categoria protegida nao pode ser desativada")
             self._s.conn.execute("UPDATE categorias SET ativa = 0 WHERE id = ?", (categoria_id,))
+            return self._exigir(categoria_id)
+
+    def definir_investimento(self, categoria_id: int, investimento: bool) -> Categoria:
+        with self._s.transacao():
+            if investimento and self._exigir(categoria_id).tipo is not TipoCategoria.NEUTRA:
+                raise CategoriaInvalida("so categoria neutra pode contar como investimento")
+            self._s.conn.execute(
+                "UPDATE categorias SET investimento = ? WHERE id = ?",
+                (int(investimento), categoria_id),
+            )
             return self._exigir(categoria_id)
 
     def contar_em_uso(self, categoria_id: int) -> int:
@@ -900,6 +915,50 @@ class SaldosSqlite:
         return self._montar(linha) if linha is not None else None
 
 
+# ------------------------------------------------------------------------ orcamentos
+
+
+class OrcamentosSqlite:
+    def __init__(self, sessao: Sessao) -> None:
+        self._s = sessao
+
+    def listar(self) -> list[Orcamento]:
+        linhas = self._s.conn.execute(
+            "SELECT categoria_id, limite_centavos FROM orcamentos ORDER BY categoria_id"
+        )
+        return [Orcamento(r["categoria_id"], r["limite_centavos"]) for r in linhas]
+
+    def definir(self, categoria_id: int, limite_centavos: int) -> Orcamento:
+        limite = _exigir_centavos(limite_centavos)
+        with self._s.transacao():
+            tipo = self._s.conn.execute(
+                "SELECT tipo FROM categorias WHERE id = ?", (categoria_id,)
+            ).fetchone()
+            if tipo is None:
+                raise NaoEncontrado("categoria inexistente")
+            if tipo["tipo"] != TipoCategoria.SAIDA.value:
+                raise OrcamentoInvalido("so categoria de saida pode ter meta")
+            try:
+                self._s.conn.execute(
+                    "INSERT INTO orcamentos (categoria_id, limite_centavos, criado_em)"
+                    " VALUES (?, ?, ?)"
+                    " ON CONFLICT (categoria_id) DO UPDATE SET"
+                    " limite_centavos = excluded.limite_centavos",
+                    (categoria_id, limite, self._s.agora_texto()),
+                )
+            except sqlite3.IntegrityError as erro:
+                raise _traduzir(erro, fk=NaoEncontrado("categoria inexistente")) from None
+        return Orcamento(categoria_id, limite)
+
+    def remover(self, categoria_id: int) -> None:
+        with self._s.transacao():
+            apagadas = self._s.conn.execute(
+                "DELETE FROM orcamentos WHERE categoria_id = ?", (categoria_id,)
+            ).rowcount
+            if not apagadas:
+                raise NaoEncontrado("meta inexistente")
+
+
 # --------------------------------------------------------------------------- banco
 
 
@@ -914,6 +973,7 @@ class BancoSqlite:
         self.importacoes = ImportacoesSqlite(self._sessao)
         self.transacoes = TransacoesSqlite(self._sessao)
         self.categorias = CategoriasSqlite(self._sessao)
+        self.orcamentos = OrcamentosSqlite(self._sessao)
         self.regras = RegrasSqlite(self._sessao)
         self.saldos = SaldosSqlite(self._sessao)
         self.fila = FilaSqlite(self._sessao)
