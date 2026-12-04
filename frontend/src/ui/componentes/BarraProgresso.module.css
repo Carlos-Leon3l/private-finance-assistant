@@ -28,10 +28,6 @@ button.item[aria-pressed="true"] {
   background: var(--cor-superficie-2);
 }
 
-.esmaecido {
-  opacity: 0.55;
-}
-
 .topo,
 .base {
   display: flex;
@@ -95,4 +91,12 @@ button.item[aria-pressed="true"] {
   .preenchimento {
     transition: none;
   }
+}
+
+/*
+ * Item esmaecido (outro item esta filtrado): so a barra perde forca. O TEXTO fica opaco,
+ * porque opacidade no texto derruba o contraste abaixo de 4,5:1 (WCAG AA).
+ */
+.esmaecido .trilho {
+  opacity: 0.4;
 }
