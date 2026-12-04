@@ -91,6 +91,26 @@ export function useAtualizarRegra() {
   });
 }
 
+export function useDefinirOrcamento() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly categoriaId: number; readonly limiteCentavos: number } & ComSinal) =>
+      api.definirOrcamento(v.categoriaId, v.limiteCentavos, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "definir_orcamento"),
+  });
+}
+
+export function useRemoverOrcamento() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly categoriaId: number } & ComSinal) =>
+      api.removerOrcamento(v.categoriaId, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "remover_orcamento"),
+  });
+}
+
 export function useExcluirRegra() {
   const api = useEndpoints();
   const qc = useQueryClient();

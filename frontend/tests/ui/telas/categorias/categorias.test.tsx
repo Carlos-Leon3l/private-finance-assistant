@@ -10,6 +10,7 @@ import {
   MENSAGEM_NOME_DUPLICADO,
   MENSAGEM_NOME_INVALIDO,
 } from "../../../../src/nucleo/dominio/categorias";
+import { MENSAGEM_META_INVALIDA } from "../../../../src/nucleo/dominio/orcamentos";
 import { App } from "../../../../src/ui/app/App";
 import { violacoesAxe } from "../../axe";
 import { type EstadoFalso, handlers, novoEstado, problema } from "./servidor";
@@ -95,7 +96,7 @@ describe("categorias: lista e estados", () => {
     expect(within(saidas).getByRole("heading", { name: "Saídas" }).parentElement?.textContent).toBe(
       "Saídas5 categorias",
     );
-    expect(botao("Renomear Investimentos", regioes[2] as HTMLElement)).toBeTruthy();
+    expect(botao("Editar Investimentos", regioes[2] as HTMLElement)).toBeTruthy();
     expect(within(saidas).getByText("Inativa")).toBeTruthy();
     expect(botao("Ativar Antiga", saidas)).toBeTruthy();
   });
@@ -103,13 +104,13 @@ describe("categorias: lista e estados", () => {
   it("categoria protegida: renomear/desativar/excluir desabilitados com explicacao acessivel", async () => {
     abrir();
     const saidas = await carregada();
-    for (const acao of ["Renomear Outros", "Desativar Outros", "Excluir Outros"]) {
+    for (const acao of ["Editar Outros", "Desativar Outros", "Excluir Outros"]) {
       const b = botao(acao, saidas);
       expect(b.disabled).toBe(true);
       const ids = b.getAttribute("aria-describedby") ?? "";
       expect(document.getElementById(ids)?.textContent).toBe(EXPLICACAO_PROTEGIDA);
     }
-    expect(botao("Renomear Mercado", saidas).disabled).toBe(false);
+    expect(botao("Editar Mercado", saidas).disabled).toBe(false);
   });
 
   it("so padrao: convite para criar a primeira categoria propria", async () => {
@@ -144,7 +145,7 @@ describe("categorias: lista e estados", () => {
     const saidas = await carregada();
     act(() => definirOnline(false));
     expect(botao("Nova categoria").disabled).toBe(true);
-    expect(botao("Renomear Mercado", saidas).disabled).toBe(true);
+    expect(botao("Editar Mercado", saidas).disabled).toBe(true);
     expect(botao("Excluir Mercado", saidas).disabled).toBe(true);
     expect(botao(/Desativar regra padaria/).disabled).toBe(true);
   });
@@ -171,7 +172,7 @@ describe("categorias: criar e renomear", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const neutras = screen.getByRole("region", { name: "Neutras" });
     expect(
-      await within(neutras).findByRole("button", { name: "Renomear Pet Imaginário" }),
+      await within(neutras).findByRole("button", { name: "Editar Pet Imaginário" }),
     ).toBeTruthy();
   });
 
@@ -209,12 +210,12 @@ describe("categorias: criar e renomear", () => {
   it("renomeia e mostra o novo nome; folha vem preenchida", async () => {
     abrir();
     const saidas = await carregada();
-    fireEvent.click(botao("Renomear Padaria do Bairro", saidas));
-    const folha = screen.getByRole("dialog", { name: "Renomear categoria" });
+    fireEvent.click(botao("Editar Padaria do Bairro", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
     const campo = within(folha).getByLabelText("Nome") as HTMLInputElement;
     expect(campo.value).toBe("Padaria do Bairro");
     fireEvent.change(campo, { target: { value: "Padaria" } });
-    fireEvent.click(botao(/Salvar nome/, folha));
+    fireEvent.click(botao(/Salvar/, folha));
     expect(await screen.findByText("Categoria renomeada para “Padaria”.")).toBeTruthy();
     expect(estado.chamadas).toContain("PATCH /categorias/7");
   });
@@ -506,4 +507,231 @@ describe("acessibilidade", () => {
     await screen.findByRole("dialog", { name: /Excluir “Padaria/ });
     expect(await violacoesAxe()).toEqual([]);
   });
+});
+
+describe("categorias: meta mensal e conta como investimento", () => {
+  it("mostra a meta na lista e abre a edicao com o valor preenchido", async () => {
+    estado.orcamentos = [{ categoria_id: 1, limite_centavos: 60000 }];
+    abrir();
+    const saidas = await carregada();
+    expect(await within(saidas).findByText("Meta R$ 600/mês")).toBeTruthy();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect((within(folha).getByLabelText("Meta mensal (R$)") as HTMLInputElement).value).toBe(
+      "600",
+    );
+  });
+
+  it("cria uma meta: PUT com centavos exatos, sem PATCH e com toast", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Lazer", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), {
+      target: { value: "450" },
+    });
+    fireEvent.click(botao(/Salvar/, folha));
+    expect(await screen.findByText("Categoria “Lazer” atualizada.")).toBeTruthy();
+    expect(estado.chamadas).toContain("PUT /orcamentos/2");
+    expect(estado.chamadas.some((c) => c.startsWith("PATCH"))).toBe(false);
+    expect(estado.orcamentos).toEqual([{ categoria_id: 2, limite_centavos: 45000 }]);
+  });
+
+  it("edita a meta com centavos ('1.200,50' vira 120050 sem float)", async () => {
+    estado.orcamentos = [{ categoria_id: 1, limite_centavos: 60000 }];
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), {
+      target: { value: "1.200,50" },
+    });
+    fireEvent.click(botao(/Salvar/, folha));
+    expect(await screen.findByText("Categoria “Mercado” atualizada.")).toBeTruthy();
+    expect(estado.orcamentos).toEqual([{ categoria_id: 1, limite_centavos: 120050 }]);
+  });
+
+  it("campo vazio remove a meta (DELETE)", async () => {
+    estado.orcamentos = [{ categoria_id: 1, limite_centavos: 60000 }];
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), { target: { value: "" } });
+    fireEvent.click(botao(/Salvar/, folha));
+    expect(await screen.findByText("Categoria “Mercado” atualizada.")).toBeTruthy();
+    expect(estado.chamadas).toContain("DELETE /orcamentos/1");
+    expect(estado.orcamentos).toEqual([]);
+  });
+
+  it("valor invalido (zero, negativo, 3 casas) nao envia nada e aparece no campo", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    const campo = within(folha).getByLabelText("Meta mensal (R$)");
+    for (const valor of ["0", "-5", "1,555"]) {
+      fireEvent.change(campo, { target: { value: valor } });
+      fireEvent.click(botao(/Salvar/, folha));
+      expect(await within(folha).findByText(MENSAGEM_META_INVALIDA)).toBeTruthy();
+    }
+    expect(estado.chamadas.filter((c) => !c.startsWith("GET"))).toEqual([]);
+  });
+
+  it("erro 422 ao salvar a meta vira texto em portugues, sem o detail do servidor", async () => {
+    servidor.use(http.put("*/api/v1/orcamentos/:id", () => problema(422, "validacao")));
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Lazer", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), {
+      target: { value: "300" },
+    });
+    fireEvent.click(botao(/Salvar/, folha));
+    expect(
+      await within(folha).findByText(
+        "Não consegui salvar a meta. Confira o valor e tente de novo.",
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("texto interno do servidor");
+  });
+
+  it("meta ausente para entrada e neutra (so saida tem o campo)", async () => {
+    abrir();
+    const saidas = await carregada();
+    const neutras = screen.getByRole("region", { name: "Neutras" });
+    fireEvent.click(botao("Editar Investimentos", neutras));
+    let folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(within(folha).queryByLabelText("Meta mensal (R$)")).toBeNull();
+    fireEvent.click(botao("Cancelar", folha));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(
+      botao("Editar Salário e Renda", screen.getByRole("region", { name: "Entradas" })),
+    );
+    folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(within(folha).queryByLabelText("Meta mensal (R$)")).toBeNull();
+    expect(saidas).toBeTruthy();
+  });
+
+  it("flag investimento so para neutra: nao aparece em saida nem em entrada", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    let folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(within(folha).queryByLabelText("Conta como investimento")).toBeNull();
+    fireEvent.click(botao("Cancelar", folha));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(
+      botao("Editar Salário e Renda", screen.getByRole("region", { name: "Entradas" })),
+    );
+    folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(within(folha).queryByLabelText("Conta como investimento")).toBeNull();
+  });
+
+  it("marca 'Conta como investimento' na neutra: PATCH com investimento e toast", async () => {
+    abrir();
+    await carregada();
+    fireEvent.click(botao("Editar Investimentos", screen.getByRole("region", { name: "Neutras" })));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(within(folha).getByText("Aparece no cartão Total investido do Painel.")).toBeTruthy();
+    fireEvent.click(within(folha).getByLabelText("Conta como investimento"));
+    fireEvent.click(botao(/Salvar/, folha));
+    expect(await screen.findByText("Categoria “Investimentos” atualizada.")).toBeTruthy();
+    expect(estado.chamadas).toContain("PATCH /categorias/6");
+    expect(estado.categorias.find((c) => c.id === 6)?.investimento).toBe(true);
+  });
+
+  it("aviso na exclusao (mover) quando a categoria tem meta", async () => {
+    estado.orcamentos = [{ categoria_id: 7, limite_centavos: 30000 }];
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Excluir Padaria do Bairro", saidas));
+    const dialogo = screen.getByRole("alertdialog", { name: "Excluir “Padaria do Bairro”?" });
+    fireEvent.click(botao("Excluir categoria", dialogo));
+    expect(await screen.findByText("A meta desta categoria não é transferida.")).toBeTruthy();
+  });
+
+  it("sem meta, a exclusao (mover) nao mostra o aviso", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Excluir Padaria do Bairro", saidas));
+    const dialogo = screen.getByRole("alertdialog", { name: "Excluir “Padaria do Bairro”?" });
+    fireEvent.click(botao("Excluir categoria", dialogo));
+    await screen.findByRole("dialog", { name: "Excluir “Padaria do Bairro”" });
+    expect(screen.queryByText("A meta desta categoria não é transferida.")).toBeNull();
+  });
+
+  it("falha ao carregar as metas: aviso, lista segue e o campo de meta fica desligado", async () => {
+    servidor.use(http.get("*/api/v1/orcamentos", () => problema(500, "erro_interno")));
+    abrir();
+    const saidas = await carregada();
+    expect(
+      await screen.findByText(
+        "Não consegui carregar as metas agora. As categorias seguem disponíveis.",
+      ),
+    ).toBeTruthy();
+    expect(within(saidas).getByRole("button", { name: "Editar Mercado" })).toBeTruthy();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+    expect((within(folha).getByLabelText("Meta mensal (R$)") as HTMLInputElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("axe sem violacoes nas folhas de edicao de saida e de neutra", async () => {
+    abrir();
+    const saidas = await carregada();
+    fireEvent.click(botao("Editar Mercado", saidas));
+    screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(await violacoesAxe()).toEqual([]);
+    fireEvent.click(botao("Cancelar"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(botao("Editar Investimentos", screen.getByRole("region", { name: "Neutras" })));
+    screen.getByRole("dialog", { name: "Editar categoria" });
+    expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("categorias: nova tentativa em salvamento em etapas", () => {
+  it.each([
+    ["422", () => problema(422, "validacao")],
+    ["500", () => problema(500, "erro_interno")],
+  ])(
+    "PATCH ok + PUT %s: a nova tentativa envia so o PUT e o erro fica no campo da meta",
+    async (_r, resposta) => {
+      servidor.use(
+        http.put(
+          "*/api/v1/orcamentos/:id",
+          () => {
+            // A primeira tentativa falha: registra a chamada como o handler padrao faria.
+            estado.chamadas.push("PUT /orcamentos/1");
+            return resposta();
+          },
+          { once: true },
+        ),
+      );
+      estado.orcamentos = [{ categoria_id: 1, limite_centavos: 60000 }];
+      abrir();
+      const saidas = await carregada();
+      fireEvent.click(botao("Editar Mercado", saidas));
+      const folha = screen.getByRole("dialog", { name: "Editar categoria" });
+      fireEvent.change(within(folha).getByLabelText("Nome"), { target: { value: "Mercado Novo" } });
+      fireEvent.change(within(folha).getByLabelText("Meta mensal (R$)"), {
+        target: { value: "300" },
+      });
+      fireEvent.click(botao(/Salvar/, folha));
+      await waitFor(() =>
+        expect(within(folha).getByLabelText("Meta mensal (R$)").getAttribute("aria-invalid")).toBe(
+          "true",
+        ),
+      );
+      expect(estado.chamadas.filter((c) => c.startsWith("PATCH"))).toHaveLength(1);
+
+      fireEvent.click(botao(/Salvar/, folha));
+      expect(await screen.findByText("Categoria “Mercado Novo” atualizada.")).toBeTruthy();
+      expect(estado.chamadas.filter((c) => c.startsWith("PATCH"))).toHaveLength(1);
+      expect(estado.chamadas.filter((c) => c.startsWith("PUT"))).toHaveLength(2);
+      expect(estado.orcamentos).toEqual([{ categoria_id: 1, limite_centavos: 30000 }]);
+    },
+  );
 });

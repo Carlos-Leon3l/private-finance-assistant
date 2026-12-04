@@ -234,3 +234,27 @@
     flex: 0 0 auto;
   }
 }
+
+.meta {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  font-size: var(--texto-base);
+}
+
+.opcao input {
+  margin-block-start: 0.25em;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.dicaOpcao {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}

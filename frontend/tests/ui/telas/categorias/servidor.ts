@@ -9,6 +9,8 @@ import type { Categoria, Regra } from "../../../../src/nucleo";
 export interface EstadoFalso {
   categorias: Categoria[];
   regras: Regra[];
+  /** Metas mensais (centavos), uma por categoria de saida. */
+  orcamentos: { categoria_id: number; limite_centavos: number }[];
   /** Ids de categorias com transacoes (exclusao exige destino). */
   emUso: Set<number>;
   /** Ultimas requisicoes de escrita (metodo + caminho + consulta). */
@@ -57,6 +59,7 @@ export function novoEstado(parcial: Partial<EstadoFalso> = {}): EstadoFalso {
   return {
     categorias: categoriasIniciais(),
     regras: regrasIniciais(),
+    orcamentos: [],
     emUso: new Set([7]),
     chamadas: [],
     ...parcial,
@@ -134,7 +137,11 @@ export function handlers(estado: EstadoFalso) {
       if (atual === undefined) {
         return problema(404, "nao_encontrado");
       }
-      const corpo = (await request.json()) as { nome?: string; ativa?: boolean };
+      const corpo = (await request.json()) as {
+        nome?: string;
+        ativa?: boolean;
+        investimento?: boolean;
+      };
       if (corpo.ativa === false && atual.protegida) {
         return problema(422, "categoria_protegida");
       }
@@ -149,7 +156,12 @@ export function handlers(estado: EstadoFalso) {
         }
         nome = valido;
       }
-      const nova = { ...atual, nome, ativa: corpo.ativa ?? atual.ativa };
+      const nova = {
+        ...atual,
+        nome,
+        ativa: corpo.ativa ?? atual.ativa,
+        investimento: corpo.investimento ?? atual.investimento,
+      };
       estado.categorias = estado.categorias.map((c) => (c.id === id ? nova : c));
       return HttpResponse.json(nova);
     }),
@@ -183,6 +195,36 @@ export function handlers(estado: EstadoFalso) {
         );
       }
       estado.categorias = estado.categorias.filter((c) => c.id !== id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get("*/api/v1/orcamentos", () => HttpResponse.json(estado.orcamentos)),
+    http.put("*/api/v1/orcamentos/:id", async ({ request, params }) => {
+      registrar(request);
+      await esperar();
+      const id = Number(params.id);
+      const categoria = estado.categorias.find((c) => c.id === id);
+      if (categoria === undefined) {
+        return problema(404, "nao_encontrado");
+      }
+      if (categoria.tipo !== "saida") {
+        return problema(422, "categoria_invalida");
+      }
+      const { limite_centavos } = (await request.json()) as { limite_centavos: unknown };
+      if (
+        typeof limite_centavos !== "number" ||
+        !Number.isSafeInteger(limite_centavos) ||
+        limite_centavos < 1
+      ) {
+        return problema(422, "validacao");
+      }
+      const nova = { categoria_id: id, limite_centavos };
+      estado.orcamentos = [...estado.orcamentos.filter((o) => o.categoria_id !== id), nova];
+      return HttpResponse.json(nova);
+    }),
+    http.delete("*/api/v1/orcamentos/:id", ({ request, params }) => {
+      registrar(request);
+      const id = Number(params.id);
+      estado.orcamentos = estado.orcamentos.filter((o) => o.categoria_id !== id);
       return new HttpResponse(null, { status: 204 });
     }),
     http.get("*/api/v1/regras", () => HttpResponse.json(estado.regras)),

@@ -88,6 +88,16 @@ export function useCategorias(incluirInativas = false) {
   });
 }
 
+/** Metas mensais (uma por categoria de saida). */
+export function useOrcamentos() {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.orcamentos(),
+    queryFn: ({ signal }) => api.orcamentos({ signal }),
+    retry: deveRetentar,
+  });
+}
+
 export function useRegras() {
   const api = useEndpoints();
   return useQuery({

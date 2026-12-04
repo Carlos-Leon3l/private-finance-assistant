@@ -34,6 +34,7 @@ export type Categoria = Esquemas["CategoriaDto"];
 export type NovaCategoria = Esquemas["NovaCategoriaEntrada"];
 export type AtualizacaoCategoria = Esquemas["AtualizarCategoriaEntrada"];
 export type Regra = Esquemas["RegraDto"];
+export type Orcamento = Esquemas["OrcamentoDto"];
 export type Conta = Esquemas["ContaDto"];
 export type Perfis = RespostaJson<"perfis_api_v1_perfis_get", 200>;
 export type Importacao = Esquemas["ImportacaoDto"];
@@ -111,6 +112,13 @@ export interface Endpoints {
     o?: OpcoesEndpoint,
   ): Promise<Categoria>;
   excluirCategoria(categoriaId: number, moverPara?: number, o?: OpcoesEndpoint): Promise<void>;
+  orcamentos(o?: OpcoesEndpoint): Promise<Orcamento[]>;
+  definirOrcamento(
+    categoriaId: number,
+    limiteCentavos: number,
+    o?: OpcoesEndpoint,
+  ): Promise<Orcamento>;
+  removerOrcamento(categoriaId: number, o?: OpcoesEndpoint): Promise<void>;
   regras(o?: OpcoesEndpoint): Promise<Regra[]>;
   atualizarRegra(regraId: number, ativa: boolean, o?: OpcoesEndpoint): Promise<Regra>;
   excluirRegra(regraId: number, o?: OpcoesEndpoint): Promise<void>;
@@ -147,6 +155,23 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
         })}`,
         opcoes(o),
       ),
+    orcamentos: (o) => cliente.get("/orcamentos", opcoes(o)),
+    definirOrcamento: (categoriaId, limiteCentavos, o) => {
+      if (
+        !Number.isSafeInteger(limiteCentavos) ||
+        limiteCentavos < 1 ||
+        limiteCentavos > 10 ** 12
+      ) {
+        throw new RangeError("limite deve ser um inteiro entre 1 e 10^12 centavos");
+      }
+      return cliente.put(
+        `/orcamentos/${id(categoriaId)}`,
+        { limite_centavos: limiteCentavos } satisfies Esquemas["OrcamentoEntrada"],
+        opcoes(o),
+      );
+    },
+    removerOrcamento: (categoriaId, o) =>
+      cliente.delete(`/orcamentos/${id(categoriaId)}`, opcoes(o)),
     regras: (o) => cliente.get("/regras", opcoes(o)),
     atualizarRegra: (regraId, ativa, o) =>
       cliente.patch(
