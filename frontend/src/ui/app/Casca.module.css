@@ -235,6 +235,23 @@
   white-space: nowrap;
 }
 
+/* Contador "para revisar" no destino Transacoes (o texto para leitores de tela vem junto). */
+.contador {
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 26px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-alerta-fundo);
+  color: var(--cor-alerta);
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-forte);
+  line-height: 18px;
+  text-align: center;
+}
+
 /* Recolher/expandir a lateral: so existe no PC (>= 1024 px). */
 .alternarMenu {
   display: none;
@@ -288,6 +305,11 @@
     transform: translateY(-50%);
   }
 
+  .contador {
+    top: 6px;
+    right: 10px;
+  }
+
   .coluna {
     grid-column: 2;
     grid-row: 2;
@@ -338,7 +360,7 @@
     display: flex;
     align-items: center;
     width: 100%;
-    margin-top: auto;
+    margin-top: 0;
     border: 0;
     border-radius: var(--raio-2);
     background: transparent;
@@ -356,12 +378,27 @@
     outline-offset: -4px;
   }
 
+  /*
+   * Tela larga: o conteudo ocupa a largura util ao lado da lateral (alinhado a esquerda,
+   * sem centralizar com margens vazias). Limite de 1840 px so para monitores ultralargos.
+   */
+  .caixaAtualizacao,
+  .conteudo {
+    max-width: 1840px;
+    margin: 0;
+  }
+
   .caixaAtualizacao {
     padding: var(--espaco-4) var(--espaco-6) 0;
   }
 
   .conteudo {
     padding: var(--espaco-6) var(--espaco-6);
+  }
+
+  /* Lateral recolhida: o contador vira so o numero no destino (sem rotulo visivel). */
+  :global(html[data-menu="recolhido"]) .contador {
+    display: none;
   }
 
   /* --- Lateral recolhida: so icones, rotulo vira dica --- */

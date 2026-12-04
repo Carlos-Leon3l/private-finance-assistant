@@ -1,0 +1,107 @@
+/* Bloco "Situacao" da barra lateral: so existe no PC (>= 1024 px). */
+.bloco,
+.mini {
+  display: none;
+}
+
+.ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.neutro {
+  color: var(--cor-texto-suave);
+}
+
+.ok {
+  color: var(--cor-entrada);
+}
+
+.alerta {
+  color: var(--cor-alerta);
+}
+
+.erro {
+  color: var(--cor-saida);
+}
+
+@media (min-width: 1024px) {
+  .bloco {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espaco-2);
+    margin-top: auto;
+    padding: var(--espaco-3);
+    border: var(--borda-fina) solid var(--cor-borda);
+    border-radius: var(--raio-3);
+    background: var(--cor-superficie-2);
+    font-size: var(--texto-sm);
+  }
+
+  .titulo {
+    margin: 0;
+    color: var(--cor-texto-suave);
+    font-size: var(--texto-xs);
+    font-weight: var(--peso-forte);
+    letter-spacing: var(--tracking-rotulo);
+    text-transform: uppercase;
+  }
+
+  .linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-2);
+    white-space: nowrap;
+  }
+
+  .rotuloLinha {
+    color: var(--cor-texto-suave);
+  }
+
+  .valor .ponto {
+    display: inline-block;
+  }
+
+  .valor {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espaco-1);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .importar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--espaco-2);
+    min-height: 36px;
+    padding: 0 var(--espaco-3);
+    border-radius: var(--raio-2);
+    background: var(--cor-acento);
+    color: var(--cor-acento-texto);
+    font-weight: var(--peso-forte);
+    text-decoration: none;
+  }
+
+  .importar:hover {
+    filter: brightness(1.06);
+  }
+
+  .importar:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .mini {
+    display: block;
+    flex: none;
+    margin: auto auto var(--espaco-2);
+    width: 10px;
+    height: 10px;
+  }
+}

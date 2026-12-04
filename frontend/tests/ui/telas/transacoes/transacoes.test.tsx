@@ -131,6 +131,13 @@ beforeEach(() => {
     http.get("*/api/v1/perfis", () => HttpResponse.json({ nomes: [] })),
     http.get("*/api/v1/contas", () => HttpResponse.json([])),
     http.get("*/api/v1/importacoes", () => HttpResponse.json([])),
+    // A casca consulta o contador "para revisar" do mes mais recente.
+    http.get("*/api/v1/resumo", () =>
+      HttpResponse.json({
+        mes: "2026-11",
+        sem_categoria: { quantidade: 0, entradas: 0, saidas: 0 },
+      }),
+    ),
     http.get("*/api/v1/tarefas", () => HttpResponse.json([])),
   );
 });
