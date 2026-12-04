@@ -8,6 +8,7 @@ export const RAIZES = [
   "saude",
   "meses",
   "resumo",
+  "analise",
   "transacoes",
   "categorias",
   "orcamentos",
@@ -36,6 +37,8 @@ export const chaves = {
   saude: () => ["saude"] as const,
   meses: () => ["meses"] as const,
   resumo: (mes: string) => ["resumo", mes] as const,
+  /** Uma entrada por periodo `de`/`ate`: filtros de categoria/mes NAO entram na chave. */
+  analise: (de: string, ate: string) => ["analise", de, ate] as const,
   transacoes: (filtros: FiltrosTransacoes = {}) =>
     ["transacoes", normalizarFiltros(filtros)] as const,
   categorias: (incluirInativas = false) =>

@@ -54,8 +54,13 @@ test("fluxo principal ponta a ponta, privacidade, PWA sem /api no cache e abertu
   await page.getByRole("link", { name: "Ver painel" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByLabel("Mês", { exact: true })).toHaveValue("2026-11");
+  // Painel interativo: 4 cartoes vindos do /analise e o botao de calendario.
+  const totaisPeriodo = page.getByRole("region", { name: "Totais do período" });
+  await expect(totaisPeriodo.getByText("Entradas", { exact: true })).toBeVisible();
+  await expect(totaisPeriodo.getByText("Total investido")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Escolher período" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Transações", exact: true }).click();
+  await page.getByRole("link", { name: /^Transações/ }).click();
   await expect(page).toHaveURL(/\/transacoes/);
 
   await page.getByLabel("Buscar na descrição", { exact: true }).fill("SUPERMERCADO BOM PRECO");

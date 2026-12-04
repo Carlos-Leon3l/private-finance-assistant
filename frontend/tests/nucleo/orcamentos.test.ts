@@ -110,8 +110,8 @@ describe("endpoints de metas", () => {
 });
 
 describe("invalidacao de metas", () => {
-  it("salvar e remover meta invalidam so orcamentos", () => {
-    expect(chavesInvalidadas("definir_orcamento")).toEqual([["orcamentos"]]);
-    expect(chavesInvalidadas("remover_orcamento")).toEqual([["orcamentos"]]);
+  it("salvar e remover meta invalidam orcamentos e analise", () => {
+    expect(chavesInvalidadas("definir_orcamento")).toEqual([["orcamentos"], ["analise"]]);
+    expect(chavesInvalidadas("remover_orcamento")).toEqual([["orcamentos"], ["analise"]]);
   });
 });

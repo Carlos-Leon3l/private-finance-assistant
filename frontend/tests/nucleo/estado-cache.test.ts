@@ -37,7 +37,7 @@ describe("chaves de cache", () => {
 describe("evento fila_concluida", () => {
   it("invalida transacoes, resumo, meses, tarefas e saude", () => {
     expect(new Set(INVALIDACOES.fila_concluida)).toEqual(
-      new Set(["transacoes", "resumo", "meses", "tarefas", "saude"]),
+      new Set(["transacoes", "resumo", "analise", "meses", "tarefas", "saude"]),
     );
   });
 
@@ -55,14 +55,22 @@ describe("regras de invalidacao", () => {
 
   it("corrigir transacao invalida resumo, meses e transacoes", () => {
     expect(conjunto("corrigir_transacao")).toEqual(
-      new Set(["resumo", "meses", "transacoes", "regras"]),
+      new Set(["resumo", "analise", "meses", "transacoes", "regras"]),
     );
     expect(chavesInvalidadas("corrigir_transacao")).toContainEqual(["resumo"]);
   });
 
   it("importar e desfazer invalidam resumo, meses, transacoes, importacoes, tarefas e contas", () => {
     for (const m of ["importar", "desfazer_importacao"] as const) {
-      for (const raiz of ["resumo", "meses", "transacoes", "importacoes", "tarefas", "contas"]) {
+      for (const raiz of [
+        "resumo",
+        "analise",
+        "meses",
+        "transacoes",
+        "importacoes",
+        "tarefas",
+        "contas",
+      ]) {
         expect(conjunto(m).has(raiz as never), `${m} -> ${raiz}`).toBe(true);
       }
     }
@@ -77,15 +85,30 @@ describe("regras de invalidacao", () => {
     ];
     for (const mutacao of m) {
       expect(conjunto(mutacao)).toEqual(
-        new Set(["categorias", "regras", "resumo", "meses", "transacoes"]),
+        new Set(["categorias", "regras", "resumo", "analise", "meses", "transacoes"]),
       );
     }
   });
 
   it("excluir categoria tambem invalida orcamentos (CASCADE das metas)", () => {
     expect(conjunto("excluir_categoria")).toEqual(
-      new Set(["categorias", "regras", "resumo", "meses", "transacoes", "orcamentos"]),
+      new Set(["categorias", "regras", "resumo", "analise", "meses", "transacoes", "orcamentos"]),
     );
+  });
+
+  it("metas invalidam orcamentos e analise (metas/insights do Painel)", () => {
+    for (const m of ["definir_orcamento", "remover_orcamento"] as const) {
+      expect(conjunto(m)).toEqual(new Set(["orcamentos", "analise"]));
+    }
+    expect(chaves.analise("2026-01-01", "2026-03-31")).toEqual([
+      "analise",
+      "2026-01-01",
+      "2026-03-31",
+    ]);
+  });
+
+  it("reprocessar invalida analise", () => {
+    expect(conjunto("reprocessar").has("analise")).toBe(true);
   });
 
   it("toda raiz invalidada existe e cada chave e um prefixo de 1 elemento", () => {

@@ -101,8 +101,12 @@ export function BotaoCalendario({
       return;
     }
     setAberto(false);
-    gatilho.current?.focus();
+    // Primeiro avisa quem usa (a tela pode trocar de estado); so devolve o foco se o botao
+    // ainda estiver na pagina.
     onAplicar(novoDe, novoAte);
+    if (gatilho.current?.isConnected === true) {
+      gatilho.current.focus();
+    }
   };
 
   const aoTeclar = (evento: KeyboardEvent<HTMLElement>) => {

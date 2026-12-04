@@ -26,6 +26,12 @@ type Consulta<O extends keyof operations> = NonNullable<operations[O]["parameter
 export type Saude = RespostaJson<"saude_api_v1_saude_get", 200>;
 export type Mes = Esquemas["MesDto"];
 export type Resumo = RespostaJson<"resumo_api_v1_resumo_get", 200>;
+export type Analise = RespostaJson<"analise_api_v1_analise_get", 200>;
+export type MesAnalise = Esquemas["MesAnaliseDto"];
+export type CelulaAnalise = Esquemas["CelulaAnaliseDto"];
+export type InsightApi = Esquemas["InsightDto"];
+export type ItemGasto = Esquemas["ItemGastoDto"];
+export type OrcamentoAnalise = Esquemas["OrcamentoAnaliseDto"];
 export type Transacao = Esquemas["TransacaoDto"];
 export type PaginaTransacoes = RespostaJson<"listar_transacoes_api_v1_transacoes_get", 200>;
 export type Correcao = RespostaJson<"corrigir_api_v1_transacoes__transacao_id__patch", 200>;
@@ -98,6 +104,8 @@ export interface Endpoints {
   saude(o?: OpcoesEndpoint): Promise<Saude>;
   meses(o?: OpcoesEndpoint): Promise<Mes[]>;
   resumo(mes: string, o?: OpcoesEndpoint): Promise<Resumo>;
+  /** Cubo mes x categoria do periodo `de`..`ate` (AAAA-MM-DD, inclusivos). */
+  analise(de: string, ate: string, o?: OpcoesEndpoint): Promise<Analise>;
   transacoes(consulta?: ConsultaTransacoes, o?: OpcoesEndpoint): Promise<PaginaTransacoes>;
   corrigirTransacao(
     transacaoId: number,
@@ -136,6 +144,7 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
     saude: (o) => cliente.get("/saude", opcoes(o)),
     meses: (o) => cliente.get("/meses", opcoes(o)),
     resumo: (mes, o) => cliente.get(`/resumo${montarConsulta({ mes })}`, opcoes(o)),
+    analise: (de, ate, o) => cliente.get(`/analise${montarConsulta({ de, ate })}`, opcoes(o)),
     transacoes: (consulta = {}, o) =>
       cliente.get(`/transacoes${montarConsulta({ ...consulta })}`, opcoes(o)),
     corrigirTransacao: (transacaoId, entrada, o) =>

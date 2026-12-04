@@ -41,7 +41,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  width: min(92vw, 22rem);
+  /* Nunca passa da largura da janela (360 px): 100vw menos as margens de 1rem de cada lado. */
+  width: min(22rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
   padding: var(--espaco-4);
   border: var(--borda-fina) solid var(--cor-borda);
   border-radius: var(--raio-3);
@@ -124,5 +126,20 @@
 @media (prefers-reduced-motion: reduce) {
   .gatilho {
     transition: none;
+  }
+}
+
+/*
+ * Janela estreita: o popover deixa de ancorar no botao (que fica na ponta direita) e ancora
+ * no ancestral posicionado mais proximo (a faixa de controles), assim nao estoura a esquerda.
+ */
+@media (max-width: 30rem) {
+  .raiz {
+    position: static;
+  }
+
+  .popover {
+    right: 0;
+    left: auto;
   }
 }

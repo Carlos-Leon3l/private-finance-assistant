@@ -20,6 +20,8 @@ export interface ItemBarra {
   readonly detalhe?: string;
   /** Selo curto ao lado do nome, ex.: "revisar". */
   readonly selo?: string;
+  /** Linha so de leitura (nao vira botao) mesmo com `onAlternar`, ex.: "Sem categoria". */
+  readonly somenteLeitura?: boolean;
 }
 
 export interface PropsBarrasHorizontais {
@@ -184,7 +186,7 @@ export function BarrasHorizontais({
             </>
           );
 
-          if (!interativo) {
+          if (!interativo || item.somenteLeitura === true) {
             return (
               <li key={item.chave} className={estilos.linhaRanking}>
                 {interior}

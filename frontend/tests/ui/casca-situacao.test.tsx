@@ -26,7 +26,11 @@ type Rota = () => Response | Promise<Response>;
 
 /** Fetch falso: a primeira rota cujo trecho esta na URL responde; o resto devolve []. */
 function fetchComRotas(rotas: Record<string, Rota>): typeof fetch {
-  const todas: Record<string, Rota> = { "/resumo": RESUMO_VAZIO, ...rotas };
+  const todas: Record<string, Rota> = {
+    "/resumo": RESUMO_VAZIO,
+    "/analise": ANALISE_VAZIA,
+    ...rotas,
+  };
   return async (entrada) => {
     const url = typeof entrada === "string" ? entrada : entrada.toString();
     for (const [trecho, responder] of Object.entries(todas)) {
@@ -54,6 +58,25 @@ function resumo(quantidade: number): Response {
   });
 }
 const RESUMO_VAZIO: Rota = () => resumo(0);
+// Idem para o /analise (cubo do painel): formato valido, sem lancamentos.
+const ANALISE_VAZIA: Rota = () =>
+  json({
+    de: "2026-11-01",
+    ate: "2026-11-30",
+    meses: [],
+    categorias: [],
+    celulas: [],
+    sem_categoria: { quantidade: 0, entradas: 0, saidas: 0 },
+    totais: {
+      entradas: 0,
+      saidas: 0,
+      saldo: 0,
+      investido: { aplicado: 0, resgatado: 0, liquido: 0 },
+    },
+    comparativo: null,
+    orcamentos: [],
+    insights: [],
+  });
 const SAUDE_OK: Rota = () => json({ banco: "ok", ia: "online", tarefas_pendentes: 0 });
 const MESES: Rota = () =>
   json([

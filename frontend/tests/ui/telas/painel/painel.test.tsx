@@ -1,5 +1,7 @@
 /**
- * Tela Painel (RF-03) com API simulada (MSW). Todos os valores sao FALSOS, inventados.
+ * Painel interativo (RF-05) com API simulada (MSW). Todos os valores sao FALSOS, inventados.
+ * O servidor falso monta o cubo de `/analise`; o que o teste confere e que a tela SELECIONA
+ * esses numeros (nunca soma) e que clicar em filtros nao faz requisicao nova.
  */
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -7,12 +9,15 @@ import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  type Analise,
   type ArmazenamentoTema,
+  type Categoria,
   CHAVE_TEMA,
   criarCliente,
   type Mes,
   type Resumo,
 } from "../../../../src/nucleo";
+import { indiceMes, lerMes, mesDoIndice } from "../../../../src/nucleo/dominio/meses";
 import { App } from "../../../../src/ui/app/App";
 import { violacoesAxe } from "../../axe";
 
@@ -47,23 +52,135 @@ const MESES: Mes[] = [
   mesFalso("2024-03", { primeira_data: "2024-03-15", ultima_data: "2024-03-31" }),
 ];
 
-function resumoFalso(mes: string, extra: Partial<Resumo> = {}): Resumo {
-  const m = MESES.find((x) => x.mes === mes) ?? mesFalso(mes);
+const POR_MES = new Map(MESES.map((m) => [m.mes, m]));
+const MERCADO_POR_MES: Record<string, number> = {
+  "2026-11": 128_490,
+  "2026-10": 90_000,
+  "2026-07": 70_000,
+  "2024-03": 40_000,
+};
+
+function categoria(id: number, nome: string, tipo: Categoria["tipo"] = "saida"): Categoria {
+  return { id, nome, tipo, ativa: true, padrao: false, protegida: false, investimento: false };
+}
+const CATEGORIAS: Categoria[] = [
+  categoria(7, "Mercado"),
+  categoria(4, "Restaurantes"),
+  categoria(3, "Moradia"),
+];
+
+function mesesDo(de: string, ate: string): string[] {
+  const a = lerMes(de.slice(0, 7));
+  const b = lerMes(ate.slice(0, 7));
+  if (a === null || b === null) {
+    return [];
+  }
+  const saida: string[] = [];
+  for (let i = indiceMes(a); i <= indiceMes(b); i++) {
+    saida.push(mesDoIndice(i));
+  }
+  return saida;
+}
+
+interface OpcoesCubo {
+  readonly vazio?: boolean;
+}
+
+/** Cubo falso: totais de um unico mes = a linha do mes; varios meses = numeros "esquisitos". */
+function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise {
+  const lista = mesesDo(de, ate);
+  const meses = lista.map((mes) => {
+    const d = opcoes.vazio === true ? undefined : POR_MES.get(mes);
+    return d === undefined
+      ? {
+          mes,
+          entradas: 0,
+          saidas: 0,
+          saldo: 0,
+          neutras: 0,
+          investido_liquido: 0,
+          quantidade: 0,
+          parcial: false,
+          sem_extrato: true,
+        }
+      : {
+          mes,
+          entradas: d.entradas,
+          saidas: d.saidas,
+          saldo: d.saldo_mes,
+          neutras: 0,
+          investido_liquido: 12_345,
+          quantidade: d.quantidade,
+          parcial: mes === "2026-11" || mes === "2024-03",
+          sem_extrato: false,
+        };
+  });
+  const comDados = meses.filter((m) => !m.sem_extrato);
+  const celulas = comDados.flatMap((m) => [
+    {
+      mes: m.mes,
+      categoria_id: 7,
+      tipo: "saida" as const,
+      total_centavos: MERCADO_POR_MES[m.mes] ?? 1,
+      quantidade: 5,
+    },
+    {
+      mes: m.mes,
+      categoria_id: 4,
+      tipo: "saida" as const,
+      total_centavos: 30_000,
+      quantidade: 2,
+    },
+    ...(m.mes === "2026-11"
+      ? [
+          {
+            mes: m.mes,
+            categoria_id: null,
+            tipo: "saida" as const,
+            total_centavos: 54_950,
+            quantidade: 4,
+          },
+        ]
+      : []),
+  ]);
+  const unico = meses.length === 1 ? meses[0] : undefined;
+  const mercado = unico === undefined ? 777_001 : (MERCADO_POR_MES[unico.mes] ?? 1);
+  const temNovembro = lista.includes("2026-11") && opcoes.vazio !== true;
+  const totais =
+    unico === undefined
+      ? {
+          entradas: 9_999_001,
+          saidas: 8_888_002,
+          saldo: 1_111_003,
+          investido: { aplicado: 200_005, resgatado: 100_007, liquido: 100_009 },
+        }
+      : {
+          entradas: unico.entradas,
+          saidas: unico.saidas,
+          saldo: unico.saldo,
+          investido: { aplicado: 0, resgatado: 0, liquido: 0 },
+        };
+  const primeiro = comDados[0]?.mes ?? lista[0] ?? "2026-11";
   return {
-    mes,
-    entradas: m.entradas,
-    saidas: m.saidas,
-    saldo_mes: m.saldo_mes,
-    no_vermelho: m.no_vermelho,
-    neutras: 0,
-    por_categoria: [
+    de,
+    ate,
+    meses,
+    categorias: [
       {
         categoria_id: 7,
         nome: "Mercado",
         tipo: "saida",
-        total_centavos: 128_490,
+        total_centavos: mercado,
         percentual: "32.25",
         quantidade: 9,
+      },
+      {
+        categoria_id: 4,
+        nome: "Restaurantes",
+        tipo: "saida",
+        total_centavos: 30_000,
+        percentual: "12.00",
+        quantidade: 3,
       },
       {
         categoria_id: 3,
@@ -73,15 +190,95 @@ function resumoFalso(mes: string, extra: Partial<Resumo> = {}): Resumo {
         percentual: "53.96",
         quantidade: 1,
       },
+    ],
+    celulas,
+    sem_categoria: {
+      quantidade: temNovembro ? 4 : 0,
+      entradas: 0,
+      saidas: temNovembro ? 54_950 : 0,
+    },
+    totais,
+    comparativo:
+      opcoes.vazio === true
+        ? null
+        : {
+            de,
+            ate,
+            entradas: Math.floor(totais.entradas / 2),
+            saidas: Math.floor(totais.saidas / 2),
+            saldo: Math.floor(totais.saldo / 2),
+            investido: { aplicado: 0, resgatado: 0, liquido: 0 },
+          },
+    orcamentos: [
       {
-        categoria_id: 1,
-        nome: "Salário",
-        tipo: "entrada",
-        total_centavos: 321_000,
-        percentual: "100.00",
-        quantidade: 1,
+        categoria_id: 7,
+        limite_periodo: 120_000,
+        gasto: mercado,
+        percentual: "107.08",
+        situacao: "estourou",
+      },
+      {
+        categoria_id: 4,
+        limite_periodo: 40_000,
+        gasto: 34_000,
+        percentual: "85.00",
+        situacao: "atencao",
       },
     ],
+    insights: [
+      {
+        tipo: "meta_estourada",
+        categoria_id: 7,
+        valor_centavos: mercado,
+        referencia_centavos: 120_000,
+        variacao: "107.08",
+      },
+      {
+        tipo: "categoria_acima_media",
+        categoria_id: 4,
+        valor_centavos: 60_000,
+        referencia_centavos: 30_000,
+        variacao: "100.00",
+      },
+      {
+        tipo: "recorrente",
+        categoria_id: 7,
+        descricao: "Streaming de vídeo",
+        valor_centavos: 3_990,
+      },
+      {
+        tipo: "maiores_gastos",
+        itens: [
+          {
+            transacao_id: 1,
+            data: `${primeiro}-05`,
+            descricao: "Aluguel do apartamento",
+            categoria_id: 3,
+            valor_centavos: 180_000,
+          },
+          {
+            transacao_id: 2,
+            data: `${primeiro}-09`,
+            descricao: "Supermercado do bairro",
+            categoria_id: 7,
+            valor_centavos: 30_000,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function resumoFalso(mes: string, extra: Partial<Resumo> = {}): Resumo {
+  const m = POR_MES.get(mes) ?? mesFalso(mes);
+  return {
+    mes,
+    entradas: m.entradas,
+    saidas: m.saidas,
+    saldo_mes: m.saldo_mes,
+    no_vermelho: m.no_vermelho,
+    neutras: 0,
+    por_categoria: [],
     sem_categoria: { quantidade: 4, entradas: 0, saidas: 54_950 },
     possiveis_duplicatas: 2,
     saldos_informados: [],
@@ -92,21 +289,39 @@ function resumoFalso(mes: string, extra: Partial<Resumo> = {}): Resumo {
 // ------------------------------------------------------------ MSW
 
 const servidor = setupServer();
-const pedidosResumo: string[] = [];
+const pedidosAnalise: Array<{ de: string; ate: string }> = [];
 
-function api(opcoes: { meses?: () => Response; resumo?: (mes: string) => Response } = {}) {
+interface OpcoesApi {
+  meses?: () => Response;
+  analise?: (de: string, ate: string) => Response;
+  cubo?: OpcoesCubo;
+}
+
+function api(opcoes: OpcoesApi = {}) {
   servidor.use(
     http.get("*/api/v1/saude", () =>
       HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
     ),
     http.get("*/api/v1/meses", () => (opcoes.meses ? opcoes.meses() : HttpResponse.json(MESES))),
-    http.get("*/api/v1/resumo", ({ request }) => {
-      const mes = new URL(request.url).searchParams.get("mes") ?? "";
-      pedidosResumo.push(mes);
-      return opcoes.resumo ? opcoes.resumo(mes) : HttpResponse.json(resumoFalso(mes));
+    http.get("*/api/v1/resumo", ({ request }) =>
+      HttpResponse.json(resumoFalso(new URL(request.url).searchParams.get("mes") ?? "")),
+    ),
+    http.get("*/api/v1/analise", ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      const de = q.get("de") ?? "";
+      const ate = q.get("ate") ?? "";
+      pedidosAnalise.push({ de, ate });
+      return opcoes.analise
+        ? opcoes.analise(de, ate)
+        : HttpResponse.json(analiseFalsa(de, ate, opcoes.cubo));
     }),
-    // Fallbacks para navegacao entre rotas nos testes de atalhos/CTA:
-    http.get("*/api/v1/categorias", () => HttpResponse.json([])),
+    http.get("*/api/v1/categorias", () => HttpResponse.json(CATEGORIAS)),
+    http.get("*/api/v1/orcamentos", () =>
+      HttpResponse.json([
+        { categoria_id: 7, limite_centavos: 120_000 },
+        { categoria_id: 4, limite_centavos: 40_000 },
+      ]),
+    ),
     http.get("*/api/v1/transacoes", () =>
       HttpResponse.json({ itens: [], total: 0, pagina: 1, por_pagina: 50 }),
     ),
@@ -126,7 +341,7 @@ const falhaServidor = () =>
 beforeAll(() => servidor.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   servidor.resetHandlers();
-  pedidosResumo.length = 0;
+  pedidosAnalise.length = 0;
   vi.useRealTimers();
   delete document.documentElement.dataset.tema;
   window.history.pushState({}, "", "/");
@@ -161,228 +376,393 @@ function abrir(caminho = "/", tema?: string) {
   );
 }
 
-const totais = () => screen.findByRole("region", { name: "Totais do mês" });
+const cartoes = () => screen.findByRole("region", { name: "Totais do período" });
 
-async function esperarTotais() {
-  const regiao = await totais();
+async function esperarCartoes() {
+  const regiao = await cartoes();
   await waitFor(() => expect(regiao.getAttribute("aria-busy")).toBe("false"));
   return regiao;
 }
 
+const parametrosDaUrl = () => new URLSearchParams(window.location.search);
+const figuraEvolucao = () => screen.findByRole("figure", { name: /por mês$/ });
+const figuraCategorias = () => screen.findByRole("figure", { name: "Gastos por categoria" });
+
+/** Espera as consultas terminarem e devolve quantos pedidos de /analise houve. */
+async function pedidosEstabilizados() {
+  await esperarCartoes();
+  await figuraCategorias();
+  await new Promise((r) => setTimeout(r, 30));
+  return pedidosAnalise.length;
+}
+
 // ------------------------------------------------------------ testes
 
-describe("painel (RF-03)", () => {
-  it("abre no mes mais recente COM movimento, com os valores do /resumo", async () => {
+describe("painel interativo: periodo em mes", () => {
+  it("abre no mes mais recente; cartoes = linha do mes do payload; 2 pedidos de /analise", async () => {
     api();
     abrir();
     await screen.findByRole("heading", { level: 1, name: "Painel" });
-    const regiao = await esperarTotais();
-    // Set: a casca tambem consulta o mes mais recente (contador "para revisar").
-    expect(new Set(pedidosResumo)).toEqual(new Set(["2026-11"]));
+    const regiao = await esperarCartoes();
     expect(screen.getByText("Novembro de 2026", { selector: "p" })).toBeTruthy();
-    // Valores identicos aos do /resumo, formatados pelo nucleo.
-    expect(within(regiao).getByText("-R$ 774,40")).toBeTruthy();
     expect(within(regiao).getByText("R$ 3.210,00")).toBeTruthy();
+    expect(within(regiao).getByText("-R$ 774,40")).toBeTruthy();
     expect(within(regiao).getByText("R$ 3.984,40")).toBeTruthy();
     expect(within(regiao).getByText("No vermelho")).toBeTruthy();
+    // Sem aplicacoes/resgates no periodo: 4o cartao "nao se aplica".
+    expect(within(regiao).getByText("Sem aplicações ou resgates no período")).toBeTruthy();
+    // O mes (cartoes, metas, insights) + a janela de 12 meses (evolucao).
+    await figuraCategorias();
+    expect(new Set(pedidosAnalise.map((p) => `${p.de}..${p.ate}`))).toEqual(
+      new Set(["2026-11-01..2026-11-30", "2025-12-01..2026-11-30"]),
+    );
   });
 
-  it("seletor lista so meses com movimento, mais recente primeiro, inclusive antigos", async () => {
+  it("variacao vs periodo anterior (do comparativo) com texto, nao so cor", async () => {
+    api();
+    abrir("/?mes=2026-10");
+    const regiao = await esperarCartoes();
+    // Entradas: 500.000 contra 250.000 do comparativo = +100%.
+    expect(within(regiao).getAllByText("100%").length).toBeGreaterThan(0);
+    expect(within(regiao).getAllByText("vs período anterior").length).toBeGreaterThan(0);
+    expect(within(regiao).getAllByText(/Subiu:/).length).toBeGreaterThan(0);
+  });
+
+  it("seletor lista so meses com movimento; trocar o mes atualiza a URL", async () => {
     api();
     abrir();
     const seletor = await screen.findByRole("combobox", { name: "Mês" });
-    const opcoes = within(seletor).getAllByRole("option");
-    expect(opcoes.map((o) => o.getAttribute("value"))).toEqual([
-      "2026-11",
-      "2026-10",
-      "2026-07",
-      "2024-03",
-    ]);
-    expect(opcoes.map((o) => o.textContent)).toContain("Março de 2024");
-    expect((seletor as HTMLSelectElement).value).toBe("2026-11");
+    expect(
+      within(seletor)
+        .getAllByRole("option")
+        .map((o) => o.getAttribute("value")),
+    ).toEqual(["2026-11", "2026-10", "2026-07", "2024-03"]);
+    await esperarCartoes();
+    fireEvent.change(seletor, { target: { value: "2026-07" } });
+    await screen.findByText("Julho de 2026", { selector: "p" });
+    expect(parametrosDaUrl().get("mes")).toBe("2026-07");
+    await waitFor(() => expect(pedidosAnalise.map((p) => p.de)).toContain("2026-07-01"));
   });
 
-  it("mes corrente parcial: selo 'mes em andamento', periodo real e fim do historico", async () => {
+  it("mes corrente parcial: selo 'mes em andamento' e periodo real", async () => {
     api();
     abrir();
     const selos = await screen.findByRole("list", { name: "Situação do mês" });
     expect(within(selos).getByText("Mês em andamento")).toBeTruthy();
     expect(within(selos).getByText("Fim do histórico importado")).toBeTruthy();
-    expect(within(selos).queryByText("Início do histórico importado")).toBeNull();
     expect(screen.getByText("Mês parcial: movimentos de 01/11 a 14/11.")).toBeTruthy();
   });
 
-  it("?mes= escolhe um mes antigo: inicio do historico, sem 'em andamento'", async () => {
-    api();
-    abrir("/?mes=2024-03");
-    await screen.findByText("Março de 2024", { selector: "p" });
-    await esperarTotais();
-    expect(pedidosResumo).toContain("2024-03");
-    const selos = screen.getByRole("list", { name: "Situação do mês" });
-    expect(within(selos).getByText("Início do histórico importado")).toBeTruthy();
-    expect(within(selos).queryByText("Mês em andamento")).toBeNull();
-    expect(screen.getByText("Mês parcial: movimentos de 15/03 a 31/03.")).toBeTruthy();
-  });
-
-  it("mes do meio, inteiro e fora do mes corrente: sem selos", async () => {
-    api();
-    abrir("/?mes=2026-10");
-    await screen.findByText("Outubro de 2026", { selector: "p" });
-    expect(screen.queryByRole("list", { name: "Situação do mês" })).toBeNull();
-    expect(screen.queryByText(/Mês parcial/)).toBeNull();
-  });
-
-  it.each([
-    ["2026-13", "não é válido"],
-    ["2025-01", "Não há movimentos"],
-    ["lixo", "não é válido"],
-  ])("?mes=%s cai no padrao sem quebrar", async (pedido, trecho) => {
-    api();
-    abrir(`/?mes=${pedido}`);
-    await screen.findByText("Novembro de 2026", { selector: "p" });
-    expect(screen.getByText(new RegExp(trecho))).toBeTruthy();
-    await esperarTotais();
-    // Set: a casca tambem consulta o mes mais recente (contador "para revisar").
-    expect(new Set(pedidosResumo)).toEqual(new Set(["2026-11"]));
-  });
-
-  it("trocar o mes no seletor atualiza a URL e busca o /resumo do mes", async () => {
+  it("evolucao: lacunas explicitas 'sem extrato' (nunca zero) e mes em andamento", async () => {
     api();
     abrir();
-    const seletor = await screen.findByRole("combobox", { name: "Mês" });
-    await esperarTotais();
-    fireEvent.change(seletor, { target: { value: "2026-07" } });
-    await screen.findByText("Julho de 2026", { selector: "p" });
-    expect(new URLSearchParams(window.location.search).get("mes")).toBe("2026-07");
-    await waitFor(() => expect(pedidosResumo).toContain("2026-07"));
-  });
-
-  it("gastos por categoria: barras ordenadas e tabela equivalente", async () => {
-    api();
-    abrir();
-    const figura = await screen.findByRole("figure", { name: "Gastos por categoria" });
-    const itens = within(within(figura).getByRole("list")).getAllByRole("listitem");
-    expect(itens.map((i) => i.textContent?.split("R$")[0])).toEqual([
-      "Moradia",
-      "Mercado",
-      "Sem categoria",
-    ]);
-    const tabela = within(figura).getByRole("table");
-    expect(within(tabela).getByRole("rowheader", { name: "Moradia" })).toBeTruthy();
-    expect(within(tabela).getByText("R$ 2.150,00")).toBeTruthy();
-  });
-
-  it("evolucao: lacunas explicitas 'sem extrato', nunca zero", async () => {
-    api();
-    abrir();
-    const figura = await screen.findByRole("figure", { name: "Entradas e saídas por mês" });
-    expect(within(figura).getByText(/9 meses sem extrato importado/)).toBeTruthy();
+    const figura = await figuraEvolucao();
+    await waitFor(() =>
+      expect(within(figura).getByText(/meses sem extrato importado/)).toBeTruthy(),
+    );
     const linhas = within(within(figura).getByRole("table")).getAllByRole("row").slice(1);
-    // Janela de 12 meses ate nov/26 (dez/25 a nov/26); mar/24 fica fora, mas como ha
-    // historico antes, dez/25 a jun/26 tambem sao lacunas reais.
     expect(linhas).toHaveLength(12);
     const porMes = Object.fromEntries(
       linhas.map((l) => [l.querySelector("th")?.textContent ?? "", l.textContent ?? ""]),
     );
-    expect(porMes["dezembro de 2025"]).toContain("Sem extrato");
     expect(porMes["agosto de 2026"]).toContain("Sem extrato");
-    expect(porMes["setembro de 2026"]).toContain("Sem extrato");
     expect(porMes["agosto de 2026"]).not.toContain("R$ 0,00");
     expect(porMes["novembro de 2026 (em andamento)"]).toContain("R$ 3.210,00");
-    // Valores da evolucao = os de /meses.
     expect(porMes["outubro de 2026"]).toContain("R$ 5.000,00");
   });
 
-  it("evolucao de um mes so", async () => {
-    api({ meses: () => HttpResponse.json([mesFalso("2025-05")]) });
+  it("clicar num mes da evolucao abre aquele mes (troca ?mes)", async () => {
+    api();
     abrir();
-    const figura = await screen.findByRole("figure", { name: "Entradas e saídas por mês" });
-    expect(within(figura).getByText("Só maio de 2025 importado até aqui.")).toBeTruthy();
-    const selos = screen.getByRole("list", { name: "Situação do mês" });
-    expect(within(selos).getByText("Início do histórico importado")).toBeTruthy();
-    expect(within(selos).getByText("Fim do histórico importado")).toBeTruthy();
+    const figura = await figuraEvolucao();
+    await esperarCartoes();
+    fireEvent.click(within(figura).getByRole("button", { name: /^outubro de 2026/ }));
+    await screen.findByText("Outubro de 2026", { selector: "p" });
+    expect(parametrosDaUrl().get("mes")).toBe("2026-10");
+    expect(
+      screen.getAllByRole("status").some((st) => st.textContent === "Mostrando outubro de 2026"),
+    ).toBe(true);
+  });
+});
+
+describe("painel interativo: filtro cruzado sem requisicao", () => {
+  it("clicar numa categoria: Saidas = total da categoria, demais 'nao se aplica', chip e anuncio", async () => {
+    api();
+    abrir();
+    const total = await pedidosEstabilizados();
+    const figura = await figuraCategorias();
+    fireEvent.click(within(figura).getByRole("button", { name: /^Mercado: R\$/ }));
+
+    const regiao = await esperarCartoes();
+    expect(parametrosDaUrl().get("categoria")).toBe("7");
+    expect(within(regiao).getByText("Saídas · Mercado")).toBeTruthy();
+    // Total da categoria no mes = campo do payload (nada somado).
+    expect(within(regiao).getByText("R$ 1.284,90")).toBeTruthy();
+    expect(within(regiao).getAllByText("Não se aplica ao filtro de categoria")).toHaveLength(3);
+    const chips = screen.getByRole("group", { name: "Filtros ativos" });
+    expect(within(chips).getByText("Mercado")).toBeTruthy();
+    expect(
+      screen.getAllByRole("status").some((s) => s.textContent === "Filtrando por Mercado"),
+    ).toBe(true);
+    // A evolucao vira a serie da categoria.
+    expect(await screen.findByRole("figure", { name: "Mercado por mês" })).toBeTruthy();
+    // Meta e linha de meta mensal (de /orcamentos).
+    await waitFor(() => expect(document.body.textContent).toContain("meta R$ 1,2 mil/mês"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(pedidosAnalise).toHaveLength(total);
+
+    // De novo no mesmo item desfaz.
+    fireEvent.click(within(figura).getByRole("button", { name: /^Mercado: R\$/ }));
+    await waitFor(() => expect(parametrosDaUrl().get("categoria")).toBeNull());
+    expect(pedidosAnalise).toHaveLength(total);
+  });
+
+  it("clicar numa meta tambem filtra; as outras metas esmaecem", async () => {
+    api();
+    abrir();
+    await pedidosEstabilizados();
+    const metas = await screen.findByRole("region", { name: "Metas do período" });
+    const mercado = within(metas).getByRole("button", { name: /^Mercado: 107,1% da meta/ });
+    expect(mercado.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(mercado);
+    await waitFor(() => expect(parametrosDaUrl().get("categoria")).toBe("7"));
+    expect(
+      within(metas)
+        .getByRole("button", { name: /^Mercado: 107,1% da meta/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      within(metas).getByRole("button", { name: /^Restaurantes: 85% da meta/ }).className,
+    ).toContain("esmaecido");
+  });
+
+  it("Limpar filtros e remover chip", async () => {
+    api();
+    abrir("/?mes=2026-10&categoria=7");
+    await esperarCartoes();
+    const chips = await screen.findByRole("group", { name: "Filtros ativos" });
+    fireEvent.click(within(chips).getByRole("button", { name: /Limpar filtros/ }));
+    await waitFor(() => expect(parametrosDaUrl().get("categoria")).toBeNull());
+    expect(screen.queryByRole("group", { name: "Filtros ativos" })).toBeNull();
+    expect(screen.getAllByRole("status").some((s) => s.textContent === "Filtros removidos")).toBe(
+      true,
+    );
+  });
+
+  it("'Sem categoria' nao vira botao de filtro", async () => {
+    api();
+    abrir();
+    const figura = await figuraCategorias();
+    expect(within(figura).queryByRole("button", { name: /^Sem categoria/ })).toBeNull();
+    expect(within(figura).getAllByText("Sem categoria").length).toBeGreaterThan(0);
+  });
+});
+
+describe("painel interativo: intervalo (calendario)", () => {
+  it("?de&ate: 1 pedido, cabecalho com datas, meses e 'Voltar ao mes'", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14");
+    const regiao = await esperarCartoes();
+    expect(screen.getByText("1 jul 2026 – 14 nov 2026")).toBeTruthy();
+    expect(await screen.findByText("5 meses")).toBeTruthy();
+    // Totais do payload (nada somado a partir das linhas).
+    expect(within(regiao).getByText("R$ 99.990,01")).toBeTruthy();
+    expect(within(regiao).getByText("R$ 88.880,02")).toBeTruthy();
+    expect(within(regiao).getByText("R$ 11.110,03")).toBeTruthy();
+    expect(within(regiao).getByText("R$ 1.000,09")).toBeTruthy();
+    expect(within(regiao).getByText(/Aplicado R\$ 2 mil · Resgatado R\$ 1 mil/)).toBeTruthy();
+    await figuraCategorias();
+    expect(pedidosAnalise).toEqual([{ de: "2026-07-01", ate: "2026-11-14" }]);
+    expect(screen.getByText(/2 meses sem extrato importado neste período/)).toBeTruthy();
+  });
+
+  it("clicar num mes da evolucao alterna o foco: cartoes = linha do mes, sem requisicao", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14");
+    const total = await pedidosEstabilizados();
+    const figura = await figuraEvolucao();
+    fireEvent.click(within(figura).getByRole("button", { name: /^outubro de 2026/ }));
+    await waitFor(() => expect(parametrosDaUrl().get("foco")).toBe("2026-10"));
+    const regiao = await esperarCartoes();
+    expect(within(regiao).getByText("R$ 5.000,00")).toBeTruthy(); // entradas da linha de out/26
+    expect(within(regiao).getByText("R$ 4.200,00")).toBeTruthy(); // saidas
+    expect(within(regiao).getByText("R$ 123,45")).toBeTruthy(); // investido liquido da linha
+    expect(
+      within(screen.getByRole("group", { name: "Filtros ativos" })).getByText("outubro de 2026"),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("status").some((s) => s.textContent === "Filtrando por outubro de 2026"),
+    ).toBe(true);
+
+    // categoria + foco = celula.
+    fireEvent.click(
+      within(await figuraCategorias()).getByRole("button", { name: /^Mercado: R\$ 900,00/ }),
+    );
+    await waitFor(() => expect(parametrosDaUrl().get("categoria")).toBe("7"));
+    expect(within(await esperarCartoes()).getByText("R$ 900,00")).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("status")
+        .some((s) => s.textContent === "Filtrando por Mercado · outubro de 2026"),
+    ).toBe(true);
+    expect(screen.getByRole("link", { name: /^Ver 5 transações/ }).getAttribute("href")).toBe(
+      "/transacoes?ate=2026-10-31&categoria_id=7&de=2026-10-01",
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    expect(pedidosAnalise).toHaveLength(total);
+  });
+
+  it("'Voltar ao mes' volta ao mes do fim do periodo", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14");
+    await esperarCartoes();
+    fireEvent.click(await screen.findByRole("button", { name: "Voltar ao mês" }));
+    await screen.findByText("Novembro de 2026", { selector: "p" });
+    expect(parametrosDaUrl().get("mes")).toBe("2026-11");
+    expect(parametrosDaUrl().get("de")).toBeNull();
+  });
+
+  it("calendario: atalho 'Este ano' aplica o intervalo na URL", async () => {
+    api();
+    abrir();
+    await esperarCartoes();
+    fireEvent.click(screen.getByRole("button", { name: "Escolher período" }));
+    fireEvent.click(screen.getByRole("button", { name: "Este ano" }));
+    await waitFor(() => expect(parametrosDaUrl().get("de")).toBe("2026-01-01"));
+    expect(parametrosDaUrl().get("ate")).toBe("2026-11-14");
+    expect(parametrosDaUrl().get("mes")).toBeNull();
+    expect(await screen.findByText("1 jan 2026 – 14 nov 2026")).toBeTruthy();
+  });
+
+  it("modo intervalo sem 'Mes' selecionado: opcao 'Periodo personalizado'", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14");
+    const seletor = (await screen.findByRole("combobox", { name: "Mês" })) as HTMLSelectElement;
+    expect(seletor.value).toBe("");
+    expect(within(seletor).getByRole("option", { name: "Período personalizado" })).toBeTruthy();
+  });
+});
+
+describe("painel interativo: conteudo dos blocos", () => {
+  it("metas, insights (texto do nucleo) e maiores gastos", async () => {
+    api();
+    abrir();
+    const metas = await screen.findByRole("region", { name: "Metas do período" });
+    expect(await within(metas).findByText("107,1%")).toBeTruthy();
+    expect(within(metas).getByText("passou da meta")).toBeTruthy();
+    expect(within(metas).getByText("Limite mensal por categoria")).toBeTruthy();
+    expect(within(metas).getByRole("link", { name: "Editar metas" }).getAttribute("href")).toBe(
+      "/categorias",
+    );
+
+    const insights = await screen.findByRole("region", { name: "O que mudou" });
+    expect(
+      await within(insights).findByText("Meta de Mercado estourada: 107,1% do limite."),
+    ).toBeTruthy();
+    expect(
+      within(insights).getByText("Restaurantes está 100% acima da média dos períodos anteriores."),
+    ).toBeTruthy();
+    expect(within(insights).getByText("Streaming de vídeo se repete quase todo mês.")).toBeTruthy();
+    expect(within(insights).getByText("Aluguel do apartamento")).toBeTruthy();
+    expect(within(insights).getByText("R$ 1.800,00")).toBeTruthy();
+  });
+
+  it("categoria filtrada: insights e maiores gastos so dela", async () => {
+    api();
+    abrir("/?mes=2026-10&categoria=7");
+    const insights = await screen.findByRole("region", { name: "O que mudou" });
+    await waitFor(() => expect(within(insights).queryByText(/Restaurantes/)).toBeNull());
+    expect(within(insights).getByText("Supermercado do bairro")).toBeTruthy();
+    expect(within(insights).queryByText("Aluguel do apartamento")).toBeNull();
+  });
+
+  it("link para Transacoes com o mesmo mes e categoria", async () => {
+    api();
+    abrir("/?mes=2026-10&categoria=7");
+    await esperarCartoes();
+    const link = await screen.findByRole("link", {
+      name: /^Ver 9 transações \(mercado · outubro de 2026\)/,
+    });
+    expect(link.getAttribute("href")).toBe("/transacoes?categoria_id=7&mes=2026-10");
   });
 
   it("avisos de sem categoria e duplicatas levam a Transacoes filtradas", async () => {
     api();
     abrir();
-    await esperarTotais();
+    await esperarCartoes();
     expect(
-      screen.getByText(
-        /4 transações ainda sem categoria em novembro de 2026 — parte delas pode ainda estar com a IA/,
+      await screen.findByText(
+        /4 transações ainda sem categoria neste mês — parte delas pode ainda estar com a IA/,
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/2 possíveis duplicatas em novembro de 2026/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ver todas do mês" }).getAttribute("href")).toBe(
-      "/transacoes?mes=2026-11",
-    );
+    expect(await screen.findByText(/2 possíveis duplicatas em novembro de 2026/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Revisar pendentes" }).getAttribute("href")).toBe(
       "/transacoes?estado=pendente_revisao&mes=2026-11",
     );
     expect(
       screen.getByRole("link", { name: "Revisar possíveis duplicatas" }).getAttribute("href"),
     ).toBe("/transacoes?duplicatas=1&mes=2026-11");
-    fireEvent.click(screen.getByRole("link", { name: "Revisar pendentes" }));
-    await screen.findByRole("heading", { level: 1, name: "Transações" });
-    expect(window.location.search).toBe("?estado=pendente_revisao&mes=2026-11");
+  });
+});
+
+describe("painel interativo: parametros invalidos caem no padrao com aviso", () => {
+  it.each([
+    ["/?mes=2026-13", "não é válido", "Novembro de 2026"],
+    ["/?mes=2025-01", "Não há movimentos", "Novembro de 2026"],
+    [
+      "/?de=2026-11-10&ate=2026-11-01",
+      "período pedido no endereço não é válido",
+      "Novembro de 2026",
+    ],
+    [
+      "/?de=2020-01-01&ate=2020-02-01",
+      "período pedido no endereço não é válido",
+      "Novembro de 2026",
+    ],
+    ["/?de=2026-11-01", "período pedido no endereço não é válido", "Novembro de 2026"],
+  ])("%s", async (caminho, trecho, mes) => {
+    api();
+    abrir(caminho);
+    await screen.findByText(mes, { selector: "p" });
+    expect(screen.getByText(new RegExp(trecho))).toBeTruthy();
+    await esperarCartoes();
   });
 
-  it("sem pendencias: sem avisos", async () => {
-    api({
-      resumo: (mes) =>
-        HttpResponse.json(
-          resumoFalso(mes, {
-            possiveis_duplicatas: 0,
-            sem_categoria: { quantidade: 0, entradas: 0, saidas: 0 },
-          }),
-        ),
-    });
-    abrir();
-    await esperarTotais();
-    expect(screen.queryByRole("link", { name: "Revisar pendentes" })).toBeNull();
-    expect(screen.queryByText(/duplicata/)).toBeNull();
+  it("?categoria inexistente e ?foco fora do periodo sao ignorados com aviso", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14&categoria=999&foco=2026-01");
+    await esperarCartoes();
+    expect(await screen.findByText(/A categoria pedida no endereço não existe/)).toBeTruthy();
+    expect(screen.getByText(/O mês pedido no endereço está fora do período/)).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Filtros ativos" })).toBeNull();
+    expect(within(await esperarCartoes()).getByText("R$ 99.990,01")).toBeTruthy();
   });
 
-  it("mes so com neutras: cartoes zerados + nota", async () => {
-    api({
-      resumo: (mes) =>
-        HttpResponse.json({
-          ...resumoFalso(mes),
-          entradas: 0,
-          saidas: 0,
-          saldo_mes: 0,
-          no_vermelho: false,
-          neutras: -100_000,
-          por_categoria: [
-            {
-              categoria_id: 9,
-              nome: "Transferência",
-              tipo: "neutra",
-              total_centavos: -100_000,
-              percentual: null,
-              quantidade: 2,
-            },
-          ],
-          sem_categoria: { quantidade: 0, entradas: 0, saidas: 0 },
-          possiveis_duplicatas: 0,
-        } satisfies Resumo),
-    });
-    abrir();
-    await esperarTotais();
-    expect(screen.getByText(/Só movimentações neutras neste mês/)).toBeTruthy();
-    expect(screen.getAllByText("R$ 0,00")).toHaveLength(3);
-    expect(screen.getByText("Nenhum gasto em novembro de 2026.")).toBeTruthy();
+  it("?foco no modo mes e ignorado", async () => {
+    api();
+    abrir("/?mes=2026-10&foco=2026-10");
+    await esperarCartoes();
+    expect(await screen.findByText(/O mês pedido no endereço está fora do período/)).toBeTruthy();
   });
+});
 
+describe("painel interativo: estados", () => {
   it("sem nenhuma importacao: estado vazio com CTA 'Importar primeiro extrato'", async () => {
     api({ meses: () => HttpResponse.json([]) });
     abrir();
     await screen.findByRole("heading", { level: 2, name: "Importe seu primeiro extrato" });
     const cta = screen.getByRole("link", { name: "Importar primeiro extrato" });
     expect(cta.getAttribute("href")).toBe("/importar");
-    expect(pedidosResumo).toEqual([]);
+    expect(pedidosAnalise).toEqual([]);
     fireEvent.click(cta);
     await screen.findByRole("heading", { level: 1, name: "Importar" });
+  });
+
+  it("periodo sem lancamentos: estado vazio do periodo (nao o de primeiro uso)", async () => {
+    api({ cubo: { vazio: true } });
+    abrir("/?de=2026-08-01&ate=2026-09-30");
+    await screen.findByRole("heading", { level: 2, name: "Nenhum lançamento neste período" });
+    expect(screen.queryByRole("heading", { name: "Importe seu primeiro extrato" })).toBeNull();
   });
 
   it("carregando: skeleton com aviso para leitor de tela", async () => {
@@ -405,13 +785,17 @@ describe("painel (RF-03)", () => {
     await screen.findByRole("combobox", { name: "Mês" });
   });
 
-  it("erro so no /resumo: evolucao continua visivel (blocos isolados)", async () => {
+  it("erro so no /analise do mes: cada bloco mostra o erro e a tentativa funciona", async () => {
     let falhar = true;
-    api({ resumo: (mes) => (falhar ? falhaServidor() : HttpResponse.json(resumoFalso(mes))) });
+    api({
+      analise: (de, ate) =>
+        falhar && de === "2026-11-01" ? falhaServidor() : HttpResponse.json(analiseFalsa(de, ate)),
+    });
     abrir();
-    const regiao = await totais();
+    const regiao = await cartoes();
     const alerta = await within(regiao).findByRole("alert");
-    expect(screen.getByRole("figure", { name: "Entradas e saídas por mês" })).toBeTruthy();
+    // A evolucao vem da janela de 12 meses (outro pedido) e continua visivel.
+    expect(await figuraEvolucao()).toBeTruthy();
     falhar = false;
     fireEvent.click(within(alerta).getByRole("button", { name: "Tentar novamente" }));
     await within(regiao).findByText("-R$ 774,40");
@@ -421,13 +805,23 @@ describe("painel (RF-03)", () => {
     "sem violacoes de acessibilidade (tema %s)",
     async (tema) => {
       api();
-      abrir("/", tema);
-      await esperarTotais();
-      await screen.findByRole("figure", { name: "Gastos por categoria" });
+      abrir("/?mes=2026-10&categoria=7", tema);
+      await esperarCartoes();
+      await figuraCategorias();
+      await screen.findByRole("figure", { name: "Mercado por mês" });
       expect(document.documentElement.dataset.tema).toBe(tema);
       expect(await violacoesAxe()).toEqual([]);
     },
   );
+
+  it("sem violacoes de acessibilidade no modo intervalo, com calendario aberto", async () => {
+    api();
+    abrir("/?de=2026-07-01&ate=2026-11-14");
+    await esperarCartoes();
+    await figuraCategorias();
+    fireEvent.click(screen.getByRole("button", { name: "Escolher período" }));
+    expect(await violacoesAxe()).toEqual([]);
+  });
 
   it("sem violacoes de acessibilidade no estado vazio", async () => {
     api({ meses: () => HttpResponse.json([]) });
