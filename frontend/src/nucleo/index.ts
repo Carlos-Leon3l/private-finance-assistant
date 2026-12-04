@@ -124,9 +124,13 @@ export {
 } from "./estado/polling";
 export {
   type ArmazenamentoLocal,
+  BOAS_VINDAS_DISPENSADO,
+  boasVindasDispensadas,
+  CHAVE_BOAS_VINDAS,
   CHAVE_MENU,
   CHAVES_LOCAIS,
   type ChaveLocal,
+  dispensarBoasVindas,
   ESTADOS_MENU,
   type EstadoMenu,
   ehChaveLocal,

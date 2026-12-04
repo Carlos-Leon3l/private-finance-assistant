@@ -11,6 +11,7 @@ Regras (centavos `int`; nada de `float`):
   `resgatado` = creditos, `liquido = aplicado - resgatado`. Nao altera entradas/saidas/saldo.
 - Meta do periodo (`limite_periodo`): soma, mes a mes, de `limite * dias_cobertos / dias_do_mes`
   em fracao exata e arredondada UMA vez (meio-par) para centavos inteiros.
+- `restante_centavos` (meta): `limite_periodo - gasto`; negativo quando a meta foi ultrapassada.
 - Periodo anterior (`Periodo.anterior`): periodo de meses cheios desloca por meses inteiros;
   senao, desloca pelo mesmo numero de dias.
 """
@@ -193,6 +194,7 @@ class OrcamentoAnalise:
     categoria_id: int
     limite_periodo: int
     gasto: int
+    restante_centavos: int
     percentual: Decimal | None
     situacao: str
 
@@ -370,6 +372,7 @@ def calcular_cubo(
                 categoria_id=o.categoria_id,
                 limite_periodo=limite,
                 gasto=gasto,
+                restante_centavos=limite - gasto,
                 percentual=percentual_de(gasto, limite) if limite > 0 and gasto >= 0 else None,
                 situacao=situacao_da_meta(gasto, limite),
             )

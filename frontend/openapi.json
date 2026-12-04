@@ -59,6 +59,9 @@
             "title": "Orcamentos",
             "type": "array"
           },
+          "recorrentes": {
+            "$ref": "#/components/schemas/RecorrentesDto"
+          },
           "sem_categoria": {
             "$ref": "#/components/schemas/SemCategoriaDto"
           },
@@ -76,7 +79,8 @@
           "totais",
           "comparativo",
           "orcamentos",
-          "insights"
+          "insights",
+          "recorrentes"
         ],
         "title": "AnaliseDto",
         "type": "object"
@@ -816,6 +820,10 @@
             ],
             "title": "Percentual"
           },
+          "restante_centavos": {
+            "title": "Restante Centavos",
+            "type": "integer"
+          },
           "situacao": {
             "enum": [
               "ok",
@@ -830,6 +838,7 @@
           "categoria_id",
           "limite_periodo",
           "gasto",
+          "restante_centavos",
           "percentual",
           "situacao"
         ],
@@ -1013,6 +1022,25 @@
           "detail"
         ],
         "title": "Problema",
+        "type": "object"
+      },
+      "RecorrentesDto": {
+        "description": "Resumo dos gastos recorrentes detectados (soma calculada no dominio).",
+        "properties": {
+          "quantidade": {
+            "title": "Quantidade",
+            "type": "integer"
+          },
+          "total_mensal_centavos": {
+            "title": "Total Mensal Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantidade",
+          "total_mensal_centavos"
+        ],
+        "title": "RecorrentesDto",
         "type": "object"
       },
       "RegraDto": {

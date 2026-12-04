@@ -7,7 +7,7 @@ const EXTRATO_OFX_EXEMPLO = resolve(
   "../../backend/exemplos/extrato_exemplo.ofx",
 );
 
-const CHAVES_PERMITIDAS = new Set(["assistente.tema", "assistente.menu"]);
+const CHAVES_PERMITIDAS = new Set(["assistente.tema", "assistente.menu", "assistente.boas-vindas"]);
 
 test("fluxo principal ponta a ponta, privacidade, PWA sem /api no cache e abertura offline", async ({
   context,

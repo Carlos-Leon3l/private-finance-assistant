@@ -5,6 +5,7 @@ import {
   MAX_INSIGHTS_VISIVEIS,
   MAX_RECORRENTES_VISIVEIS,
   textoDoInsight,
+  textoDosRecorrentes,
 } from "../../src/nucleo/dominio/insights";
 
 const nome = (id: number | null | undefined) => (id === 4 ? "Restaurantes" : "Mercado");
@@ -37,6 +38,36 @@ describe("textoDoInsight (pt-BR a partir do tipo)", () => {
     );
     expect(abaixo?.titulo).toBe("Mercado caiu 50% em relação à média dos períodos anteriores.");
     expect(abaixo?.tom).toBe("bom");
+  });
+  it("variacao fora do formato: frase sem percentual (nunca com buraco)", () => {
+    const base = { categoria_id: 4, valor_centavos: 1, referencia_centavos: 1, variacao: "abc" };
+    const titulo = (tipo: InsightApi["tipo"]) => textoDoInsight({ ...base, tipo }, nome)?.titulo;
+    expect(titulo("categoria_acima_media")).toBe(
+      "Restaurantes está acima da média dos períodos anteriores.",
+    );
+    expect(titulo("categoria_abaixo_media")).toBe(
+      "Restaurantes está abaixo da média dos períodos anteriores.",
+    );
+    expect(titulo("meta_estourada")).toBe("Meta de Restaurantes estourada.");
+    expect(titulo("meta_em_atencao")).toBe("Meta de Restaurantes em atenção.");
+  });
+  it("resumo dos recorrentes: total vem do backend e lista ate 5 itens", () => {
+    const itens: InsightApi[] = [1, 2, 3, 4, 5, 6].map((n) => ({
+      tipo: "recorrente",
+      descricao: `Item ${n}`,
+      valor_centavos: n * 1000,
+    }));
+    const r = textoDosRecorrentes({ quantidade: 6, total_mensal_centavos: 123_456 }, itens);
+    expect(brl(r?.titulo)).toBe("6 gastos recorrentes somam R$ 1.234,56 por mês.");
+    expect(r?.detalhe?.split(" · ")).toHaveLength(6); // 5 itens + reticencias
+    expect(r?.detalhe?.endsWith("…")).toBe(true);
+    expect(textoDosRecorrentes({ quantidade: 0, total_mensal_centavos: 0 }, [])).toBeNull();
+    expect(
+      brl(
+        textoDosRecorrentes({ quantidade: 1, total_mensal_centavos: 500 }, itens.slice(0, 1))
+          ?.titulo,
+      ),
+    ).toBe("1 gasto recorrente soma R$ 5,00 por mês.");
   });
   it("metas", () => {
     const e = textoDoInsight(

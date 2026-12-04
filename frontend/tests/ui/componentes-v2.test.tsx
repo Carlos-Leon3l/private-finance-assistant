@@ -504,14 +504,15 @@ function Tela() {
 }
 
 describe("ajustes da revisao da #20", () => {
-  it("esmaecido nunca fica abaixo de 0,55 (contraste) nos graficos e na meta", () => {
+  it("esmaecido nao aplica opacidade ao item inteiro (texto opaco, contraste AA no navegador)", () => {
     for (const arquivo of [
       "src/ui/graficos/Graficos.module.css",
       "src/ui/componentes/BarraProgresso.module.css",
     ]) {
       const css = readFileSync(resolve(__dirname, "../..", arquivo), "utf8");
-      const bloco = /\.esmaecido\s*\{[^}]*opacity:\s*([\d.]+)/.exec(css);
-      expect(Number(bloco?.[1]), arquivo).toBeGreaterThanOrEqual(0.55);
+      expect(/\.esmaecido\s*\{[^}]*opacity/.test(css), arquivo).toBe(false);
+      // So a barra/ponto esmaece (o E2E com axe confere o contraste real do texto).
+      expect(/\.esmaecido\s+\.\w+[^{]*\{[^}]*opacity:\s*0?\.\d+/.test(css), arquivo).toBe(true);
     }
   });
 

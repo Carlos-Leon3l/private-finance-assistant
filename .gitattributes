@@ -6,3 +6,7 @@ backend/exemplos/** -text diff
 frontend/** text=auto eol=lf
 # Contrato gerado (backend/scripts/exportar_openapi.py --verificar): sempre LF.
 frontend/openapi.json text eol=lf
+
+# Arquivos gerados: o GitHub os trata como gerados (fora das estatisticas e dos diffs por padrao).
+frontend/src/nucleo/api/schema.d.ts linguist-generated
+frontend/openapi.json linguist-generated

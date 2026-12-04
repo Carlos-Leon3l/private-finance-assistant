@@ -24,6 +24,32 @@ no meu computador?** A resposta virou este aplicativo.
 - **Garantir soberania sobre os dados:** o app, o banco de dados e os extratos ficam no seu
   computador. Não há cadastro, telemetria, servidor obrigatório de terceiros nem anúncios.
 
+## Como fica
+
+O **Painel interativo** responde em um olhar: clique numa categoria ou num mês e todo o resto se
+ajusta. Todas as imagens abaixo usam extratos 100% fictícios.
+
+<p align="center">
+  <img src=".github/assets/painel-desktop-claro.png" alt="Painel no computador, tema claro: cartões de entradas, saídas, saldo e total investido, evolução mensal e metas por categoria" width="100%">
+</p>
+
+<p align="center">
+  <img src=".github/assets/painel-desktop-escuro-filtro.png" alt="Painel no computador, tema escuro, com filtro cruzado por categoria e mês: os cartões, o gráfico e as metas acompanham a seleção" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="30%" align="center">
+      <img src=".github/assets/painel-celular-bege.png" alt="Painel no celular (390 px de largura), tema bege" width="100%">
+    </td>
+    <td width="70%" align="center">
+      <img src=".github/assets/categorias-metas.png" alt="Tela de categorias, com a meta mensal de gasto de cada categoria" width="100%">
+    </td>
+  </tr>
+</table>
+
+---
+
 ## E a inteligência artificial?
 
 O projeto foi pensado para usar uma **IA que roda no seu próprio computador** (por exemplo, via
@@ -61,7 +87,10 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 | **Importação idempotente** | Lê extratos **OFX** (1.x SGML e 2.x XML) e **CSV** (guiado por perfis `.toml` por banco). Evita duplicar ao reimportar o mesmo arquivo, sinaliza possíveis duplicatas entre formatos e permite desfazer uma importação com segurança. |
 | **Classificação em camadas** | Aplica **regras determinísticas** primeiro; o que sobra entra numa **fila persistente no SQLite** processada em segundo plano pela IA em lotes, com validação contra a lista de categorias ativas e corte de confiança (`< 60%` vai para revisão). |
 | **Aprendizado por regras** | Ao corrigir a categoria de uma transação, o app deriva um padrão seguro (bloqueando termos genéricos como `PIX` ou `TED`), cria uma regra e reaplica automaticamente às transações parecidas. |
-| **Painel e evolução real** | Mostra entradas, saídas líquidas (estornos abatem gastos), movimentações neutras separadas (transferências e investimentos), selo **"no vermelho"**, ranking por categoria, aviso de meses parciais e evolução de até 12 meses com **lacunas explícitas** quando falta extrato. |
+| **Painel interativo com filtro cruzado** | Mostra entradas, saídas líquidas (estornos abatem gastos), saldo, selo **"no vermelho"** e o **Total investido** (aplicado e resgatado; investimentos e transferências ficam como movimentações neutras). Um **calendário** escolhe qualquer período (com atalhos como "Este ano"), e clicar numa categoria ou num mês filtra cartões, gráficos, metas e destaques ao mesmo tempo, com a seleção salva na URL. Meses parciais e **lacunas** (mês sem extrato) são explícitos, nunca viram zero. |
+| **Metas por categoria** | Defina um limite mensal por categoria e acompanhe no Painel quanto **resta** (ou quanto passou), com limite proporcional quando o período não é um mês inteiro. Todas as contas são feitas no servidor, em centavos inteiros. |
+| **"O que mudou" (sem IA)** | Destaques calculados por regras determinísticas: categorias acima ou abaixo da média dos períodos anteriores, metas em atenção ou estouradas, gastos recorrentes (com o total mensal) e os maiores gastos do período. |
+| **Primeiros passos** | Cartão de boas-vindas no Painel que marca sozinho o que já foi feito (importar o extrato, revisar o que está sem categoria, criar a primeira meta), some quando tudo termina e pode ser dispensado. |
 | **Transações e auditoria** | Lista paginada com filtros sincronizados na URL (mês, categoria, estado, busca textual e possíveis duplicatas), correção rápida e gestão completa de categorias e regras. |
 | **PWA instalável** | Interface responsiva (celular primeiro, barra inferior no mobile e menu lateral retrátil no desktop), instalável como aplicativo, com *service worker* próprio que guarda **apenas o shell estático** (nunca respostas da API). |
 
@@ -362,6 +391,7 @@ assistente/
 ├── .gitattributes             # finais de linha (LF no frontend; exemplos comparados byte a byte)
 ├── .gitignore                 # bloqueia dados/, bancos SQLite/WAL, extratos (OFX/CSV/Excel/PDF), segredos e builds
 ├── .pre-commit-config.yaml    # CI local: segredos, ruff, pytest, contrato OpenAPI, tsc, biome, vitest
+├── .github/assets/            # capturas de tela do README (geradas com extratos fictícios)
 ├── LICENSE                    # Licença MIT
 ├── README.md                  # documentação geral do projeto
 ├── backend/                   # aplicação Python 3.13: API HTTP + worker da fila (independente do front)
@@ -394,10 +424,13 @@ backend/
 │   ├── config.py                         # leitura validada de variáveis ASSISTENTE_* (padrões seguros)
 │   ├── dominio/                          # núcleo puro (zero dependências externas)
 │   │   ├── __init__.py
-│   │   ├── categoria.py                  # entidade Categoria, tipos (saída/entrada/neutra) e seed padrão
+│   │   ├── analise.py                    # cubo do período (mês x categoria), totais, Total investido e metas proporcionais
+│   │   ├── categoria.py                  # entidade Categoria, tipos (saída/entrada/neutra), flag de investimento e seed padrão
 │   │   ├── dinheiro.py                   # parse BRL -> centavos int via Decimal (sem float/arredondamento)
+│   │   ├── insights.py                   # "O que mudou": médias, metas, recorrentes (com total mensal) e maiores gastos
 │   │   ├── metricas.py                   # resumo mensal determinístico e totais agregados por mês
 │   │   ├── normalizacao.py               # normalizar_para_hash_v1 (congelada) e normalização de regras
+│   │   ├── orcamento.py                  # meta mensal de gasto por categoria (centavos inteiros)
 │   │   ├── regra.py                      # entidade Regra e derivação segura sem termos genéricos
 │   │   └── transacao.py                  # entidade Transacao, Sinal, Estado e Origem
 │   ├── portas/                           # contratos formais (typing.Protocol)
@@ -408,12 +441,14 @@ backend/
 │   │   └── repositorio.py                # repositórios e UnidadeDeTrabalho transacional
 │   ├── aplicacao/                        # casos de uso orquestrando domínio e portas
 │   │   ├── __init__.py
+│   │   ├── analise.py                    # análise do período: cubo, comparativo com períodos anteriores e insights
 │   │   ├── categorias.py                 # criar, renomear, ativar/desativar e excluir com remanejamento
 │   │   ├── classificar.py                # classificação em lotes via fila com revalidação transacional
 │   │   ├── corrigir_categoria.py         # correção manual, criação opcional de regra e reaplicação
 │   │   ├── escolha_regra.py              # precedência determinística da regra mais específica
 │   │   ├── importar_extrato.py           # importação atômica, deduplicação e detecção entre formatos
 │   │   ├── meses.py                      # listagem de meses com movimento e totais consistentes
+│   │   ├── orcamentos.py                 # definir, listar e remover metas por categoria
 │   │   └── resumo.py                     # resumo mensal completo e exclusão segura de importação
 │   └── adaptadores/                      # implementações concretas das portas
 │       ├── __init__.py
@@ -426,9 +461,10 @@ backend/
 │       │   └── rotas/
 │       │       ├── __init__.py           # contexto e ciclo de vida por requisição
 │       │       ├── categorias.py         # /api/v1/categorias e /api/v1/regras
-│       │       ├── consultas.py          # /api/v1/contas, /transacoes, /resumo e /meses
+│       │       ├── consultas.py          # /api/v1/contas, /transacoes, /resumo, /meses e /analise
 │       │       ├── frontend.py           # serve o build estático em / com fallback SPA e CSP
 │       │       ├── importacoes.py        # /api/v1/importacoes (upload multipart, lista e desfazer)
+│       │       ├── orcamentos.py         # /api/v1/orcamentos (metas por categoria)
 │       │       └── sistema.py            # /api/v1/saude, /tarefas, /classificacao/reprocessar e /perfis
 │       ├── ia/
 │       │   ├── __init__.py
@@ -446,7 +482,9 @@ backend/
 │           ├── repositorios.py           # persistência SQLite e agregações indexadas
 │           └── migracoes/
 │               ├── 0001_inicial.sql          # schema inicial STRICT da fase 1
-│               └── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
+│               ├── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
+│               ├── 0003_orcamentos_investimento.sql # metas por categoria e flag de investimento
+│               └── 0004_resumo_diario.sql    # agregados diários para a análise por período
 └── tests/                                # suíte automatizada (unitários, integração, fumaça e desempenho)
     ├── conftest.py
     ├── fumaca/
@@ -458,6 +496,7 @@ backend/
     │   ├── aplicacao/                    # testes dos casos de uso integrados ao SQLite
     │   └── sqlite/                       # testes de migrações, concorrência da fila, HMAC e índices
     ├── lento/
+    │   ├── test_lento_analise.py         # /analise com 10.000 transações em 24 meses (desempenho)
     │   ├── test_lento_desempenho.py      # 1.000 importações < 2 s; /resumo p95 < 100 ms
     │   └── test_lento_meses.py           # /meses p95 < 100 ms com 10.000 transações em 24 meses
     └── unit/
@@ -485,6 +524,7 @@ frontend/
 ├── vite.config.ts                    # build sem inline scripts, proxy /api em dev, plugin PWA e orçamento <= 180 KB gzip
 ├── vitest.config.ts                  # suíte unitária, componentes e acessibilidade
 ├── playwright.config.ts              # configuração dos testes ponta a ponta (E2E) contra API real + dados fictícios
+├── playwright.capturas.config.ts     # gera as capturas do README (banco temporário, fora do `npm run e2e`)
 ├── index.html                        # documento raiz SPA + vínculo do manifesto e script síncrono inicial
 ├── openapi.json                      # contrato OpenAPI exportado pelo backend
 ├── pwa/                              # infraestrutura enxuta do PWA (zero Workbox)
@@ -508,7 +548,7 @@ frontend/
 │   │   └── movimento.css             # View Transitions suaves respeitando prefers-reduced-motion
 │   ├── nucleo/                       # TypeScript 100% puro (sem React, sem Vite, sem window)
 │   │   ├── index.ts                  # fachada pública do núcleo
-│   │   ├── preferencias.ts           # allowlist estrita de chaves permitidas no localStorage
+│   │   ├── preferencias.ts           # allowlist estrita de chaves permitidas no localStorage (tema, menu e boas-vindas)
 │   │   ├── tema.ts                   # resolução e persistência segura da preferência visual
 │   │   ├── api/
 │   │   │   ├── cliente.ts            # fetch com timeout, AbortSignal e tradução segura de erros RFC 7807
@@ -517,10 +557,15 @@ frontend/
 │   │   ├── dominio/
 │   │   │   ├── datas.ts              # aritmética de datas civis AAAA-MM-DD sem new Date
 │   │   │   ├── dinheiro.ts           # formatação exata de centavos em R$ via bigint
+│   │   │   ├── insights.ts           # frases em pt-BR dos destaques ("O que mudou") a partir do tipo e dos números do backend
 │   │   │   ├── meses.ts              # mês padrão, períodos parciais, janela de evolução com lacunas e rotas filtradas
+│   │   │   ├── orcamentos.ts         # validação e formatação das metas por categoria
+│   │   │   ├── periodo.ts            # período por mês ou intervalo, atalhos do calendário e filtros cruzados na URL
+│   │   │   ├── selecao.ts            # seleciona (sem somar) cartões, séries, metas e destaques do cubo do /analise
 │   │   │   ├── transacoes.ts         # serialização de filtros na URL (incluindo duplicatas), rótulos e mensagens
 │   │   │   ├── importacao.ts         # validação prévia de arquivo (.ofx/.csv <= 5 MB) e cálculo de progresso da fila
-│   │   │   └── categorias.ts         # agrupamento por tipo, destinos válidos de migração e mapeamento de erros
+│   │   │   ├── categorias.ts         # agrupamento por tipo, destinos válidos de migração e mapeamento de erros
+│   │   │   └── variacao.ts           # variação percentual e formatação dos percentuais para exibição
 │   │   └── estado/
 │   │       ├── chaves.ts             # fábrica pura de chaves de cache
 │   │       ├── invalidacao.ts        # matriz declarativa de invalidação após mutações e fim de fila
@@ -546,16 +591,20 @@ frontend/
 │       ├── componentes/              # sistema de componentes próprios e acessíveis
 │       │   ├── index.ts
 │       │   ├── Aviso.tsx             # alertas inline e banner sem conexão
+│       │   ├── BarraProgresso.tsx    # barra de meta (ok, atenção, estourou) com texto e cor
 │       │   ├── Botao.tsx             # botões com estado carregando e prevenção de duplo envio
+│       │   ├── BotaoCalendario.tsx   # seletor de período com atalhos e datas validadas
 │       │   ├── Campo.tsx             # inputs e seletores rotulados com mensagens de erro associadas
 │       │   ├── Cartao.tsx            # regiões nomeadas de conteúdo
 │       │   ├── CartaoMetrica.tsx     # destaque numérico tabular com selo semântico
+│       │   ├── ChipsFiltro.tsx       # filtros ativos do Painel, removíveis um a um ou todos
 │       │   ├── Dialogo.tsx           # modal de confirmação com foco inicial seguro em "Cancelar"
 │       │   ├── Estados.tsx           # estados vazios acionáveis e erro com retentativa
 │       │   ├── Folha.tsx             # bottom sheet no celular / painel lateral no desktop
 │       │   ├── Icone.tsx             # ícones vetoriais próprios do projeto
 │       │   ├── Selo.tsx              # badges semânticos com ícone + texto (cor nunca sozinha)
 │       │   ├── Skeleton.tsx          # placeholders com dimensões fixas (zero CLS)
+│       │   ├── Sparkline.tsx         # minigráfico de tendência dos cartões
 │       │   ├── foco.ts               # armadilha e restauração de foco em camadas modais
 │       │   └── presenca.ts           # animações de entrada/saída e suporte a menos movimento
 │       ├── graficos/                 # visualizações financeiras em SVG puro (sem bibliotecas pesadas)
@@ -570,7 +619,7 @@ frontend/
 │       │   ├── mutacoes.ts           # hooks de escrita canceláveis com invalidação automática
 │       │   └── invalidar.ts          # executor das regras de invalidação do núcleo
 │       └── telas/                    # as 4 áreas funcionais do aplicativo
-│           ├── painel/               # resumo do mês, alertas acionáveis, gastos e evolução
+│           ├── painel/               # Painel interativo: primeiros passos, cartões, evolução, gastos por categoria, metas e "O que mudou"
 │           ├── transacoes/           # listagem paginada, filtros na URL, duplicatas e folha de correção
 │           ├── importar/             # upload validado, resumo, progresso ao vivo da fila e desfazer
 │           └── categorias/           # CRUD de categorias (com migração de transações) e gestão de regras
@@ -579,7 +628,11 @@ frontend/
 │   ├── estilo/                       # contraste WCAG AA, paleta e fontes locais
 │   ├── nucleo/                       # testes puros (fronteira, dinheiro, datas, cliente, estado, domínio)
 │   └── ui/                           # casca, componentes, gráficos, hooks, PWA e as 4 telas
-└── e2e/                              # testes ponta a ponta com Playwright (fluxo completo no navegador)
+├── e2e/                              # testes ponta a ponta com Playwright (fluxo completo e Painel interativo, com axe)
+│   ├── apoio/                        # prepara um banco temporário com os extratos fictícios, via API
+│   ├── fluxo-principal.spec.ts       # importar, corrigir, tema, PWA offline e privacidade
+│   └── painel-interativo.spec.ts     # calendário, filtro cruzado, Limpar, Voltar ao mês e acessibilidade
+└── capturas/                         # gera as capturas de tela do README (`npx playwright test -c playwright.capturas.config.ts`)
 ```
 
 </details>
@@ -807,6 +860,7 @@ npm run check             # sincronia OpenAPI + TypeScript (app e núcleo) + Bio
 npm test                  # Vitest (núcleo, componentes, 4 telas, MSW e axe-core)
 npm run build             # build de produção + auditoria de URLs + orçamento <= 180 KB gzip
 npx playwright test       # testes ponta a ponta (E2E) no navegador
+npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de .github/assets/ (após o build)
 
 # Raiz do monorepo (CI local completo)
 backend/.venv/Scripts/pre-commit run --all-files
@@ -846,7 +900,9 @@ cd frontend && npm run gerar:api
 ## Roadmap
 
 1. **Fase 1 — Finanças (versão atual):** importação OFX/CSV, regras, fila resiliente, IA plugável
-   (local ou nuvem), métricas mensais, evolução com lacunas e aplicativo web/PWA completo.
+   (local ou nuvem), métricas mensais, evolução com lacunas, **Painel interativo** (filtro cruzado,
+   calendário de períodos, metas por categoria, Total investido e destaques "O que mudou") com
+   boas-vindas guiadas e aplicativo web/PWA completo.
 2. **Fase 2 — Mercado e investimentos:** acompanhamento de indicadores e notícias relevantes
    filtradas com cálculos determinísticos de renda fixa e mercado.
 3. **Fase 3 — Mensagens e resumos matinais:** envio automático de resumos diários no celular.

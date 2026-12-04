@@ -7,7 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
 const RAIZ_FRONTEND = dirname(fileURLToPath(import.meta.url));
 const PASTA_BACKEND = resolve(RAIZ_FRONTEND, "../backend");
 const PORTA_E2E = 8018;
-const ORIGEM_E2E = `http://127.0.0.1:${PORTA_E2E}`;
+export const ORIGEM_E2E = `http://127.0.0.1:${PORTA_E2E}`;
 
 const PYTHON_WIN = join(PASTA_BACKEND, ".venv", "Scripts", "python.exe");
 const PYTHON_POSIX = join(PASTA_BACKEND, ".venv", "bin", "python");

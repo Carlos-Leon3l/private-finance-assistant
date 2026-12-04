@@ -37,7 +37,7 @@
   align-content: start;
   column-gap: var(--espaco-2);
   row-gap: 0.15rem;
-  height: 7.6rem;
+  min-height: 7.6rem;
   padding: 0.85rem 1rem;
   transition: opacity var(--duracao-rapida) var(--curva-saida);
 }
@@ -46,10 +46,6 @@
   .metrica {
     padding: 0.85rem 1rem;
   }
-}
-
-.metricaEsmaecida {
-  opacity: 0.45;
 }
 
 .metricaDestacada {
@@ -85,6 +81,17 @@
   font-variant-numeric: tabular-nums lining-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* "Nao se aplica": sem opacidade (o texto perde o contraste minimo); a diferenca vem do fundo,
+ * da borda tracejada e do valor em cor suave (texto-suave >= 4,5:1 sobre superficie-2). */
+.metricaEsmaecida {
+  border-style: dashed;
+  background: var(--cor-superficie-2);
+}
+
+.metricaEsmaecida .valor {
+  color: var(--cor-texto-suave);
 }
 
 .valorSaida {

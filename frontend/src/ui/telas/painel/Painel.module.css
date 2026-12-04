@@ -322,3 +322,44 @@
   align-items: center;
   min-height: var(--alvo-toque);
 }
+
+/* Primeiros passos (RF-06) */
+.passos {
+  background: linear-gradient(90deg, var(--cor-superficie-1), var(--cor-superficie-2));
+}
+
+.listaPassos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listaPassos li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.marcaPasso {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--cor-borda-forte);
+  border-radius: 50%;
+}
+
+.passoFeito .marcaPasso {
+  border-color: var(--cor-entrada);
+  background: var(--cor-entrada);
+  color: var(--cor-superficie-1);
+}
+
+.passoFeito {
+  color: var(--cor-texto-suave);
+  text-decoration: line-through;
+}

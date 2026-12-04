@@ -241,6 +241,8 @@ def test_orcamentos_situacao_e_limite_proporcional():
     cubo = _cubo(transacoes, Periodo(date(2026, 4, 1), date(2026, 4, 30)), orcamentos)
     por_cat = {o.categoria_id: o for o in cubo.orcamentos}
     assert (por_cat[1].gasto, por_cat[1].limite_periodo) == (26000, 30000)
+    assert por_cat[1].restante_centavos == 4000  # limite - gasto
+    assert por_cat[5].restante_centavos == -10000  # negativo quando passou
     assert por_cat[1].situacao == "atencao" and por_cat[1].percentual == Decimal("86.67")
     assert por_cat[5].situacao == "estourou" and por_cat[5].percentual == Decimal("133.33")
 
@@ -254,6 +256,7 @@ def test_meta_sem_gasto_fica_ok_e_com_zero_percentual():
     cubo = _cubo([], Periodo(date(2026, 4, 1), date(2026, 4, 30)), [Orcamento(1, 30000)])
     o = cubo.orcamentos[0]
     assert (o.gasto, o.situacao, o.percentual) == (0, "ok", Decimal("0.00"))
+    assert o.restante_centavos == 30000
 
 
 def test_categoria_inexistente_e_erro_sem_dados_no_texto():

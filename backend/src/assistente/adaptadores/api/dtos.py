@@ -489,6 +489,7 @@ class OrcamentoAnaliseDto(BaseModel):
     categoria_id: int
     limite_periodo: int
     gasto: int
+    restante_centavos: int
     percentual: Decimal | None
     situacao: Literal["ok", "atencao", "estourou"]
 
@@ -522,6 +523,13 @@ class InsightDto(BaseModel):
     itens: list[ItemGastoDto] | None = None
 
 
+class RecorrentesDto(BaseModel):
+    """Resumo dos gastos recorrentes detectados (soma calculada no dominio)."""
+
+    quantidade: int
+    total_mensal_centavos: int
+
+
 class AnaliseDto(BaseModel):
     """`GET /analise` (RF-01): cubo mes x categoria, totais, comparativo, metas e insights."""
 
@@ -535,6 +543,7 @@ class AnaliseDto(BaseModel):
     comparativo: ComparativoDto | None
     orcamentos: list[OrcamentoAnaliseDto]
     insights: list[InsightDto]
+    recorrentes: RecorrentesDto
 
     @classmethod
     def de_resultado(cls, r: ResultadoAnalise) -> "AnaliseDto":
@@ -562,4 +571,5 @@ class AnaliseDto(BaseModel):
                 )
                 for i in r.insights
             ],
+            recorrentes=RecorrentesDto(**asdict(r.recorrentes)),
         )

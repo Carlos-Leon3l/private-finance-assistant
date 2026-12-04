@@ -53,7 +53,9 @@ function celulaDe(
   mes: string,
   categoria: number | null,
 ): CelulaAnalise | undefined {
-  return analise.celulas.find((c) => c.mes === mes && c.categoria_id === categoria);
+  return analise.celulas.find(
+    (c) => c.mes === mes && c.categoria_id === categoria && c.tipo === "saida",
+  );
 }
 
 export function selecionarCartoes(analise: Analise, filtro: FiltroPainel): CartoesSelecionados {

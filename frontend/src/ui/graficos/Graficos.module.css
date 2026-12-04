@@ -72,11 +72,6 @@
   background: var(--cor-superficie-2);
 }
 
-/* Piso de 0,55: abaixo disso o texto do item esmaecido perde o contraste minimo. */
-.esmaecido {
-  opacity: 0.55;
-}
-
 .rotuloRanking {
   display: flex;
   align-items: center;
@@ -398,4 +393,10 @@
   width: 2px;
   height: 0.9rem;
   background: var(--cor-meta);
+}
+
+/* Item esmaecido: so barra e ponto perdem forca; o texto fica opaco (contraste AA, 4,5:1). */
+.esmaecido .trilhoBarra,
+.esmaecido .pontoCategoria {
+  opacity: 0.4;
 }

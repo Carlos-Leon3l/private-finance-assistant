@@ -1,0 +1,73 @@
+/**
+ * Gera as capturas de tela do README com os extratos FICTICIOS de `backend/exemplos`
+ * (banco temporario, categorias aplicadas pela API, metas de exemplo). Reproduzivel:
+ *   npm run build && npx playwright test -c playwright.capturas.config.ts
+ */
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { semearDadosFicticios } from "../e2e/apoio/dados-ficticios";
+
+const PASTA_SAIDA = resolve(dirname(fileURLToPath(import.meta.url)), "../../.github/assets");
+
+const DESKTOP = { width: 1440, height: 900 };
+const CELULAR = { width: 390, height: 844 };
+
+async function preparar(page: Page, tema: "claro" | "escuro" | "bege") {
+  await page.addInitScript((t) => window.localStorage.setItem("assistente.tema", t), tema);
+}
+
+async function aguardarPainel(page: Page) {
+  await expect(page.getByRole("heading", { level: 1, name: "Painel" })).toBeVisible();
+  const cartoes = page.getByRole("region", { name: "Totais do período" });
+  await expect(cartoes).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("figure", { name: "Gastos por categoria" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Sem animacoes no quadro final.
+  await page.addStyleTag({
+    content: "*,*::before,*::after{animation:none!important;transition:none!important}",
+  });
+}
+
+test.beforeAll(async ({ playwright, baseURL }) => {
+  mkdirSync(PASTA_SAIDA, { recursive: true });
+  const api = await playwright.request.newContext({ baseURL: baseURL ?? "" });
+  await semearDadosFicticios(api);
+  await api.dispose();
+});
+
+test("painel, desktop, tema claro", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await preparar(page, "claro");
+  await page.goto("/?mes=2026-11");
+  await aguardarPainel(page);
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "painel-desktop-claro.png") });
+});
+
+test("painel, desktop, tema escuro, filtro cruzado ativo", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await preparar(page, "escuro");
+  await page.goto("/?de=2026-10-01&ate=2026-11-26&categoria=1&foco=2026-10");
+  await aguardarPainel(page);
+  await expect(page.getByRole("group", { name: "Filtros ativos" })).toBeVisible();
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "painel-desktop-escuro-filtro.png") });
+});
+
+test("painel, celular 390 px, tema bege", async ({ page }) => {
+  await page.setViewportSize(CELULAR);
+  await preparar(page, "bege");
+  await page.goto("/?mes=2026-11");
+  await aguardarPainel(page);
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "painel-celular-bege.png") });
+});
+
+test("categorias com meta", async ({ page }) => {
+  // Mais alta que o painel: as categorias com meta (Lazer, Mercado) ficam no quadro.
+  await page.setViewportSize({ width: DESKTOP.width, height: 1250 });
+  await preparar(page, "claro");
+  await page.goto("/categorias");
+  await expect(page.getByRole("heading", { level: 1, name: "Categorias" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "categorias-metas.png") });
+});

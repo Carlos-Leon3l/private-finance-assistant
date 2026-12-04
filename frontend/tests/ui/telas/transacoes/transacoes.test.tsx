@@ -185,6 +185,9 @@ function itens() {
   });
 }
 
+/** Folga para o debounce da busca + a consulta nova, mesmo com a suite em paralelo. */
+const ESPERA_DEBOUNCE = { timeout: 5000 };
+
 describe("lista (RF-04)", () => {
   it("abre no mes mais recente COM movimento e mostra data, descricao, valor, categoria e origem", async () => {
     abrir();
@@ -284,19 +287,19 @@ describe("lista (RF-04)", () => {
     }
     expect((campo as HTMLInputElement).value).toBe("merc");
     expect(window.location.search).toBe("");
-    await waitFor(() => expect(window.location.search).toBe("?busca=merc"));
-    await waitFor(() => expect(ultimo().get("busca")).toBe("merc"));
+    await waitFor(() => expect(window.location.search).toBe("?busca=merc"), ESPERA_DEBOUNCE);
+    await waitFor(() => expect(ultimo().get("busca")).toBe("merc"), ESPERA_DEBOUNCE);
     expect(pedidos.slice(antes).map((p) => p.q.get("busca"))).toEqual(["merc"]);
     // vazia -> preenchida: uma entrada nova (voltar desfaz a busca inteira).
     expect(window.history.length).toBe(historico + 1);
 
     // Refinar e apagar substituem a entrada atual.
     fireEvent.change(campo, { target: { value: "mercado" } });
-    await waitFor(() => expect(window.location.search).toBe("?busca=mercado"));
+    await waitFor(() => expect(window.location.search).toBe("?busca=mercado"), ESPERA_DEBOUNCE);
     fireEvent.change(campo, { target: { value: "" } });
-    await waitFor(() => expect(window.location.search).toBe(""));
+    await waitFor(() => expect(window.location.search).toBe(""), ESPERA_DEBOUNCE);
     expect(window.history.length).toBe(historico + 1);
-  });
+  }, 20_000);
 
   it("mes malformado vindo de /meses e ignorado sem derrubar a tela", async () => {
     servidor.use(

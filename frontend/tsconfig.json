@@ -27,8 +27,10 @@
     "pwa",
     "tests",
     "e2e",
+    "capturas",
     "vite.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.capturas.config.ts"
   ]
 }

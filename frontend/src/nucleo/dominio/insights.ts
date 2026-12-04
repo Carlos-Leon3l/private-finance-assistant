@@ -29,6 +29,7 @@ function dinheiro(centavos: number | null | undefined): string {
 /** Frase de um insight; `null` para `maiores_gastos` (tem lista propria). */
 export function textoDoInsight(i: InsightApi, nome: NomeDaCategoria): TextoInsight | null {
   const categoria = nome(i.categoria_id);
+  const pct = percentual(i);
   const agoraDeMedia = `${dinheiro(i.valor_centavos)} agora · média de ${dinheiro(i.referencia_centavos)}`;
   const gastoDeLimite = `${dinheiro(i.valor_centavos)} de ${dinheiro(i.referencia_centavos)}`;
   switch (i.tipo) {
@@ -36,28 +37,40 @@ export function textoDoInsight(i: InsightApi, nome: NomeDaCategoria): TextoInsig
       return {
         tom: "saida",
         icone: "↑",
-        titulo: `${categoria} está ${percentual(i)} acima da média dos períodos anteriores.`,
+        titulo:
+          pct === ""
+            ? `${categoria} está acima da média dos períodos anteriores.`
+            : `${categoria} está ${pct} acima da média dos períodos anteriores.`,
         detalhe: agoraDeMedia,
       };
     case "categoria_abaixo_media":
       return {
         tom: "bom",
         icone: "↓",
-        titulo: `${categoria} caiu ${percentual(i)} em relação à média dos períodos anteriores.`,
+        titulo:
+          pct === ""
+            ? `${categoria} está abaixo da média dos períodos anteriores.`
+            : `${categoria} caiu ${pct} em relação à média dos períodos anteriores.`,
         detalhe: agoraDeMedia,
       };
     case "meta_estourada":
       return {
         tom: "saida",
         icone: "!",
-        titulo: `Meta de ${categoria} estourada: ${percentual(i)} do limite.`,
+        titulo:
+          pct === ""
+            ? `Meta de ${categoria} estourada.`
+            : `Meta de ${categoria} estourada: ${pct} do limite.`,
         detalhe: gastoDeLimite,
       };
     case "meta_em_atencao":
       return {
         tom: "alerta",
         icone: "!",
-        titulo: `Meta de ${categoria} em ${percentual(i)} do limite.`,
+        titulo:
+          pct === ""
+            ? `Meta de ${categoria} em atenção.`
+            : `Meta de ${categoria} em ${pct} do limite.`,
         detalhe: gastoDeLimite,
       };
     case "recorrente": {
@@ -96,4 +109,35 @@ export function limitarInsights(insights: readonly InsightApi[]): InsightApi[] {
     saida.push(i);
   }
   return saida;
+}
+
+/** Quantos recorrentes aparecem listados no resumo ("N gastos recorrentes somam ..."). */
+export const MAX_RECORRENTES_LISTADOS = 5;
+
+/**
+ * Resumo dos recorrentes: o TOTAL mensal vem pronto do backend (`recorrentes` do `/analise`);
+ * aqui so se monta a frase e se lista ate 5 itens, na ordem recebida (maior valor primeiro).
+ */
+export function textoDosRecorrentes(
+  resumo: { readonly quantidade: number; readonly total_mensal_centavos: number },
+  itens: readonly InsightApi[],
+): TextoInsight | null {
+  if (resumo.quantidade <= 0) {
+    return null;
+  }
+  const total = formatarCentavos(resumo.total_mensal_centavos);
+  const lista = itens
+    .filter((i) => i.tipo === "recorrente")
+    .slice(0, MAX_RECORRENTES_LISTADOS)
+    .map((i) => `${i.descricao ?? "Um gasto"} ${dinheiro(i.valor_centavos)}`);
+  const sobram = resumo.quantidade > lista.length ? " · …" : "";
+  return {
+    tom: "info",
+    icone: "↻",
+    titulo:
+      resumo.quantidade === 1
+        ? `1 gasto recorrente soma ${total} por mês.`
+        : `${resumo.quantidade} gastos recorrentes somam ${total} por mês.`,
+    ...(lista.length === 0 ? {} : { detalhe: `${lista.join(" · ")}${sobram}` }),
+  };
 }

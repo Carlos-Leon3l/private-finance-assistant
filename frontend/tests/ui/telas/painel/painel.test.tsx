@@ -214,6 +214,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         categoria_id: 7,
         limite_periodo: 120_000,
         gasto: mercado,
+        restante_centavos: 120_000 - mercado,
         percentual: "107.08",
         situacao: "estourou",
       },
@@ -221,6 +222,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         categoria_id: 4,
         limite_periodo: 40_000,
         gasto: 34_000,
+        restante_centavos: 6_000,
         percentual: "85.00",
         situacao: "atencao",
       },
@@ -266,6 +268,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         ],
       },
     ],
+    recorrentes: { quantidade: 1, total_mensal_centavos: 3_990 },
   };
 }
 
@@ -344,6 +347,7 @@ afterEach(() => {
   pedidosAnalise.length = 0;
   vi.useRealTimers();
   delete document.documentElement.dataset.tema;
+  window.localStorage.clear();
   window.history.pushState({}, "", "/");
 });
 afterAll(() => servidor.close());
@@ -649,7 +653,9 @@ describe("painel interativo: conteudo dos blocos", () => {
     abrir();
     const metas = await screen.findByRole("region", { name: "Metas do período" });
     expect(await within(metas).findByText("107,1%")).toBeTruthy();
-    expect(within(metas).getByText("passou da meta")).toBeTruthy();
+    // texto da maquete a partir de restante_centavos (calculado pelo backend)
+    expect(within(metas).getByText(/R\$\s*[\d.,]+ acima/)).toBeTruthy();
+    expect(within(metas).getByText(/restam R\$\s*60,00/)).toBeTruthy();
     expect(within(metas).getByText("Limite mensal por categoria")).toBeTruthy();
     expect(within(metas).getByRole("link", { name: "Editar metas" }).getAttribute("href")).toBe(
       "/categorias",
@@ -662,7 +668,10 @@ describe("painel interativo: conteudo dos blocos", () => {
     expect(
       within(insights).getByText("Restaurantes está 100% acima da média dos períodos anteriores."),
     ).toBeTruthy();
-    expect(within(insights).getByText("Streaming de vídeo se repete quase todo mês.")).toBeTruthy();
+    expect(
+      within(insights).getByText(/1 gasto recorrente soma R\$\s*39,90 por mês\./),
+    ).toBeTruthy();
+    expect(within(insights).getByText(/Streaming de vídeo R\$\s*39,90/)).toBeTruthy();
     expect(within(insights).getByText("Aluguel do apartamento")).toBeTruthy();
     expect(within(insights).getByText("R$ 1.800,00")).toBeTruthy();
   });
@@ -828,5 +837,71 @@ describe("painel interativo: estados", () => {
     abrir();
     await screen.findByRole("link", { name: "Importar primeiro extrato" });
     expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("painel interativo: Primeiros passos (RF-06)", () => {
+  const cartao = () => screen.findByRole("region", { name: "Primeiros passos" });
+  const semPendencias = () =>
+    servidor.use(
+      http.get("*/api/v1/resumo", ({ request }) =>
+        HttpResponse.json(
+          resumoFalso(new URL(request.url).searchParams.get("mes") ?? "", {
+            sem_categoria: { quantidade: 0, entradas: 0, saidas: 0 },
+          }),
+        ),
+      ),
+    );
+
+  it("derivado do estado real: importou e tem meta; faltam as pendentes do mes mais recente", async () => {
+    api();
+    abrir();
+    const regiao = await cartao();
+    expect(within(regiao).getByText("2 de 3 passos concluídos")).toBeTruthy();
+    expect(within(regiao).getByText(/Revisar as 4 transações sem categoria/)).toBeTruthy();
+    expect(within(regiao).getByText(/Importar o primeiro extrato/)).toBeTruthy();
+    const revisar = within(regiao).getByRole("link", { name: "Revisar" });
+    expect(revisar.getAttribute("href")).toBe("/transacoes?estado=pendente_revisao&mes=2026-11");
+    expect(within(regiao).queryByRole("link", { name: "Criar meta" })).toBeNull();
+  });
+
+  it("sem metas: oferece criar a primeira meta", async () => {
+    api();
+    servidor.use(http.get("*/api/v1/orcamentos", () => HttpResponse.json([])));
+    abrir();
+    const regiao = await cartao();
+    const criar = within(regiao).getByRole("link", { name: "Criar meta" });
+    expect(criar.getAttribute("href")).toBe("/categorias");
+  });
+
+  it("some sozinho quando os 3 passos estao feitos", async () => {
+    api();
+    semPendencias();
+    abrir();
+    await esperarCartoes();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("region", { name: "Primeiros passos" })).toBeNull();
+  });
+
+  it("Dispensar grava so a chave assistente.boas-vindas e nao volta", async () => {
+    api();
+    const primeira = abrir();
+    const regiao = await cartao();
+    fireEvent.click(within(regiao).getByRole("button", { name: "Dispensar" }));
+    expect(screen.queryByRole("region", { name: "Primeiros passos" })).toBeNull();
+    expect(Object.keys(window.localStorage)).toEqual(["assistente.boas-vindas"]);
+    expect(window.localStorage.getItem("assistente.boas-vindas")).toBe("dispensado");
+    primeira.unmount();
+    abrir();
+    await esperarCartoes();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("region", { name: "Primeiros passos" })).toBeNull();
+  });
+
+  it("primeiro uso (sem meses): so o estado vazio, sem o cartao", async () => {
+    api({ meses: () => HttpResponse.json([]) });
+    abrir();
+    await screen.findByRole("link", { name: "Importar primeiro extrato" });
+    expect(screen.queryByRole("region", { name: "Primeiros passos" })).toBeNull();
   });
 });
