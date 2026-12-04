@@ -54,7 +54,6 @@ export function BlocoMetricas({ mes, offline, transicao }: PropsBlocoMetricas) {
     <section className={estilos.bloco} aria-label="Totais do mês" aria-busy={carregando}>
       <div className={estilos.metricas}>
         <CartaoMetrica
-          heroi
           rotulo="Saldo do mês"
           centavos={r?.saldo_mes ?? 0}
           carregando={carregando}

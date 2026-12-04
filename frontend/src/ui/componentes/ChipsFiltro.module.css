@@ -1,0 +1,58 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 2rem;
+}
+
+.rotulo {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.lista {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-3);
+  font-size: var(--texto-sm);
+}
+
+.remover {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.remover:hover {
+  background: var(--cor-superficie-2);
+}
+
+.limpar {
+  min-height: 1.75rem;
+  padding: 0.15rem var(--espaco-2);
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

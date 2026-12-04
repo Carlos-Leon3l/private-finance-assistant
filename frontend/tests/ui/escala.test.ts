@@ -4,6 +4,7 @@ import {
   idSvg,
   marcasDoEixo,
   percentual,
+  pontosSparkline,
   posicaoNoEixo,
   tetoRedondo,
 } from "../../src/ui/graficos/escala";
@@ -95,5 +96,23 @@ describe("dominio e eixo", () => {
 
   it("idSvg remove caracteres invalidos do useId", () => {
     expect(idSvg(":r1a:")).toBe("r1a");
+  });
+});
+
+describe("pontosSparkline", () => {
+  it("vazio -> sem pontos; 1 valor -> centro", () => {
+    expect(pontosSparkline([], 76, 30)).toEqual([]);
+    expect(pontosSparkline([5], 76, 30)).toEqual([{ x: 38, y: 2 }]);
+  });
+  it("distribui no x e inclui o zero no dominio (maior valor no topo)", () => {
+    const [a, b, c] = pontosSparkline([0, 50, 100], 80, 30);
+    expect([a?.x, b?.x, c?.x]).toEqual([0, 40, 80]);
+    expect(a?.y).toBe(28);
+    expect(c?.y).toBe(2);
+    expect(b?.y).toBe(15);
+  });
+  it("negativos descem abaixo do zero", () => {
+    const [a, b] = pontosSparkline([-10, 10], 40, 30);
+    expect(a?.y).toBeGreaterThan(b?.y ?? 0);
   });
 });

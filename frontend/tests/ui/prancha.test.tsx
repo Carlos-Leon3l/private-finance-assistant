@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("prancha /estilo (dev)", () => {
-  it("mostra tipografia, paletas dos 3 temas, componentes e os 2 graficos", async () => {
+  it("mostra tipografia, paletas dos 3 temas, componentes e os graficos", async () => {
     await abrirPrancha();
     for (const secao of [
       "Tipografia",
@@ -54,7 +54,7 @@ describe("prancha /estilo (dev)", () => {
       "escuro",
       "bege",
     ]);
-    expect(screen.getAllByRole("figure")).toHaveLength(2);
+    expect(screen.getAllByRole("figure")).toHaveLength(4);
     expect(screen.getAllByText(/Newsreader/, { selector: "p" }).length).toBeGreaterThan(0);
   });
 

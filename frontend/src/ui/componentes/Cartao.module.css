@@ -28,63 +28,138 @@
   font-size: var(--texto-lg);
 }
 
-/* --- CartaoMetrica --- */
+/* --- CartaoMetrica (compacto, altura fixa; fiel a maquete do painel interativo) --- */
 
 .metrica {
-  gap: var(--espaco-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  column-gap: var(--espaco-2);
+  row-gap: 0.15rem;
+  height: 7.6rem;
+  padding: 0.85rem 1rem;
+  transition: opacity var(--duracao-rapida) var(--curva-saida);
+}
+
+@media (min-width: 768px) {
+  .metrica {
+    padding: 0.85rem 1rem;
+  }
+}
+
+.metricaEsmaecida {
+  opacity: 0.45;
+}
+
+.metricaDestacada {
+  border-color: var(--cor-selecao);
+  box-shadow: inset 0 0 0 1px var(--cor-selecao);
 }
 
 .rotulo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  grid-column: 1 / -1;
   font-family: var(--fonte-texto);
   font-size: var(--texto-sm);
-  font-weight: var(--peso-forte);
-  letter-spacing: var(--tracking-rotulo);
   color: var(--cor-texto-suave);
 }
 
-.valor {
-  font-family: var(--fonte-numero);
-  font-size: var(--texto-3xl);
-  font-weight: var(--peso-numero);
-  line-height: var(--altura-linha-numero);
-  letter-spacing: -0.015em;
-  font-variant-numeric: tabular-nums lining-nums;
-  overflow-wrap: anywhere;
+.marca {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
 }
 
-.heroi .valor {
-  font-size: var(--texto-display);
+.valor {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--fonte-numero);
+  font-size: 1.5rem;
+  font-weight: var(--peso-numero);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .valorSaida {
   color: var(--cor-saida);
 }
 
+.tendencia {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+
 .rodape {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: var(--espaco-2);
-  font-size: var(--texto-sm);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--texto-xs);
   color: var(--cor-texto-suave);
 }
 
 .variacao {
   display: inline-flex;
   align-items: center;
-  gap: var(--espaco-1);
+  gap: 0.15rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--raio-pilula);
   font-weight: var(--peso-forte);
   font-variant-numeric: tabular-nums;
 }
 
 .variacaoEntrada {
+  background: var(--cor-entrada-fundo);
   color: var(--cor-entrada);
 }
 
 .variacaoSaida {
+  background: var(--cor-saida-fundo);
   color: var(--cor-saida);
 }
 
 .variacaoNeutra {
+  background: var(--cor-superficie-2);
   color: var(--cor-texto-suave);
+}
+
+@media (max-width: 600px) {
+  .metrica {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 6.4rem;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .valor {
+    font-size: 1.15rem;
+  }
+
+  .tendencia {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    height: 22px;
+  }
+
+  .rodape {
+    font-size: var(--texto-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metrica {
+    transition: none;
+  }
 }

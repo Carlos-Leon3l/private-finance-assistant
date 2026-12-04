@@ -158,6 +158,27 @@ describe("temas.css: contraste WCAG AA", () => {
   });
 });
 
+describe("temas.css: tokens da v2 (selecao, investido, meta)", () => {
+  it("selecao e meta (contorno, marcador, linha) >= 3:1 sobre fundo e superficies", () => {
+    expect(
+      verificar([
+        ["selecao", SUPERFICIES, 3],
+        ["meta", SUPERFICIES, 3],
+      ]),
+    ).toEqual([]);
+  });
+
+  it("investido (texto) >= 4,5:1 sobre fundo, superficies e investido-fundo; meta (texto) >= 4,5:1", () => {
+    expect(
+      verificar([
+        ["investido", [...SUPERFICIES, "investido-fundo"], 4.5],
+        ["meta", SUPERFICIES, 4.5],
+        ["texto", ["investido-fundo"], 4.5],
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("temas.css: series distinguiveis (metodo da skill dataviz)", () => {
   it("vizinhas: Delta E OKLab >= 8 sob protanopia/deuteranopia e >= 15 com visao normal", () => {
     const falhas: string[] = [];
