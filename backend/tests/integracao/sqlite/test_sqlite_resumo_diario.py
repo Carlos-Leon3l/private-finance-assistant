@@ -128,3 +128,51 @@ def test_backfill_em_banco_da_fase_anterior(tmp_path, monkeypatch):
         ("2026-05-02", 0, 0, 70, 1),
     ]
     conn.close()
+
+
+def _semear_simples(banco):
+    with banco.transacao():
+        conta = banco.contas.obter_ou_criar_conta("", None, "Falsa")
+        imp = banco.importacoes.criar_importacao(conta.id, "csv", "e" * 64)
+        for i, valor in enumerate([-100, -50, 70, 20]):
+            banco.transacoes.inserir_se_nova(
+                _nova(imp.id, conta.id, i, date(2026, 5, 1 + i), valor)
+            )
+
+
+def test_reconstruir_resumo_diario_repara_e_e_idempotente(banco):
+    _semear_simples(banco)
+    conn = banco.conexao
+    assert banco.transacoes.resumo_diario_consistente()
+    conn.execute("UPDATE resumo_diario SET soma_centavos = soma_centavos + 999")
+    conn.execute("DELETE FROM resumo_diario WHERE debito = 0")
+    assert not banco.transacoes.resumo_diario_consistente()
+    banco.transacoes.reconstruir_resumo_diario()
+    _confere(conn)
+    assert banco.transacoes.resumo_diario_consistente()
+    antes = sorted(tuple(r) for r in conn.execute(CONSULTA_RESUMO))
+    banco.transacoes.reconstruir_resumo_diario()
+    assert sorted(tuple(r) for r in conn.execute(CONSULTA_RESUMO)) == antes
+
+
+def test_startup_reconstroi_resumo_inconsistente_com_aviso_generico(tmp_path, caplog):
+    caminho = tmp_path / "s.db"
+    with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+        _semear_simples(banco)
+        banco.conexao.execute("UPDATE resumo_diario SET quantidade = quantidade + 5")
+    with caplog.at_level("WARNING"):
+        with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+            _confere(banco.conexao)
+            assert banco.transacoes.resumo_diario_consistente()
+    avisos = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(avisos) == 1 and "FALSA" not in avisos[0]
+    assert not any(c.isdigit() for c in avisos[0])
+
+
+def test_startup_consistente_nao_loga(tmp_path, caplog):
+    caminho = tmp_path / "s.db"
+    with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+        _semear_simples(banco)
+    with caplog.at_level("WARNING"):
+        abrir_banco(caminho, segredo="segredo-de-teste").fechar()
+    assert not caplog.records

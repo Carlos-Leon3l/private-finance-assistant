@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import logging
 import re
 import sqlite3
 from collections.abc import Iterable, Sequence
@@ -64,6 +65,7 @@ __all__ = [
     "abrir_banco_da_config",
 ]
 
+LOG = logging.getLogger(__name__)
 SEED_CATEGORIAS = "categorias_padrao_v1"
 TAMANHO_MAXIMO_NOME_CATEGORIA = 60
 _LOTE_IN = 500
@@ -590,7 +592,29 @@ class TransacoesSqlite:
             for categoria_id, debito, soma, quantidade in linhas
         ]
 
+    def resumo_diario_consistente(self) -> bool:
+        """Checagem barata: contagem e soma de `transacoes` == as de `resumo_diario`."""
+        real = self._s.conn.execute(
+            "SELECT count(*), ifnull(sum(valor_centavos), 0) FROM transacoes"
+        ).fetchone()
+        resumo = self._s.conn.execute(
+            "SELECT ifnull(sum(quantidade), 0), ifnull(sum(soma_centavos), 0) FROM resumo_diario"
+        ).fetchone()
+        return tuple(real) == tuple(resumo)
+
+    def reconstruir_resumo_diario(self) -> None:
+        with self._s.transacao():
+            self._s.conn.execute("DELETE FROM resumo_diario")
+            self._s.conn.execute(
+                "INSERT INTO resumo_diario (data, categoria_id, debito, soma_centavos, quantidade)"
+                " SELECT data, ifnull(categoria_id, 0), valor_centavos < 0, sum(valor_centavos),"
+                " count(*) FROM transacoes"
+                " GROUP BY data, ifnull(categoria_id, 0), valor_centavos < 0"
+            )
+
     def maiores_saidas(self, de: date, ate: date, limite: int) -> list[Transacao]:
+        """Depende do indice parcial `idx_transacoes_saida_valor` (migracao 0004): a consulta
+        usa `INDEXED BY` e falha se ele nao existir."""
         # `INDEXED BY` (migracao 0004): percorre as saidas por valor e para no `limite`.
         linhas = self._s.conn.execute(
             f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes INDEXED BY idx_transacoes_saida_valor"
@@ -1104,6 +1128,9 @@ def abrir_banco(
         banco = BancoSqlite(conn, carregar_segredo(caminho, segredo), relogio)
         if semear:
             banco.categorias.semear_padrao()
+        if not banco.transacoes.resumo_diario_consistente():
+            LOG.warning("resumo_diario inconsistente; reconstruindo a partir de transacoes")
+            banco.transacoes.reconstruir_resumo_diario()
     except BaseException:
         conn.close()
         raise

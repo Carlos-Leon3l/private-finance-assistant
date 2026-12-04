@@ -191,3 +191,18 @@ def test_descricoes_nao_vazam_nos_logs(cliente, config, caplog):
         _analise(cliente, "2026-05-31", "2026-05-01")  # erro
     assert any(i["tipo"] == "maiores_gastos" for i in corpo["insights"])
     assert "DESCRICAO SECRETA" not in caplog.text
+
+
+def test_mes_cheio_dos_exemplos_igual_a_resumo_em_todos_os_meses(cliente):
+    assert enviar_ofx(cliente).status_code == 201
+    for item in cliente.get(f"{V1}/meses").json():
+        mes = item["mes"]
+        ano, numero = int(mes[:4]), int(mes[5:])
+        ultimo = calendar.monthrange(ano, numero)[1]
+        corpo = _analise(cliente, f"{mes}-01", f"{mes}-{ultimo:02d}").json()
+        resumo = cliente.get(f"{V1}/resumo", params={"mes": mes}).json()
+        assert corpo["totais"]["entradas"] == resumo["entradas"]
+        assert corpo["totais"]["saidas"] == resumo["saidas"]
+        assert corpo["totais"]["saldo"] == resumo["saldo_mes"]
+        assert corpo["categorias"] == resumo["por_categoria"]
+        assert corpo["sem_categoria"] == resumo["sem_categoria"]

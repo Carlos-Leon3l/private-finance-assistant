@@ -361,6 +361,14 @@ class RepositorioTransacoes(Protocol):
         """Somas por (categoria, sinal) do intervalo inclusivo, sem separar por mes."""
         ...
 
+    def resumo_diario_consistente(self) -> bool:
+        """Contagem e soma de `transacoes` batem com a pre-agregacao diaria (barato)."""
+        ...
+
+    def reconstruir_resumo_diario(self) -> None:
+        """Recalcula a pre-agregacao diaria a partir de `transacoes` (atomico, idempotente)."""
+        ...
+
     def maiores_saidas(self, de: date, ate: date, limite: int) -> list[Transacao]:
         """Os `limite` maiores debitos de gasto (sem categoria ou categoria `saida`) do
         intervalo, por valor absoluto desc, data desc, id desc."""
