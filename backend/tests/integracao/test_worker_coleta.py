@@ -1,0 +1,180 @@
+"""Worker: despacho por tipo e agendador da coleta (RF-04). Fontes FALSAS, sem rede."""
+
+import logging
+from datetime import UTC, date, datetime
+
+import pytest
+
+from assistente import worker
+from assistente.adaptadores.ia.falsa import ClassificadorFalso
+from assistente.adaptadores.sqlite import abrir_banco
+from assistente.aplicacao.agendador import Agendador
+from assistente.aplicacao.coletar_mercado import FontesMercado
+from assistente.dominio.mercado import Ponto
+from assistente.portas.fila import TIPO_COLETAR_MERCADO, StatusTarefa
+from assistente.portas.mercado import NovaNoticia
+from assistente.portas.repositorio import NovaTransacao
+
+
+class Relogio:
+    def __init__(self) -> None:
+        self.agora = datetime(2026, 12, 4, 13, 0, tzinfo=UTC)  # sexta, 10:00 em Brasilia
+
+    def __call__(self) -> datetime:
+        return self.agora
+
+
+class FontesFalsas:
+    def __init__(self) -> None:
+        self.chamadas = 0
+
+    def buscar_indicador(self, sgs: int, ultimas: int) -> list[Ponto]:
+        self.chamadas += 1
+        return [Ponto(date(2026, 12, 3), 150000)]
+
+    def buscar_cotacoes(self, ticker: str, intervalo: str) -> list[Ponto]:
+        self.chamadas += 1
+        return [Ponto(date(2026, 12, 3), 1_000_000)]
+
+    def buscar_noticias(self, url: str) -> list[NovaNoticia]:
+        self.chamadas += 1
+        return []
+
+
+@pytest.fixture
+def relogio():
+    return Relogio()
+
+
+@pytest.fixture
+def banco(tmp_path, relogio):
+    b = abrir_banco(tmp_path / "wc.db", segredo="segredo-de-teste", relogio=relogio)
+    yield b
+    b.fechar()
+
+
+def _fontes(falsas: FontesFalsas) -> FontesMercado:
+    return FontesMercado(indicadores=falsas, cotacoes=falsas, noticias=falsas)
+
+
+def _uma_transacao(banco) -> int:
+    conta = banco.contas.obter_ou_criar_conta("0001", None, "Worker")
+    imp = banco.importacoes.criar_importacao(conta.id, "csv", "arq-coleta")
+    tid, _ = banco.transacoes.inserir_se_nova(
+        NovaTransacao(
+            conta_id=conta.id,
+            importacao_id=imp.id,
+            formato="csv",
+            data=date(2026, 1, 3),
+            descricao="SORVETERIA FICTICIA OMEGA",
+            descricao_hash="dh-c",
+            descricao_regra="SORVETERIA FICTICIA OMEGA",
+            valor_centavos=-251,
+            hash_unico="wc-1",
+        )
+    )
+    return tid
+
+
+def test_despacha_coleta_e_classificacao_por_tipo(banco, relogio):
+    falsas = FontesFalsas()
+    coleta = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    (classif,) = banco.fila.enfileirar([_uma_transacao(banco)])
+    ganchos = []
+
+    n = worker.executar(
+        banco,
+        ClassificadorFalso(),
+        uma_vez=True,
+        relogio=relogio,
+        fontes=_fontes(falsas),
+        apos_coleta=ganchos.append,
+    )
+
+    assert n == 2
+    assert banco.fila.obter_tarefa(coleta).status is StatusTarefa.CONCLUIDA
+    assert banco.fila.obter_tarefa(classif).status is StatusTarefa.CONCLUIDA
+    assert falsas.chamadas == 6  # 3 BCB + 3 ativos do seed
+    assert len(ganchos) == 1
+    assert banco.mercado.ultimo_sucesso() is not None
+
+
+def _parar_apos(voltas: int):
+    contagem: list[int] = []
+
+    def parar() -> bool:
+        contagem.append(1)
+        return len(contagem) > voltas
+
+    return parar
+
+
+def test_sem_fontes_a_coleta_falha_de_vez_sem_pausa_e_o_laco_segue(banco, relogio, caplog):
+    caplog.set_level(logging.DEBUG)
+    coleta = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    (classif,) = banco.fila.enfileirar([_uma_transacao(banco)])
+    dormidas: list[float] = []
+
+    n = worker.executar(
+        banco,
+        ClassificadorFalso(),
+        intervalo=1,
+        pausa_falha=99,
+        relogio=relogio,
+        dormir=dormidas.append,
+        parar=_parar_apos(3),
+    )
+
+    assert n == 2
+    t = banco.fila.obter_tarefa(coleta)
+    assert (t.status, t.erro, t.tentativas) == (StatusTarefa.FALHOU, "fontes_nao_configuradas", 1)
+    assert banco.fila.obter_tarefa(classif).status is StatusTarefa.CONCLUIDA
+    assert 99 not in dormidas  # sem pausa de falha atrasando a classificacao
+    assert "fontes_nao_configuradas" in caplog.text
+
+
+class IAQueNaoDeveSerChamada:
+    def classificar(self, *_a, **_k):
+        raise AssertionError("tipo desconhecido nao deve ir a IA")
+
+
+def test_tipo_desconhecido_falha_de_vez_sem_concluir_em_silencio(banco, relogio, caplog):
+    caplog.set_level(logging.DEBUG)
+    tid = banco.fila.enfileirar_tarefa("tipo_ficticio")
+    dormidas: list[float] = []
+
+    n = worker.executar(
+        banco,
+        IAQueNaoDeveSerChamada(),
+        intervalo=1,
+        pausa_falha=99,
+        relogio=relogio,
+        dormir=dormidas.append,
+        parar=_parar_apos(2),
+    )
+
+    assert n == 1
+    t = banco.fila.obter_tarefa(tid)
+    assert (t.status, t.erro, t.tentativas) == (StatusTarefa.FALHOU, "tipo_desconhecido", 1)
+    assert 99 not in dormidas
+    assert "tipo_desconhecido" in caplog.text
+
+
+def test_agendador_no_laco_enfileira_uma_vez_e_coleta(banco, relogio):
+    falsas = FontesFalsas()
+    agendador = Agendador(banco.fila, banco.mercado, relogio)
+    parar = _parar_apos(4)
+
+    n = worker.executar(
+        banco,
+        ClassificadorFalso(),
+        relogio=relogio,
+        dormir=lambda _s: None,
+        parar=parar,
+        fontes=_fontes(falsas),
+        agendador=agendador,
+    )
+
+    assert n == 1  # so a coleta do inicio (nunca houve sucesso)
+    tarefas = banco.fila.listar_tarefas()
+    assert [(t.tipo, t.status) for t in tarefas] == [(TIPO_COLETAR_MERCADO, StatusTarefa.CONCLUIDA)]

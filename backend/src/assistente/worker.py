@@ -6,6 +6,14 @@ pedem a parada: a tarefa em andamento termina antes e o worker sai no fim da ite
 (ocioso, em ate `--intervalo` segundos). Com `--uma-vez`, sai quando nao houver mais
 tarefa disponivel agora.
 
+Despacho por `tarefa.tipo` (RF-04): `classificar` segue o caminho de sempre;
+`coletar_mercado` roda `aplicacao.coletar_mercado` com as `fontes` injetadas. Enquanto os
+coletores reais nao forem ligados (#30), `main` nao tem fontes: a tarefa de coleta (pedida
+pela API) vai direto a `falhou` com o codigo `fontes_nao_configuradas` (sem novas
+tentativas nem pausa) e o laco segue; tipo sem processador falha com `tipo_desconhecido`.
+Sem fontes, `main` tambem nao liga o agendador (evita tarefas que so falham).
+Com `agendador`, cada volta do laco verifica as janelas (dias uteis 09:00 e 18:30, UTC-03:00).
+
 Privacidade (RNF-01): os logs trazem so ids, contagens, codigos e duracoes.
 """
 
@@ -20,8 +28,16 @@ from types import FrameType
 from assistente.adaptadores.ia.lmstudio import ClassificadorLMStudio
 from assistente.adaptadores.sqlite.conexao import Relogio, agora_utc
 from assistente.adaptadores.sqlite.repositorios import BancoSqlite, abrir_banco_da_config
-from assistente.aplicacao.classificar import processar_proxima_tarefa
+from assistente.aplicacao.agendador import Agendador
+from assistente.aplicacao.classificar import ProcessadorTarefa, processar_proxima_tarefa
+from assistente.aplicacao.coletar_mercado import (
+    AposColeta,
+    FontesMercado,
+    ResultadoColeta,
+    processar_tarefa_coleta,
+)
 from assistente.config import PADRAO_IA_TIMEOUT, carregar_config
+from assistente.portas.fila import TIPO_COLETAR_MERCADO, Tarefa
 from assistente.portas.ia import ClassificadorIA
 
 __all__ = ["INTERVALO_PADRAO", "PAUSA_APOS_FALHA", "Parada", "executar", "main"]
@@ -52,6 +68,10 @@ def _codigo_excecao(erro: BaseException) -> str:
     return f"excecao:{type(erro).__name__.lower()}"
 
 
+def _nada_apos_coleta(_resultado: ResultadoColeta) -> None:
+    return None
+
+
 def executar(
     banco: BancoSqlite,
     ia: ClassificadorIA,
@@ -62,11 +82,26 @@ def executar(
     dormir: Dormir | None = None,
     relogio: Relogio = agora_utc,
     parar: Callable[[], bool] = lambda: False,
+    fontes: FontesMercado | None = None,
+    agendador: Agendador | None = None,
+    apos_coleta: AposColeta | None = None,
 ) -> int:
     """Laco principal; devolve quantas tarefas foram processadas."""
     if dormir is None:
         dormir = time.sleep
     processadas = 0
+
+    def coletar(tarefa: Tarefa) -> bool:
+        return processar_tarefa_coleta(
+            banco.fila,
+            banco.mercado,
+            tarefa,
+            fontes,
+            apos_coleta=apos_coleta or _nada_apos_coleta,
+            relogio=relogio,
+        )
+
+    processadores: dict[str, ProcessadorTarefa] = {TIPO_COLETAR_MERCADO: coletar}
     try:
         while not parar():
             houve_falha = False
@@ -76,11 +111,17 @@ def executar(
                 houve_falha = True
 
             try:
+                if agendador is not None:
+                    agendador.verificar()  # nunca propaga: erro do banco so vira codigo
                 devolvidas = banco.fila.recuperar_presas(relogio())
                 if devolvidas:
                     _log.warning("worker: tarefas_presas_devolvidas=%d", devolvidas)
                 trabalhou = processar_proxima_tarefa(
-                    banco, banco.fila, ia, ao_falhar=sinalizar_falha
+                    banco,
+                    banco.fila,
+                    ia,
+                    ao_falhar=sinalizar_falha,
+                    processadores=processadores,
                 )
             except Exception as erro:  # falha inesperada: registra so o codigo e segue
                 _log.error("worker: erro codigo=%s", _codigo_excecao(erro))
