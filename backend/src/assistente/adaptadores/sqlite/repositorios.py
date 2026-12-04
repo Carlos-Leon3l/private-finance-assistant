@@ -21,6 +21,7 @@ from assistente.adaptadores.sqlite.conexao import (
     ler_instante,
 )
 from assistente.adaptadores.sqlite.fila import FilaSqlite
+from assistente.adaptadores.sqlite.mercado import MercadoSqlite
 from assistente.config import Config
 from assistente.dominio.analise import DadosMes
 from assistente.dominio.categoria import CATEGORIAS_PADRAO, Categoria, TipoCategoria
@@ -1096,6 +1097,7 @@ class BancoSqlite:
         self.regras = RegrasSqlite(self._sessao)
         self.saldos = SaldosSqlite(self._sessao)
         self.fila = FilaSqlite(self._sessao)
+        self.mercado = MercadoSqlite(self._sessao)
 
     @property
     def conexao(self) -> sqlite3.Connection:

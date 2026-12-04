@@ -372,3 +372,72 @@ def test_dois_processos_nunca_reivindicam_a_mesma_tarefa(tmp_path, caminho, banc
     todas = saidas[0] + saidas[1]
     assert len(todas) == len(set(todas)) == total
     assert banco.fila.contar_tarefas(StatusTarefa.CONCLUIDA) == total
+
+
+# ------------------------------------------------------- enfileirar_tarefa (Fase 2)
+
+
+def test_enfileirar_tarefa_idempotente_enquanto_ativa(banco):
+    from assistente.portas.fila import TIPO_COLETAR_MERCADO
+
+    primeira = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    assert banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO) == primeira
+    tarefa = banco.fila.obter_tarefa(primeira)
+    assert tarefa.tipo == TIPO_COLETAR_MERCADO
+    assert tarefa.status is StatusTarefa.PENDENTE and tarefa.itens == ()
+
+    reivindicada = banco.fila.reivindicar()
+    assert reivindicada.id == primeira
+    assert banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO) == primeira  # processando
+
+    banco.fila.concluir(reivindicada)
+    nova = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    assert nova != primeira
+    assert banco.fila.contar_tarefas() == 2
+
+
+def test_enfileirar_tarefa_apos_falha_definitiva_cria_outra(banco, relogio):
+    from assistente.portas.fila import MAX_TENTATIVAS
+
+    primeira = banco.fila.enfileirar_tarefa("coletar_mercado")
+    for _ in range(MAX_TENTATIVAS):
+        tarefa = banco.fila.reivindicar()
+        assert tarefa is not None and tarefa.id == primeira
+        banco.fila.registrar_falha(tarefa, "timeout")
+        relogio.avancar(minutes=5)
+    assert banco.fila.obter_tarefa(primeira).status is StatusTarefa.FALHOU
+    assert banco.fila.enfileirar_tarefa("coletar_mercado") != primeira
+
+
+@pytest.mark.parametrize("tipo", ["classificar", "", "Coletar", "coletar mercado", "a" * 41, 3])
+def test_enfileirar_tarefa_rejeita_tipo_invalido(banco, tipo):
+    with pytest.raises(ValueError):
+        banco.fila.enfileirar_tarefa(tipo)
+    assert banco.fila.contar_tarefas() == 0
+
+
+def test_enfileirar_tarefa_nao_mexe_em_classificar(banco):
+    ids = _transacoes(banco, 3)
+    criadas = banco.fila.enfileirar(ids)
+    coleta = banco.fila.enfileirar_tarefa("coletar_mercado")
+    assert coleta not in criadas
+    assert banco.fila.ids_em_tarefas_ativas() == set(ids)
+    assert banco.fila.enfileirar(ids) == []
+
+
+def test_enfileirar_tarefa_concorrente_cria_uma_so(caminho, relogio):
+    abrir_banco(caminho, segredo="segredo-de-teste").fechar()
+    barreira = threading.Barrier(6)
+    resultados: list[int] = []
+
+    def pedir() -> None:
+        with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+            barreira.wait()
+            resultados.append(b.fila.enfileirar_tarefa("coletar_mercado"))
+
+    threads = [threading.Thread(target=pedir) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert len(resultados) == 6 and len(set(resultados)) == 1
