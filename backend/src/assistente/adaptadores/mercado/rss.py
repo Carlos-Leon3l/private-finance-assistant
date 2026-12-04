@@ -10,7 +10,6 @@
 import re
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from html import unescape
 from html.parser import HTMLParser
 from xml.etree.ElementTree import Element, ParseError
 
@@ -49,12 +48,15 @@ class _SoTexto(HTMLParser):
 
 
 def texto_puro(bruto: str) -> str:
-    """Remove tags HTML (e o conteudo de script/style), decodifica entidades e colapsa espacos."""
+    """Texto puro: sem tags (nem conteudo de script/style), sem `<`/`>`, espacos colapsados."""
     leitor = _SoTexto()
     leitor.feed(bruto)
     leitor.close()
-    texto = unescape("".join(leitor.partes))
-    texto = "".join(c for c in texto if c.isprintable() or c.isspace())
+    # Entidades ja foram decodificadas uma vez pelo parser; `<` e `>` restantes (titulo
+    # escapado duas vezes) sao removidos para que nenhum HTML chegue ao titulo final.
+    texto = "".join(
+        c for c in "".join(leitor.partes) if (c.isprintable() or c.isspace()) and c not in "<>"
+    )
     return _ESPACOS.sub(" ", texto).strip()[:TAMANHO_MAXIMO_TITULO]
 
 

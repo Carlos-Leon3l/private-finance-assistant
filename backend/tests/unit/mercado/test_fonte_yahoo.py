@@ -43,7 +43,7 @@ def test_url_so_tem_ticker_e_intervalo(intervalo) -> None:
     fonte.buscar_cotacoes("usdbrl=x", intervalo)
     caminhos = []
     for req in rede.requisicoes:
-        assert req.url.scheme == "https" and req.url.host == "query1.finance.yahoo.com"
+        assert req.url.scheme == "https" and req.headers["host"] == "query1.finance.yahoo.com"
         assert dict(req.url.params) == {"range": intervalo, "interval": "1d"}
         assert req.headers["user-agent"] == USER_AGENT
         assert "cookie" not in req.headers

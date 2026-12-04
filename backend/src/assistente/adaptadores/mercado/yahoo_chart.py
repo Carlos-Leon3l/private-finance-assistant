@@ -13,7 +13,7 @@ Numeros sao lidos com `parse_float=Decimal` (nunca passam por float).
 """
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from urllib.parse import quote
@@ -105,7 +105,7 @@ def _pontos(dados: object) -> list[Ponto]:
         or abs(deslocamento) > 14 * 3600
     ):
         raise ErroFonte("yahoo:formato")
-    por_data: dict = {}
+    por_data: dict[date, int | None] = {}
     for instante, fechamento in zip(instantes, fechamentos, strict=True):
         if not isinstance(instante, int) or isinstance(instante, bool):
             raise ErroFonte("yahoo:formato")

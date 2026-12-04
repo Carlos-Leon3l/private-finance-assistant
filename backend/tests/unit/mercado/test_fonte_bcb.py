@@ -31,7 +31,8 @@ def test_le_serie_com_lacuna_sem_float() -> None:
         Ponto(date(2026, 12, 3), 122500),
     ]
     url = rede.requisicoes[0].url
-    assert url.host == "api.bcb.gov.br"
+    assert url.host == "8.8.8.8"
+    assert rede.requisicoes[0].headers["host"] == "api.bcb.gov.br"
     assert url.path == "/dados/serie/bcdata.sgs.432/dados/ultimos/3"
     assert dict(url.params) == {"formato": "json"}
 
@@ -43,7 +44,7 @@ def test_url_so_tem_codigo_da_serie(indicador) -> None:
     fonte.buscar_indicador(indicador.sgs, 260)
     padrao = rf"/dados/serie/bcdata\.sgs\.{indicador.sgs}/dados(/ultimos/\d+)?"
     for req in rede.requisicoes:
-        assert req.url.scheme == "https" and req.url.host == "api.bcb.gov.br"
+        assert req.url.scheme == "https" and req.headers["host"] == "api.bcb.gov.br"
         assert re.fullmatch(padrao, req.url.path)
         assert set(req.url.params) <= {"formato", "dataInicial", "dataFinal"}
         for chave in ("dataInicial", "dataFinal"):

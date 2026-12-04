@@ -44,6 +44,10 @@ def test_guarda_bloqueia_socket_real() -> None:
         "::ffff:127.0.0.1",
         "::ffff:10.0.0.1",
         "2002:7f00:1::",
+        "64:ff9b::7f00:1",
+        "64:ff9b::a00:1",
+        "64:ff9b::c0a8:101",
+        "64:ff9b:1::808:808",
         "lixo",
     ],
 )
@@ -51,7 +55,7 @@ def test_ip_nao_publico_rejeitado(ip: str) -> None:
     assert not ip_publico(ip)
 
 
-@pytest.mark.parametrize("ip", ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"])
+@pytest.mark.parametrize("ip", ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "64:ff9b::808:808"])
 def test_ip_publico_aceito(ip: str) -> None:
     assert ip_publico(ip)
 
@@ -208,22 +212,96 @@ def test_timeout_vira_codigo(montar) -> None:
     assert erro.value.codigo == "rede:timeout"
 
 
-def test_leitura_lenta_estoura_prazo_total() -> None:
-    instantes = iter([0.0, 0.0, 11.0, 12.0, 13.0])
+class Relogio:
+    def __init__(self) -> None:
+        self.agora = 0.0
 
-    def gerar():
-        yield b"a"
-        yield b"b"
+    def __call__(self) -> float:
+        return self.agora
 
-    transporte = httpx.MockTransport(lambda r: httpx.Response(200, content=gerar()))
+
+def _cliente_com_relogio(manipulador, relogio: Relogio) -> tuple[ClienteSeguro, list]:
+    pedidos: list[httpx.Request] = []
+
+    def registrar(req: httpx.Request) -> httpx.Response:
+        pedidos.append(req)
+        return manipulador(req)
+
     cliente = ClienteSeguro(
-        httpx.Client(transport=transporte),
+        httpx.Client(transport=httpx.MockTransport(registrar)),
         resolvedor=resolvedor_publico,
-        relogio=lambda: next(instantes),
+        relogio=relogio,
     )
+    return cliente, pedidos
+
+
+def test_prazo_total_cobre_todos_os_saltos() -> None:
+    relogio = Relogio()
+
+    def lento_e_redirecionando(req: httpx.Request) -> httpx.Response:
+        relogio.agora += 4.0  # conexao + cabecalhos de cada salto
+        n = int(req.url.path.strip("/"))
+        return httpx.Response(302, headers={"location": f"/{n + 1}"})
+
+    cliente, pedidos = _cliente_com_relogio(lento_e_redirecionando, relogio)
+    with pytest.raises(ErroFonte) as erro:
+        cliente.obter("https://a.exemplo/0")
+    assert erro.value.codigo == "rede:timeout"
+    # Cada salto recebe so o tempo que resta do prazo de 10 s.
+    assert [p.extensions["timeout"]["connect"] for p in pedidos] == [10.0, 6.0, 2.0]
+    assert [p.extensions["timeout"]["read"] for p in pedidos] == [10.0, 6.0, 2.0]
+
+
+def test_prazo_esgotado_antes_do_proximo_salto_nao_conecta() -> None:
+    relogio = Relogio()
+
+    def redireciona(req: httpx.Request) -> httpx.Response:
+        relogio.agora = 10.0
+        return httpx.Response(302, headers={"location": "/outro"})
+
+    cliente, pedidos = _cliente_com_relogio(redireciona, relogio)
     with pytest.raises(ErroFonte) as erro:
         cliente.obter("https://a.exemplo/")
     assert erro.value.codigo == "rede:timeout"
+    assert len(pedidos) == 1
+
+
+def test_leitura_lenta_do_corpo_estoura_prazo_total() -> None:
+    relogio = Relogio()
+
+    def gerar():
+        yield b"a"
+        relogio.agora = 11.0
+        yield b"b"
+
+    cliente, _ = _cliente_com_relogio(lambda r: httpx.Response(200, content=gerar()), relogio)
+    with pytest.raises(ErroFonte) as erro:
+        cliente.obter("https://a.exemplo/")
+    assert erro.value.codigo == "rede:timeout"
+
+
+def test_conecta_no_ip_validado_com_host_e_sni(montar) -> None:
+    resolucoes: list[str] = []
+
+    def resolvedor(host: str, _porta: int) -> list[str]:
+        resolucoes.append(host)
+        return ["8.8.4.4"] if host == "a.exemplo" else ["2606:4700:4700::1111"]
+
+    def responder(req: httpx.Request) -> httpx.Response:
+        if req.headers["host"] == "a.exemplo":
+            return httpx.Response(302, headers={"location": "https://b.exemplo/fim?x=1"})
+        return httpx.Response(200, content=b"ok")
+
+    cliente, rede = montar(responder, resolvedor=resolvedor)
+    resposta = cliente.obter("https://a.exemplo/inicio")
+    assert resposta.url == "https://b.exemplo/fim?x=1"
+    assert resolucoes == ["a.exemplo", "b.exemplo"]
+    esperado = [
+        ("https://8.8.4.4/inicio", "a.exemplo"),
+        ("https://[2606:4700:4700::1111]/fim?x=1", "b.exemplo"),
+    ]
+    assert [(str(r.url), r.headers["host"]) for r in rede.requisicoes] == esperado
+    assert [r.extensions["sni_hostname"] for r in rede.requisicoes] == ["a.exemplo", "b.exemplo"]
 
 
 def test_falha_de_conexao_vira_codigo(montar) -> None:

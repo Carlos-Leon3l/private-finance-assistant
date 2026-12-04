@@ -3,17 +3,19 @@
 Regras (SSRF e vazamento):
 - so `https`, porta padrao (443), sem credenciais na URL;
 - o host precisa resolver SOMENTE para IPs publicos: bloqueia loopback, faixas
-  privadas, link-local, reservadas, multicast, `::1` e IPv4 mapeado em IPv6;
+  privadas, link-local, reservadas, multicast, `::1`; IPv4 mapeado em IPv6 e NAT64
+  (`64:ff9b::/96`) sao avaliados pelo IPv4 embutido;
 - no maximo 3 redirecionamentos, cada destino revalidado pelas mesmas regras;
-- corpo lido em streaming, ate 2 MB (ja descomprimido), e timeout de 10 s
-  (por operacao e no total da leitura);
+- corpo lido em streaming, ate 2 MB (ja descomprimido);
+- prazo total de 10 s por requisicao, cobrindo todos os saltos (conexao,
+  cabecalhos e corpo);
 - User-Agent generico, sem cookies guardados entre requisicoes, sem proxy do ambiente.
 
 Falhas viram `ErroFonte` com codigo `rede:*`; nunca a mensagem da excecao.
 
-Risco residual conhecido: o httpx resolve o host de novo ao conectar (janela de
-DNS rebinding entre a validacao e a conexao). Mitigado pela revalidacao a cada salto
-e pelo fato de so codigos de series, tickers e URLs de feeds sairem do PC.
+DNS rebinding: a conexao vai direto ao IP validado (sem segunda resolucao), com o
+cabecalho `Host` e o SNI do nome original; o certificado TLS continua verificado
+contra o nome.
 """
 
 import ipaddress
@@ -61,8 +63,16 @@ def resolver_dns(host: str, porta: int) -> list[str]:
     return [str(info[4][0]) for info in infos]
 
 
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")  # IPv4 embutido nos 32 bits finais
+_NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
+
+
 def ip_publico(endereco: str) -> bool:
-    """True so para IP global e unicast (IPv4 mapeado em IPv6 e avaliado como IPv4)."""
+    """True so para IP global e unicast.
+
+    IPv4 mapeado em IPv6 e NAT64 (`64:ff9b::/96`) sao avaliados pelo IPv4 embutido;
+    NAT64 local (`64:ff9b:1::/48`), 6to4 e Teredo sao rejeitados.
+    """
     try:
         ip = ipaddress.ip_address(endereco.split("%", 1)[0])
     except ValueError:
@@ -70,7 +80,9 @@ def ip_publico(endereco: str) -> bool:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
-        elif ip.sixtofour is not None or ip.teredo is not None:
+        elif ip in _NAT64:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        elif ip in _NAT64_LOCAL or ip.sixtofour is not None or ip.teredo is not None:
             return False
     return not (
         ip.is_loopback
@@ -124,8 +136,12 @@ class ClienteSeguro:
 
     # ------------------------------------------------------------------ validacao
 
-    def validar_url(self, url: str) -> httpx.URL:
-        """Valida esquema, porta, credenciais e IPs do host. Falha -> `ErroFonte`."""
+    def validar_url(self, url: str) -> tuple[httpx.URL, str]:
+        """Valida esquema, porta, credenciais e IPs do host. Falha -> `ErroFonte`.
+
+        Devolve a URL e o IP validado: a conexao e feita nesse IP (sem nova resolucao),
+        o que fecha a janela de DNS rebinding.
+        """
         if not isinstance(url, str) or not url.strip() or len(url) > TAMANHO_MAXIMO_URL:
             raise ErroFonte("rede:url_invalida")
         try:
@@ -156,33 +172,49 @@ class ClienteSeguro:
             raise ErroFonte("rede:dns")
         if not all(ip_publico(e) for e in enderecos):
             raise ErroFonte("rede:ip_bloqueado")
-        return alvo
+        return alvo, enderecos[0].split("%", 1)[0]
 
     # ------------------------------------------------------------------ requisicao
 
     def obter(self, url: str) -> Resposta:
-        """GET com redirecionamentos revalidados e corpo limitado."""
+        """GET com redirecionamentos revalidados e corpo limitado.
+
+        O prazo de `timeout` segundos vale para a requisicao inteira: todos os saltos,
+        conexao, cabecalhos e corpo.
+        """
         inicio = self._relogio()
-        atual = str(self.validar_url(url))
+        alvo, ip = self.validar_url(url)
         for _ in range(self._max_redirecionamentos + 1):
-            status, corpo, destino = self._um_salto(atual, inicio)
+            status, corpo, destino = self._um_salto(alvo, ip, inicio)
             if destino is None:
-                return Resposta(status=status, corpo=corpo, url=atual)
-            atual = str(self.validar_url(urljoin(atual, destino)))
+                return Resposta(status=status, corpo=corpo, url=str(alvo))
+            alvo, ip = self.validar_url(urljoin(str(alvo), destino))
         raise ErroFonte("rede:redirecionamentos")
 
-    def _um_salto(self, url: str, inicio: float) -> tuple[int, bytes, str | None]:
+    def _restante(self, inicio: float) -> float:
+        restante = self._timeout - (self._relogio() - inicio)
+        if restante <= 0:
+            raise ErroFonte("rede:timeout")
+        return restante
+
+    def _um_salto(self, alvo: httpx.URL, ip: str, inicio: float) -> tuple[int, bytes, str | None]:
         # Sem cookies persistidos: nada identifica o usuario entre requisicoes.
         self._cliente.cookies.clear()
-        cabecalhos = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+        host = alvo.host
+        # Conecta no IP validado; Host e SNI levam o nome (o certificado e verificado
+        # contra o host, nao contra o IP).
+        url_ip = alvo.copy_with(host=ip)
+        cabecalhos = {"Host": host, "User-Agent": USER_AGENT, "Accept": "*/*"}
         try:
             with self._cliente.stream(
                 "GET",
-                url,
+                url_ip,
                 headers=cabecalhos,
                 follow_redirects=False,
-                timeout=httpx.Timeout(self._timeout),
+                timeout=httpx.Timeout(self._restante(inicio)),
+                extensions={"sni_hostname": host},
             ) as resposta:
+                self._restante(inicio)
                 if resposta.status_code in _REDIRECIONAMENTOS:
                     destino = resposta.headers.get("location")
                     if not destino:
@@ -198,8 +230,7 @@ class ClienteSeguro:
                     total += len(bloco)
                     if total > self._limite:
                         raise ErroFonte("rede:resposta_grande")
-                    if self._relogio() - inicio > self._timeout:
-                        raise ErroFonte("rede:timeout")
+                    self._restante(inicio)
                     partes.append(bloco)
                 return resposta.status_code, b"".join(partes), None
         except ErroFonte:

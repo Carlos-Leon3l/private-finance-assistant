@@ -38,7 +38,9 @@ def test_rss2_so_titulo_link_e_data_utc() -> None:
         NovaNoticia("Data invalida", "https://noticias.exemplo/c", None),
     ]
     assert {f.name for f in fields(NovaNoticia)} == {"titulo", "link", "publicada_em"}
-    assert [str(r.url) for r in rede.requisicoes] == ["https://noticias.exemplo/feed.xml"]
+    assert [(str(r.url), r.headers["host"]) for r in rede.requisicoes] == [
+        ("https://8.8.8.8/feed.xml", "noticias.exemplo")
+    ]
 
 
 def test_atom_prefere_link_alternate_e_converte_para_utc() -> None:
@@ -156,3 +158,13 @@ def test_rss_1_rdf() -> None:
     assert ler_feed(corpo) == [
         NovaNoticia("R", "https://r.exemplo/1", datetime(2026, 12, 1, 13, 0, tzinfo=UTC))
     ]
+
+
+def test_titulo_escapado_duas_vezes_nao_vira_html() -> None:
+    corpo = (
+        b"<rss><channel><item><title>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt; "
+        b"Juros &amp;amp; IPCA</title><link>https://x.exemplo/1</link></item></channel></rss>"
+    )
+    (noticia,) = ler_feed(corpo)
+    assert "<" not in noticia.titulo and ">" not in noticia.titulo
+    assert noticia.titulo == "scriptalert(1)/script Juros & IPCA"
