@@ -214,6 +214,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         categoria_id: 7,
         limite_periodo: 120_000,
         gasto: mercado,
+        restante_centavos: 120_000 - mercado,
         percentual: "107.08",
         situacao: "estourou",
       },
@@ -221,6 +222,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         categoria_id: 4,
         limite_periodo: 40_000,
         gasto: 34_000,
+        restante_centavos: 6_000,
         percentual: "85.00",
         situacao: "atencao",
       },
@@ -266,6 +268,7 @@ function analiseFalsa(de: string, ate: string, opcoes: OpcoesCubo = {}): Analise
         ],
       },
     ],
+    recorrentes: { quantidade: 1, total_mensal_centavos: 3_990 },
   };
 }
 

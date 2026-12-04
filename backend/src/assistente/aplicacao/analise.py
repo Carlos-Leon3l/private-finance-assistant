@@ -22,10 +22,12 @@ from assistente.dominio.insights import (
     QUANTIDADE_MAIORES_GASTOS,
     Insight,
     OrcamentoAvaliado,
+    ResumoRecorrentes,
     detectar_recorrentes,
     insights_de_categorias,
     insights_de_metas,
     maiores_gastos,
+    resumir_recorrentes,
 )
 from assistente.portas.repositorio import UnidadeDeTrabalho
 
@@ -47,6 +49,7 @@ class ResultadoAnalise:
     cubo: CuboAnalise
     comparativo: Comparativo | None
     insights: tuple[Insight, ...]
+    recorrentes: ResumoRecorrentes
 
 
 def _inicio_da_janela(fim: date) -> date:
@@ -99,4 +102,6 @@ def analisar(repo: UnidadeDeTrabalho, de: date, ate: date) -> ResultadoAnalise:
             )
             if maiores is not None:
                 insights.append(maiores)
-    return ResultadoAnalise(periodo, cubo, comparativo, tuple(insights))
+    return ResultadoAnalise(
+        periodo, cubo, comparativo, tuple(insights), resumir_recorrentes(insights)
+    )

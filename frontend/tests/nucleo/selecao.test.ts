@@ -45,6 +45,7 @@ const ANALISE: Analise = {
       categoria_id: 4,
       limite_periodo: 150_000,
       gasto: 420_037,
+      restante_centavos: -270_037,
       percentual: "280.02",
       situacao: "estourou",
     },
@@ -52,6 +53,7 @@ const ANALISE: Analise = {
       categoria_id: 1,
       limite_periodo: 900_000,
       gasto: 600_031,
+      restante_centavos: 299_969,
       percentual: "66.67",
       situacao: "ok",
     },
@@ -59,6 +61,7 @@ const ANALISE: Analise = {
       categoria_id: 8,
       limite_periodo: 90_000,
       gasto: 80_000,
+      restante_centavos: 10_000,
       percentual: "88.89",
       situacao: "atencao",
     },
@@ -106,6 +109,7 @@ const ANALISE: Analise = {
       ],
     },
   ],
+  recorrentes: { quantidade: 1, total_mensal_centavos: 5_000 },
 };
 
 function mes(

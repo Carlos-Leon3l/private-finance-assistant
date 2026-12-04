@@ -344,6 +344,7 @@ export interface components {
             meses: components["schemas"]["MesAnaliseDto"][];
             /** Orcamentos */
             orcamentos: components["schemas"]["OrcamentoAnaliseDto"][];
+            recorrentes: components["schemas"]["RecorrentesDto"];
             sem_categoria: components["schemas"]["SemCategoriaDto"];
             totais: components["schemas"]["TotaisAnaliseDto"];
         };
@@ -621,6 +622,8 @@ export interface components {
             limite_periodo: number;
             /** Percentual */
             percentual: string | null;
+            /** Restante Centavos */
+            restante_centavos: number;
             /**
              * Situacao
              * @enum {string}
@@ -686,6 +689,16 @@ export interface components {
             title: string;
             /** Type */
             type: string;
+        };
+        /**
+         * RecorrentesDto
+         * @description Resumo dos gastos recorrentes detectados (soma calculada no dominio).
+         */
+        RecorrentesDto: {
+            /** Quantidade */
+            quantidade: number;
+            /** Total Mensal Centavos */
+            total_mensal_centavos: number;
         };
         /** RegraDto */
         RegraDto: {

@@ -13,7 +13,8 @@ Regras (centavos `int`; percentuais `Decimal` com 2 casas, meio-par):
   id desc).
 - `recorrente`: mesma descricao normalizada (`normalizar_para_hash_v1`) com saida em >= 3 dos
   ultimos 4 meses; valor mensal (soma das saidas da descricao no mes) dentro de +-10% da mediana
-  de todos os meses em que ocorre; conta so os meses dentro da faixa.
+  de todos os meses em que ocorre; conta so os meses dentro da faixa. O total mensal
+  (`resumir_recorrentes`) soma esses valores (mediana) dos recorrentes detectados.
 - `meta_estourada` (gasto > limite) / `meta_em_atencao` (gasto >= 80% do limite).
 """
 
@@ -38,12 +39,14 @@ __all__ = [
     "TOLERANCIA_RECORRENTE_PERCENTUAL",
     "Insight",
     "ItemGasto",
+    "ResumoRecorrentes",
     "OrcamentoAvaliado",
     "TipoInsight",
     "detectar_recorrentes",
     "insights_de_categorias",
     "insights_de_metas",
     "maiores_gastos",
+    "resumir_recorrentes",
     "situacao_da_meta",
 ]
 
@@ -93,6 +96,20 @@ class OrcamentoAvaliado:
     categoria_id: int
     limite_periodo: int
     gasto: int
+
+
+@dataclass(frozen=True, slots=True)
+class ResumoRecorrentes:
+    """Quantos recorrentes foram detectados e quanto somam por mes (centavos inteiros)."""
+
+    quantidade: int
+    total_mensal_centavos: int
+
+
+def resumir_recorrentes(insights: Iterable[Insight]) -> ResumoRecorrentes:
+    """Soma o valor mensal dos insights `recorrente` (a conta de dinheiro fica no dominio)."""
+    valores = [i.valor_centavos or 0 for i in insights if i.tipo is TipoInsight.RECORRENTE]
+    return ResumoRecorrentes(len(valores), sum(valores))
 
 
 def _percentual(parte: int, total: int) -> Decimal:

@@ -23,6 +23,7 @@ CHAVES_RAIZ = {
     "comparativo",
     "orcamentos",
     "insights",
+    "recorrentes",
 }
 
 
@@ -176,12 +177,25 @@ def test_orcamentos_e_insight_de_meta(cliente, config):
             "categoria_id": mercado,
             "limite_periodo": 10000,
             "gasto": 9000,
+            "restante_centavos": 1000,
             "percentual": "90.00",
             "situacao": "atencao",
         }
     ]
     meta = [i for i in corpo["insights"] if i["tipo"] == "meta_em_atencao"]
     assert meta and meta[0]["categoria_id"] == mercado and meta[0]["valor_centavos"] == 9000
+
+
+def test_recorrentes_total_mensal_somado_no_backend(cliente, config):
+    lancamentos = []
+    for mes, valor in ((2, 5000), (3, 5100), (4, 4950), (5, 5000)):
+        lancamentos.append((date(2026, mes, 12), "Assinatura Streaming", -valor, "Assinaturas"))
+        lancamentos.append((date(2026, mes, 15), "Academia", -valor * 2, "Saúde"))
+    _semear(config, lancamentos)
+    corpo = _analise(cliente, "2026-05-01", "2026-05-31").json()
+    assert corpo["recorrentes"] == {"quantidade": 2, "total_mensal_centavos": 15000}
+    vazio = _analise(cliente, "2026-01-01", "2026-01-31").json()
+    assert vazio["recorrentes"] == {"quantidade": 0, "total_mensal_centavos": 0}
 
 
 def test_descricoes_nao_vazam_nos_logs(cliente, config, caplog):

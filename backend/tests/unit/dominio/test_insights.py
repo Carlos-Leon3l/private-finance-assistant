@@ -10,6 +10,7 @@ from assistente.dominio.insights import (
     insights_de_categorias,
     insights_de_metas,
     maiores_gastos,
+    resumir_recorrentes,
     situacao_da_meta,
 )
 from assistente.dominio.transacao import Transacao
@@ -157,3 +158,15 @@ def test_insights_de_metas_estourada_e_atencao_positivo_e_negativo():
         10000,
         Decimal("120.00"),
     )
+
+
+def test_resumir_recorrentes_soma_so_os_recorrentes():
+    base = [_t(i, date(2026, m, 5), -5000, "A") for i, m in enumerate((2, 3, 4))]
+    base += [_t(10 + i, date(2026, m, 6), -2500, "B") for i, m in enumerate((2, 3, 4))]
+    achados = detectar_recorrentes(base, date(2026, 4, 30))
+    resumo = resumir_recorrentes(achados)
+    assert (resumo.quantidade, resumo.total_mensal_centavos) == (2, 7500)
+    assert resumir_recorrentes([]) == resumir_recorrentes(
+        [i for i in achados if i.tipo is TipoInsight.MAIORES_GASTOS]
+    )
+    assert resumir_recorrentes([]).total_mensal_centavos == 0
