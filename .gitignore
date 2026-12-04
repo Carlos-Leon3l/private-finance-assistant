@@ -10,8 +10,18 @@ dados/
 *.sqlite3-wal
 *.sqlite3-shm
 *.ofx
-!backend/exemplos/**/*.ofx
 *.qfx
+# Extratos e planilhas exportados de bancos (CSV, Excel, PDF...)
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.pdf
+# Unica excecao: extratos 100% ficticios gerados por backend/scripts/gerar_exemplos.py
+!backend/exemplos/**/*.ofx
+!backend/exemplos/**/*.csv
 
 # Segredos e scripts locais de execucao real
 *.segredo
@@ -19,6 +29,10 @@ dados/
 .env.*
 /*.bat
 .claude/settings.local.json
+
+# Editores
+.vscode/
+.idea/
 
 # Python
 __pycache__/

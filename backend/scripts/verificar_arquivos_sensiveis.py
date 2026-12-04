@@ -2,20 +2,24 @@
 
 Usado pelo pre-commit: recebe a lista de arquivos do commit como argumentos
 e falha se algum deles for sensivel. Extratos de exemplo (falsos) devem ficar
-em `backend/exemplos/` (OFX falsos so sao aceitos nessa pasta).
+em `backend/exemplos/`: so nessa pasta extratos e planilhas (OFX, CSV, Excel, PDF...)
+sao aceitos.
 """
 
 import posixpath
 import re
 import sys
 
-# Unica excecao: OFX 100% falsos em backend/exemplos/ (gerados por gerar_exemplos.py).
+# Unica excecao: extratos 100% falsos em backend/exemplos/ (gerados por gerar_exemplos.py).
 PASTA_EXEMPLOS = "backend/exemplos/"
-REGRA_OFX = "extrato bancario (OFX/QFX)"
+REGRA_EXTRATO = "extrato ou planilha bancaria (OFX/QFX/CSV/TSV/Excel/ODS/PDF)"
 
 REGRAS = [
     (re.compile(r"(^|/)dados/", re.IGNORECASE), "pasta de dados reais"),
-    (re.compile(r"\.(ofx|qfx)$", re.IGNORECASE), REGRA_OFX),
+    (
+        re.compile(r"\.(ofx|qfx|csv|tsv|xls|xlsx|xlsm|ods|pdf)$", re.IGNORECASE),
+        REGRA_EXTRATO,
+    ),
     (
         re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$", re.IGNORECASE),
         "banco de dados local",
@@ -32,11 +36,7 @@ def main(arquivos: list[str]) -> int:
     for caminho in arquivos:
         normalizado = posixpath.normpath(caminho.replace("\\", "/"))
         for padrao, motivo in REGRAS:
-            if (
-                motivo == REGRA_OFX
-                and normalizado.startswith(PASTA_EXEMPLOS)
-                and normalizado.lower().endswith(".ofx")
-            ):
+            if motivo == REGRA_EXTRATO and normalizado.startswith(PASTA_EXEMPLOS):
                 continue
             if padrao.search(normalizado):
                 bloqueados.append((caminho, motivo))
