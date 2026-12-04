@@ -99,31 +99,71 @@ def test_despacha_coleta_e_classificacao_por_tipo(banco, relogio):
     assert banco.mercado.ultimo_sucesso() is not None
 
 
-def test_sem_fontes_a_coleta_falha_com_codigo_e_o_laco_segue(banco, relogio, caplog):
+def _parar_apos(voltas: int):
+    contagem: list[int] = []
+
+    def parar() -> bool:
+        contagem.append(1)
+        return len(contagem) > voltas
+
+    return parar
+
+
+def test_sem_fontes_a_coleta_falha_de_vez_sem_pausa_e_o_laco_segue(banco, relogio, caplog):
     caplog.set_level(logging.DEBUG)
     coleta = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
     (classif,) = banco.fila.enfileirar([_uma_transacao(banco)])
     dormidas: list[float] = []
 
     n = worker.executar(
-        banco, ClassificadorFalso(), uma_vez=True, relogio=relogio, dormir=dormidas.append
+        banco,
+        ClassificadorFalso(),
+        intervalo=1,
+        pausa_falha=99,
+        relogio=relogio,
+        dormir=dormidas.append,
+        parar=_parar_apos(3),
     )
 
     assert n == 2
     t = banco.fila.obter_tarefa(coleta)
-    assert (t.status, t.erro) == (StatusTarefa.PENDENTE, "fontes_nao_configuradas")
+    assert (t.status, t.erro, t.tentativas) == (StatusTarefa.FALHOU, "fontes_nao_configuradas", 1)
     assert banco.fila.obter_tarefa(classif).status is StatusTarefa.CONCLUIDA
+    assert 99 not in dormidas  # sem pausa de falha atrasando a classificacao
     assert "fontes_nao_configuradas" in caplog.text
+
+
+class IAQueNaoDeveSerChamada:
+    def classificar(self, *_a, **_k):
+        raise AssertionError("tipo desconhecido nao deve ir a IA")
+
+
+def test_tipo_desconhecido_falha_de_vez_sem_concluir_em_silencio(banco, relogio, caplog):
+    caplog.set_level(logging.DEBUG)
+    tid = banco.fila.enfileirar_tarefa("tipo_ficticio")
+    dormidas: list[float] = []
+
+    n = worker.executar(
+        banco,
+        IAQueNaoDeveSerChamada(),
+        intervalo=1,
+        pausa_falha=99,
+        relogio=relogio,
+        dormir=dormidas.append,
+        parar=_parar_apos(2),
+    )
+
+    assert n == 1
+    t = banco.fila.obter_tarefa(tid)
+    assert (t.status, t.erro, t.tentativas) == (StatusTarefa.FALHOU, "tipo_desconhecido", 1)
+    assert 99 not in dormidas
+    assert "tipo_desconhecido" in caplog.text
 
 
 def test_agendador_no_laco_enfileira_uma_vez_e_coleta(banco, relogio):
     falsas = FontesFalsas()
     agendador = Agendador(banco.fila, banco.mercado, relogio)
-    voltas = []
-
-    def parar() -> bool:
-        voltas.append(1)
-        return len(voltas) > 4
+    parar = _parar_apos(4)
 
     n = worker.executar(
         banco,

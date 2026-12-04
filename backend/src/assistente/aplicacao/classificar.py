@@ -12,12 +12,19 @@ from dataclasses import dataclass
 from assistente.dominio.categoria import categoria_compativel
 from assistente.dominio.normalizacao import normalizar_para_hash_v1
 from assistente.dominio.transacao import Estado, Origem, Sinal
-from assistente.portas.fila import TAMANHO_MAXIMO_LOTE, Fila, Tarefa, TarefaObsoleta
+from assistente.portas.fila import (
+    TAMANHO_MAXIMO_LOTE,
+    TIPO_CLASSIFICACAO,
+    Fila,
+    Tarefa,
+    TarefaObsoleta,
+)
 from assistente.portas.ia import ClassificadorIA, ErroIA, ItemClassificacao, RespostaItem
 from assistente.portas.repositorio import TransacaoRegistro, UnidadeDeTrabalho
 
 __all__ = [
     "CODIGOS_JSON_INVALIDO",
+    "CODIGO_TIPO_DESCONHECIDO",
     "CONFIANCA_MINIMA",
     "ProcessadorTarefa",
     "ResultadoLote",
@@ -29,6 +36,7 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 CONFIANCA_MINIMA = 0.6
+CODIGO_TIPO_DESCONHECIDO = "tipo_desconhecido"
 # Resposta sem JSON utilizavel: 1 nova tentativa e depois revisao (RF-05.5).
 CODIGOS_JSON_INVALIDO = frozenset({"json_invalido", "resposta_vazia"})
 
@@ -133,6 +141,21 @@ def _registrar_erro(fila: Fila, tarefa: Tarefa, erro: Exception) -> None:
     )
 
 
+def _falhar_tipo_desconhecido(fila: Fila, tarefa: Tarefa) -> None:
+    """Tipo sem processador: falha definitiva (nunca conclui em silencio). Nunca propaga."""
+    try:
+        fila.registrar_falha(tarefa, CODIGO_TIPO_DESCONHECIDO, definitiva=True)
+        _log.warning(
+            "worker: tarefa=%d codigo=%s status=falhou", tarefa.id, CODIGO_TIPO_DESCONHECIDO
+        )
+    except TarefaObsoleta:
+        _log.warning("worker: tarefa=%d obsoleta; falha descartada", tarefa.id)
+    except Exception as erro:
+        _log.error(
+            "worker: tarefa=%d falha ao registrar erro codigo=%s", tarefa.id, _codigo_excecao(erro)
+        )
+
+
 def _tratar_falha(fila: Fila, tarefa: Tarefa, erro: Exception) -> None:
     """Agenda a nova tentativa; se nem isso der certo, so registra o codigo (a tarefa sera
     devolvida por `recuperar_presas`). Nunca propaga: o laco do worker segue."""
@@ -165,7 +188,8 @@ def processar_proxima_tarefa(
 
     `processadores` despacha por `tarefa.tipo` (ex.: `coletar_mercado`): o processador
     recebe a tarefa ja reivindicada, conclui ou registra a falha dela e devolve False se
-    falhou (aciona `ao_falhar`). Tipos fora do mapa seguem o caminho de classificacao.
+    falhou de forma transitoria (aciona `ao_falhar`). So `classificar` segue o caminho de
+    classificacao; outro tipo sem processador falha de vez com `tipo_desconhecido`.
     """
     tarefa = fila.reivindicar()
     if tarefa is None:
@@ -174,6 +198,9 @@ def processar_proxima_tarefa(
     if processador is not None:
         if not processador(tarefa) and ao_falhar is not None:
             ao_falhar()
+        return True
+    if tarefa.tipo != TIPO_CLASSIFICACAO:
+        _falhar_tipo_desconhecido(fila, tarefa)
         return True
     inicio = cronometro()
     try:

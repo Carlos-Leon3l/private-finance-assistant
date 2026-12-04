@@ -9,8 +9,9 @@ tarefa disponivel agora.
 Despacho por `tarefa.tipo` (RF-04): `classificar` segue o caminho de sempre;
 `coletar_mercado` roda `aplicacao.coletar_mercado` com as `fontes` injetadas. Enquanto os
 coletores reais nao forem ligados (#30), `main` nao tem fontes: a tarefa de coleta (pedida
-pela API) falha com o codigo `fontes_nao_configuradas` pelas tentativas normais da fila e
-o laco segue; sem fontes, `main` tambem nao liga o agendador (evita tarefas que so falham).
+pela API) vai direto a `falhou` com o codigo `fontes_nao_configuradas` (sem novas
+tentativas nem pausa) e o laco segue; tipo sem processador falha com `tipo_desconhecido`.
+Sem fontes, `main` tambem nao liga o agendador (evita tarefas que so falham).
 Com `agendador`, cada volta do laco verifica as janelas (dias uteis 09:00 e 18:30, UTC-03:00).
 
 Privacidade (RNF-01): os logs trazem so ids, contagens, codigos e duracoes.

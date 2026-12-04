@@ -154,3 +154,18 @@ def test_erro_do_banco_so_registra_codigo_e_tenta_na_proxima_volta(caplog):
     assert "SEGREDO-FICTICIO" not in caplog.text
     assert ag.verificar() == 7
     assert fila.pedidos == [TIPO_COLETAR_MERCADO]
+
+
+def test_inicio_e_janela_ao_mesmo_tempo_enfileiram_uma_vez(caplog):
+    # Sexta 09:30, ultimo sucesso quinta 18:31 (15 h): vale pelo inicio E pela janela.
+    caplog.set_level(logging.INFO)
+    ag, relogio, fila, _ = _agendador(_brt(2026, 12, 4, 9, 30), _brt(2026, 12, 3, 18, 31))
+    assert ag.verificar() == 7
+    assert "motivo=inicio" in caplog.text
+    relogio.ir(_brt(2026, 12, 4, 9, 45))
+    assert ag.verificar() is None
+    assert len(fila.pedidos) == 1
+    relogio.ir(_brt(2026, 12, 4, 18, 30))
+    assert ag.verificar() == 7  # proxima janela: motivo janela
+    assert "motivo=janela" in caplog.text
+    assert len(fila.pedidos) == 2

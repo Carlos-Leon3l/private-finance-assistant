@@ -279,11 +279,14 @@ def test_tarefa_concluida_com_fontes(banco, relogio):
 def test_tarefa_sem_fontes_falha_com_codigo(banco, relogio):
     tid = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
     tarefa = banco.fila.reivindicar()
-    assert not processar_tarefa_coleta(banco.fila, banco.mercado, tarefa, None)
+    # Falha definitiva: devolve True (sem pausa de falha no worker) e sem novas tentativas.
+    assert processar_tarefa_coleta(banco.fila, banco.mercado, tarefa, None)
     t = banco.fila.obter_tarefa(tid)
     assert t.erro == CODIGO_FONTES_NAO_CONFIGURADAS
-    assert t.status is StatusTarefa.PENDENTE  # tentativas normais da fila
+    assert t.status is StatusTarefa.FALHOU
+    assert t.tentativas == 1
     assert banco.mercado.listar_coletas() == []
+    assert banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO) != tid  # libera novo pedido
 
 
 def test_erro_do_banco_na_coleta_vira_codigo_da_tarefa(banco, relogio, caplog):

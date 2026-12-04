@@ -247,12 +247,14 @@ def processar_tarefa_coleta(
     prazo: float = PRAZO_TOTAL,
     relogio: Relogio = _agora_utc,
 ) -> bool:
-    """Executa a tarefa `coletar_mercado` ja reivindicada; devolve False se ela falhou.
+    """Executa a tarefa `coletar_mercado` ja reivindicada. Devolve False so em falha
+    TRANSITORIA (o worker pausa antes da proxima tarefa).
 
-    Sem `fontes` (os coletores reais so sao ligados na #30), a tarefa vai a
-    `registrar_falha` com `fontes_nao_configuradas`: segue as tentativas normais da fila
-    e termina em `falhou`, liberando um novo pedido. Nunca propaga erro.
+    Sem `fontes` (os coletores reais so sao ligados na #30), a tarefa vai direto a
+    `falhou` com `fontes_nao_configuradas`, sem novas tentativas nem pausa: nao atrasa a
+    classificacao e libera um novo pedido. Nunca propaga erro.
     """
+    definitiva = fontes is None
     try:
         if fontes is None:
             codigo = CODIGO_FONTES_NAO_CONFIGURADAS
@@ -265,7 +267,7 @@ def processar_tarefa_coleta(
                 raise
             except Exception as erro:  # banco indisponivel ou bug: so o codigo
                 codigo = _codigo(erro)
-        status = fila.registrar_falha(tarefa, codigo)
+        status = fila.registrar_falha(tarefa, codigo, definitiva=definitiva)
         _log.warning(
             "coleta: falha tarefa=%d tentativa=%d codigo=%s status=%s",
             tarefa.id,
@@ -281,4 +283,4 @@ def processar_tarefa_coleta(
             tarefa.id,
             _codigo(erro_registro),
         )
-    return False
+    return definitiva
