@@ -7,13 +7,11 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
+import { ORIGEM_E2E } from "../playwright.config";
 import { semearDadosFicticios } from "./apoio/dados-ficticios";
 
 const exigir = createRequire(import.meta.url);
 const CODIGO_AXE = readFileSync(exigir.resolve("axe-core/axe.min.js"), "utf8");
-
-// O axe entra na pagina como script avulso (a CSP do app bloqueia script inline).
-test.use({ bypassCSP: true });
 
 const formato = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const brl = (centavos: number) => formato.format(centavos / 100).replace(/ /g, " ");
@@ -41,9 +39,14 @@ async function violacoesAxe(page: Page): Promise<string[]> {
     // biome-ignore lint/suspicious/noExplicitAny: `axe` e injetado como global pelo script acima.
     const resultado = await (globalThis as any).axe.run(document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      // Mantida desligada (religada, acusa meses do grafico, metas e ranking): o nome acessivel
+      // desses itens comeca pelo nome completo do mes/categoria e acrescenta valores e situacao,
+      // enquanto o texto visivel e fragmentado (rotulo curto do mes, nota "parcial", percentual).
+      // O axe compara a ordem das palavras (2.5.3); o nome ja contem o texto visivel principal,
+      // entao e falso positivo justificavel (nao e falha de comando por voz).
+      rules: { "label-content-name-mismatch": { enabled: false } },
       // "Rotulo no nome": os itens clicaveis dos graficos/metas tem nome acessivel mais rico que
       // o texto visivel (valor, situacao), sempre contendo o nome da categoria/mes.
-      rules: { "label-content-name-mismatch": { enabled: false } },
     });
     return resultado.violations.map(
       (v: { id: string; nodes: { target: string[] }[] }) =>
@@ -61,13 +64,14 @@ const valorDoCartao = async (page: Page, nome: string) => {
   return normalizar((await cartao.textContent()) ?? "");
 };
 
-test.describe("painel interativo", () => {
-  test.beforeAll(async ({ playwright }) => {
-    const api = await playwright.request.newContext({ baseURL: "http://127.0.0.1:8018" });
-    await semearDadosFicticios(api);
-    await api.dispose();
-  });
+// Banco temporario com os extratos ficticios (idempotente), para os dois grupos abaixo.
+test.beforeAll(async ({ playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: ORIGEM_E2E });
+  await semearDadosFicticios(api);
+  await api.dispose();
+});
 
+test.describe("painel interativo", () => {
   test("calendario, filtro cruzado, Limpar e Voltar ao mes (URL e cartoes)", async ({
     page,
     request,
@@ -142,6 +146,12 @@ test.describe("painel interativo", () => {
     const metas = page.getByRole("region", { name: "Metas do período" });
     await expect(metas.getByText(/restam R\$|R\$ [\d.,]+ acima/).first()).toBeVisible();
   });
+});
+
+// O axe e injetado como script avulso na pagina; a CSP `script-src 'self'` do app o bloquearia.
+// So esta verificacao relaxa a CSP (bypassCSP); o fluxo interativo acima roda com a CSP normal.
+test.describe("acessibilidade (axe)", () => {
+  test.use({ bypassCSP: true });
 
   for (const tema of ["claro", "escuro", "bege"] as const) {
     test(`acessibilidade (axe, contraste real) nas telas principais, tema ${tema}`, async ({
