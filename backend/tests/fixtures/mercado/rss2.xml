@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Feed ficticio</title>
+    <link>https://noticias.exemplo/</link>
+    <item>
+      <title>&lt;b&gt;Juros&lt;/b&gt; &amp;amp; c&#226;mbio   em foco</title>
+      <link>https://noticias.exemplo/a?utm_source=x</link>
+      <description>&lt;img src="https://rastreador.exemplo/p.gif"&gt;Texto longo descartado</description>
+      <pubDate>Thu, 03 Dec 2026 10:00:00 -0300</pubDate>
+      <author>autor@exemplo.invalid</author>
+    </item>
+    <item>
+      <title>Sem data</title>
+      <link>https://noticias.exemplo/b</link>
+    </item>
+    <item>
+      <title>Link perigoso</title>
+      <link>javascript:alert(1)</link>
+    </item>
+    <item>
+      <title>Data invalida</title>
+      <link>https://noticias.exemplo/c</link>
+      <pubDate>ontem a tarde</pubDate>
+    </item>
+  </channel>
+</rss>

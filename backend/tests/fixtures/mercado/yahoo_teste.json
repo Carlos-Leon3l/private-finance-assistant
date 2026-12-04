@@ -1,0 +1,1 @@
+{"chart":{"result":[{"meta":{"currency":"BRL","symbol":"^TESTE","gmtoffset":-10800,"timezone":"BRT"},"timestamp":[1796043600,1796130000,1796216400,1796302800],"indicators":{"quote":[{"close":[100000.0,null,101234.56789,99999.5]}],"adjclose":[{"adjclose":[100000.0,null,101234.56789,99999.5]}]}}],"error":null}}
