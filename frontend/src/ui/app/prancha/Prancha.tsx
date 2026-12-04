@@ -6,10 +6,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { formatarCentavos, proximoTema, ROTULOS_TEMA, type TemaEfetivo } from "../../../nucleo";
 import { Aviso, BannerOffline } from "../../componentes/Aviso";
+import { BarraProgresso } from "../../componentes/BarraProgresso";
 import { Botao, type VarianteBotao } from "../../componentes/Botao";
+import { BotaoCalendario } from "../../componentes/BotaoCalendario";
 import { Campo, Seletor } from "../../componentes/Campo";
 import { Cartao } from "../../componentes/Cartao";
 import { CartaoMetrica } from "../../componentes/CartaoMetrica";
+import { ChipsFiltro } from "../../componentes/ChipsFiltro";
 import { Dialogo } from "../../componentes/Dialogo";
 import { ErroComRetentativa, EstadoVazio } from "../../componentes/Estados";
 import { Folha } from "../../componentes/Folha";
@@ -22,7 +25,14 @@ import { useAvisos } from "../avisos";
 import { IndicadorSaude } from "../IndicadorSaude";
 import { SeletorTema } from "../SeletorTema";
 import { useTema } from "../tema";
-import { COLUNA_VALORES, EVOLUCAO_MENSAL, GASTOS_POR_CATEGORIA } from "./exemplos";
+import {
+  CATEGORIAS_INTERATIVAS,
+  COLUNA_VALORES,
+  EVOLUCAO_MENSAL,
+  GASTOS_POR_CATEGORIA,
+  MERCADO_POR_MES,
+  TENDENCIAS,
+} from "./exemplos";
 import estilos from "./Prancha.module.css";
 
 const TEMAS_LADO_A_LADO: readonly TemaEfetivo[] = ["claro", "escuro", "bege"];
@@ -46,6 +56,24 @@ const TOKENS_SIGNIFICADO = [
   ["grafico-entrada", "Gráfico: entrada"],
   ["grafico-saida", "Gráfico: saída"],
 ] as const;
+
+const TOKENS_V2 = [
+  ["selecao", "Seleção"],
+  ["investido", "Investido"],
+  ["investido-fundo", "Investido (fundo)"],
+  ["meta", "Meta"],
+] as const;
+
+const ATALHOS_PERIODO = [
+  { rotulo: "Este ano", de: "2026-01-01", ate: "2026-11-30" },
+  { rotulo: "Ano passado", de: "2025-01-01", ate: "2025-12-31" },
+  { rotulo: "Últimos 3 meses", de: "2026-09-01", ate: "2026-11-30" },
+  { rotulo: "Últimos 12 meses", de: "2025-12-01", ate: "2026-11-30" },
+] as const;
+
+const ROTULO_MES: Record<string, string> = Object.fromEntries(
+  EVOLUCAO_MENSAL.map((m) => [m.chave, m.rotuloCompleto]),
+);
 
 const SERIES = Array.from({ length: 8 }, (_, i) => `serie-${i + 1}`);
 
@@ -100,6 +128,11 @@ function PainelTema({ tema }: { tema: TemaEfetivo }) {
           <Amostra key={t} token={t} nome={n} />
         ))}
       </ul>
+      <ul className={estilos.listaCores}>
+        {TOKENS_V2.map(([t, n]) => (
+          <Amostra key={t} token={t} nome={n} />
+        ))}
+      </ul>
       <ul className={estilos.series} aria-label={`Séries de gráfico do tema ${tema}`}>
         {SERIES.map((s, i) => (
           <li key={s}>
@@ -126,6 +159,23 @@ export default function Prancha() {
   const [dialogoAberto, setDialogoAberto] = useState(false);
   const [offline, setOffline] = useState(false);
   const [tentando, setTentando] = useState(false);
+  const [mesAtivo, setMesAtivo] = useState<string | null>("2026-10");
+  const [categoriaAtiva, setCategoriaAtiva] = useState<string | null>("mercado");
+  const [periodo, setPeriodo] = useState({ de: "2026-09-01", ate: "2026-11-30" });
+  const [periodoLivre, setPeriodoLivre] = useState(false);
+
+  const alternarMes = (chave: string) => setMesAtivo((m) => (m === chave ? null : chave));
+  const alternarCategoria = (chave: string) =>
+    setCategoriaAtiva((c) => (c === chave ? null : chave));
+  const nomeCategoria = CATEGORIAS_INTERATIVAS.find((c) => c.chave === categoriaAtiva)?.rotulo;
+  const chips = [
+    ...(nomeCategoria === undefined || categoriaAtiva === null
+      ? []
+      : [{ chave: "categoria", rotulo: "Categoria", valor: nomeCategoria }]),
+    ...(mesAtivo === null
+      ? []
+      : [{ chave: "mes", rotulo: "Mês", valor: ROTULO_MES[mesAtivo] ?? mesAtivo }]),
+  ];
 
   useEffect(() => {
     if (!tentando) {
@@ -212,47 +262,185 @@ export default function Prancha() {
       </Secao>
 
       <Secao id="prancha-metricas" titulo="Cartões de métrica">
+        <p className={estilos.explica}>
+          Compactos e de altura fixa: rótulo com marca de cor, valor, sparkline e variação (ícone,
+          texto e palavra para leitor de tela: nunca só cor).
+        </p>
         <div className={estilos.grade}>
-          <CartaoMetrica
-            heroi
-            rotulo="Saldo do mês"
-            centavos={74_560}
-            variacao={{ texto: "R$ 312,40 a mais que outubro", direcao: "sobe", tom: "entrada" }}
-          />
           <CartaoMetrica
             rotulo="Entradas"
             centavos={715_000}
-            variacao={{ texto: "igual a outubro", direcao: "neutro", tom: "neutra" }}
+            marca="var(--cor-grafico-entrada)"
+            tendencia={TENDENCIAS.entradas}
+            variacao={{
+              texto: "11%",
+              direcao: "sobe",
+              tom: "entrada",
+              complemento: "vs período anterior",
+            }}
           />
           <CartaoMetrica
             rotulo="Saídas"
             centavos={640_075}
-            variacao={{ texto: "14% a mais que outubro", direcao: "sobe", tom: "saida" }}
+            marca="var(--cor-grafico-saida)"
+            tendencia={TENDENCIAS.saidas}
+            variacao={{
+              texto: "14%",
+              direcao: "sobe",
+              tom: "saida",
+              complemento: "vs período anterior",
+            }}
+          />
+          <CartaoMetrica
+            rotulo="Saldo"
+            centavos={74_560}
+            marca="var(--cor-texto)"
+            tendencia={TENDENCIAS.saldo}
+            variacao={{ texto: "igual", direcao: "neutro", tom: "neutra" }}
           />
           <CartaoMetrica
             rotulo="Saldo de junho"
             centavos={-29_455}
+            marca="var(--cor-texto)"
+            tendencia={TENDENCIAS.saldo}
             selo={<Selo tom="saida">No vermelho</Selo>}
+          />
+          <CartaoMetrica
+            rotulo="Total investido"
+            centavos={1_204_000}
+            marca="var(--cor-investido)"
+            tendencia={TENDENCIAS.investido}
+            detalhe="Aplicado R$ 1,5 mil · Resgatado R$ 300"
+          />
+          <CartaoMetrica
+            rotulo="Saídas · Mercado"
+            centavos={128_490}
+            marca="var(--cor-serie-2)"
+            tendencia={TENDENCIAS.saidas}
+            destacado
+            variacao={{
+              texto: "8%",
+              direcao: "desce",
+              tom: "entrada",
+              complemento: "vs período anterior",
+            }}
+          />
+          <CartaoMetrica
+            rotulo="Entradas"
+            centavos={0}
+            marca="var(--cor-grafico-entrada)"
+            naoSeAplica="Não se aplica ao filtro de categoria"
           />
           <CartaoMetrica rotulo="Saldo do mês (carregando)" centavos={0} carregando />
         </div>
       </Secao>
 
+      <Secao id="prancha-filtros" titulo="Filtros, período e metas">
+        <div className={estilos.linhaLivre}>
+          <BotaoCalendario
+            de={periodo.de}
+            ate={periodo.ate}
+            min="2024-12-01"
+            max="2026-11-30"
+            atalhos={ATALHOS_PERIODO}
+            ativo={periodoLivre}
+            onAplicar={(de, ate) => {
+              setPeriodo({ de, ate });
+              setPeriodoLivre(true);
+            }}
+          />
+          <p className={estilos.nota}>
+            Período: {periodo.de} a {periodo.ate}. Esc fecha e devolve o foco; datas inválidas
+            mostram o motivo.
+          </p>
+        </div>
+        <ChipsFiltro
+          chips={chips}
+          onRemover={(chave) => (chave === "mes" ? setMesAtivo(null) : setCategoriaAtiva(null))}
+          onLimpar={() => {
+            setMesAtivo(null);
+            setCategoriaAtiva(null);
+          }}
+        />
+        <div className={estilos.grade}>
+          <BarraProgresso
+            rotulo="Mercado"
+            fracao={0.55}
+            tom="ok"
+            textoPercentual="55%"
+            textoEsquerda="R$ 550,00 de R$ 1.000,00"
+            textoDireita="restam R$ 450"
+          />
+          <BarraProgresso
+            rotulo="Restaurantes"
+            fracao={0.83}
+            tom="atencao"
+            textoPercentual="83%"
+            textoEsquerda="R$ 498,75 de R$ 600,00"
+            textoDireita="restam R$ 101"
+          />
+          <BarraProgresso
+            rotulo="Transporte"
+            fracao={1.2}
+            tom="estourou"
+            textoPercentual="120%"
+            textoEsquerda="R$ 612,40 de R$ 510,00"
+            textoDireita="R$ 102 acima"
+          />
+          <BarraProgresso
+            rotulo="Lazer (botão de filtro)"
+            fracao={0.4}
+            tom="ok"
+            textoPercentual="40%"
+            textoEsquerda="R$ 210,00 de R$ 525,00"
+            textoDireita="restam R$ 315"
+            pressionado={categoriaAtiva === "lazer"}
+            esmaecido={categoriaAtiva !== null && categoriaAtiva !== "lazer"}
+            onAlternar={() => alternarCategoria("lazer")}
+          />
+        </div>
+      </Secao>
+
       <Secao id="prancha-graficos" titulo="Gráficos (valores falsos)">
+        <p className={estilos.explica}>
+          Clique (ou use ← → e Enter/Espaço) para filtrar: mês e categoria são botões com
+          aria-pressed. O desenho usa a largura real; a tabela equivalente fica sob cada gráfico.
+        </p>
         <div className={estilos.graficos}>
-          <Cartao>
-            <BarrasHorizontais
-              titulo="Gastos por categoria"
-              descricao="Novembro de 2026 · maiores primeiro"
-              itens={GASTOS_POR_CATEGORIA}
-              rotuloColuna="Gasto"
-            />
-          </Cartao>
           <Cartao>
             <BarrasMensais
               titulo="Entradas e saídas por mês"
               descricao="Agosto sem extrato importado; novembro ainda parcial."
               meses={EVOLUCAO_MENSAL}
+              selecionado={mesAtivo}
+              onAlternar={alternarMes}
+            />
+          </Cartao>
+          <Cartao>
+            <BarrasHorizontais
+              titulo="Gastos por categoria"
+              descricao="Novembro de 2026 · maiores primeiro · clique para filtrar"
+              itens={CATEGORIAS_INTERATIVAS}
+              rotuloColuna="Gasto"
+              selecionado={categoriaAtiva}
+              onAlternar={alternarCategoria}
+            />
+          </Cartao>
+          <Cartao>
+            <BarrasMensais
+              titulo="Mercado por mês"
+              descricao="Modo de uma série, com linha de meta (não interativo)."
+              meses={MERCADO_POR_MES}
+              serieUnica={{ rotulo: "Mercado", cor: "var(--cor-serie-2)" }}
+              meta={100_000}
+            />
+          </Cartao>
+          <Cartao>
+            <BarrasHorizontais
+              titulo="Gastos por categoria (somente leitura)"
+              descricao="Sem onAlternar: figura estática com tabela equivalente."
+              itens={GASTOS_POR_CATEGORIA}
+              rotuloColuna="Gasto"
             />
           </Cartao>
         </div>

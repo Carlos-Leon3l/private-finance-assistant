@@ -1,0 +1,128 @@
+.raiz {
+  position: relative;
+  display: inline-flex;
+}
+
+.gatilho {
+  display: inline-grid;
+  place-items: center;
+  width: var(--alvo-toque);
+  height: var(--alvo-toque);
+  padding: 0;
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-2);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  cursor: pointer;
+  transition: background-color var(--duracao-rapida) var(--curva-saida);
+}
+
+.gatilho:hover {
+  background: var(--cor-superficie-2);
+}
+
+.gatilho[aria-expanded="true"],
+.ativo {
+  border-color: var(--cor-acento);
+  background: var(--cor-acento);
+  color: var(--cor-acento-texto);
+}
+
+.gatilho[aria-expanded="true"]:hover,
+.ativo:hover {
+  background: var(--cor-acento-forte);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + var(--espaco-2));
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: min(92vw, 22rem);
+  padding: var(--espaco-4);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  background: var(--cor-superficie-1);
+  box-shadow: 0 12px 32px var(--cor-sombra);
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-titulo);
+}
+
+.atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.atalho {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto);
+  font-size: var(--texto-sm);
+  cursor: pointer;
+}
+
+.atalho:hover {
+  background: var(--cor-superficie-3);
+}
+
+.datas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.campo input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-2);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  font-size: var(--texto-md);
+}
+
+.campo input[aria-invalid="true"] {
+  border-color: var(--cor-saida);
+  border-width: 2px;
+}
+
+.erro {
+  margin: 0;
+  color: var(--cor-saida);
+  font-size: var(--texto-sm);
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gatilho {
+    transition: none;
+  }
+}

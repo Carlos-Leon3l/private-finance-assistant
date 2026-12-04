@@ -82,3 +82,26 @@ export function marcasDoEixo(d: Dominio): Array<{ valor: number; posicao: number
 export function idSvg(id: string): string {
   return id.replace(/[^a-zA-Z0-9_-]/g, "");
 }
+
+/**
+ * Pontos de uma sparkline em pixels (so proporcao visual; os valores sao centavos mas aqui
+ * viram posicao). O zero entra no dominio, como na maquete aprovada. 1 valor -> centro.
+ */
+export function pontosSparkline(
+  valores: readonly number[],
+  largura: number,
+  altura: number,
+): Array<{ x: number; y: number }> {
+  const finitos = valores.filter((v) => Number.isFinite(v));
+  if (finitos.length === 0) {
+    return [];
+  }
+  const maximo = Math.max(...finitos, 1);
+  const minimo = Math.min(...finitos, 0);
+  const faixa = maximo - minimo || 1;
+  const n = finitos.length;
+  return finitos.map((v, i) => ({
+    x: n === 1 ? largura / 2 : (i * largura) / (n - 1),
+    y: altura - 2 - ((v - minimo) / faixa) * (altura - 4),
+  }));
+}

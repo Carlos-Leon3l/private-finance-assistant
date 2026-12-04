@@ -9,7 +9,9 @@
  *   fundo, superficie-1/2/3 (camadas), borda, borda-forte (controles), texto, texto-suave,
  *   acento (+ forte, + texto sobre acento), entrada/saida/alerta (texto) e seus -fundo (selo),
  *   foco, grafico-entrada/grafico-saida (marcas do grafico mensal), grafico-grade, grafico-eixo,
- *   serie-1..8 (identidade de categoria, ordem fixa), sombra, veu.
+ *   serie-1..8 (identidade de categoria, ordem fixa), sombra, veu,
+ *   selecao (contorno/marcador de item filtrado), investido (+ -fundo: aportes, texto sobre
+ *   o fundo) e meta (linha/marcador de meta e seu texto).
  *
  * Regras verificadas em tests/estilo/temas.test.ts: contraste AA (texto >= 4,5:1; marcas e
  * controles >= 3:1); bege sem azul dominante (B < R); escuro sem preto puro e sem
@@ -54,6 +56,10 @@
   --cor-serie-6: #844b07;
   --cor-serie-7: #818c0c;
   --cor-serie-8: #ae4976;
+  --cor-selecao: #1c1a17;
+  --cor-investido: #5b4a9e;
+  --cor-investido-fundo: #ebe7f6;
+  --cor-meta: #8a5300;
   --cor-sombra: rgb(40 30 15 / 0.08);
   --cor-veu: rgb(28 26 23 / 0.45);
 }
@@ -90,6 +96,10 @@
   --cor-serie-6: #d78a3f;
   --cor-serie-7: #737c06;
   --cor-serie-8: #bb5c84;
+  --cor-selecao: #eee9e1;
+  --cor-investido: #b3a4ec;
+  --cor-investido-fundo: #2e2a40;
+  --cor-meta: #e3b35e;
   --cor-sombra: rgb(0 0 0 / 0.35);
   --cor-veu: rgb(10 9 8 / 0.6);
 }
@@ -126,6 +136,10 @@
   --cor-serie-6: #844b07;
   --cor-serie-7: #7b850d;
   --cor-serie-8: #a34770;
+  --cor-selecao: #4a3320;
+  --cor-investido: #7d3a67;
+  --cor-investido-fundo: #efdde4;
+  --cor-meta: #7a4e00;
   --cor-sombra: rgb(60 40 15 / 0.1);
   --cor-veu: rgb(56 41 27 / 0.4);
 }
@@ -165,6 +179,10 @@
     --cor-serie-6: #d78a3f;
     --cor-serie-7: #737c06;
     --cor-serie-8: #bb5c84;
+    --cor-selecao: #eee9e1;
+    --cor-investido: #b3a4ec;
+    --cor-investido-fundo: #2e2a40;
+    --cor-meta: #e3b35e;
     --cor-sombra: rgb(0 0 0 / 0.35);
     --cor-veu: rgb(10 9 8 / 0.6);
   }

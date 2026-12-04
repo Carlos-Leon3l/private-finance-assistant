@@ -66,6 +66,12 @@ export {
   formatarCentavosCompacto,
   paraCentavosInteiros,
 } from "./dominio/dinheiro";
+export {
+  diasDoPeriodo,
+  type LimitesPeriodo,
+  MAX_DIAS_PERIODO,
+  validarPeriodo,
+} from "./dominio/periodo";
 export { chaveRaiz, chaves, normalizarFiltros, RAIZES, type Raiz } from "./estado/chaves";
 export {
   chavesInvalidadas,
