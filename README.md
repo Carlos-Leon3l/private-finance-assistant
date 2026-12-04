@@ -853,6 +853,7 @@ Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambient
 .venv/Scripts/python -m pytest                        # suíte unitária e de integração
 .venv/Scripts/python -m pytest -m lento               # testes de desempenho (10k transações)
 .venv/Scripts/python -m pytest -m ia_local            # fumaça com a IA local real ligada
+.venv/Scripts/python -m pip_audit --skip-editable      # vulnerabilidades conhecidas nas dependências Python
 .venv/Scripts/python scripts/exportar_openapi.py --verificar
 
 # Frontend (dentro de frontend/)
