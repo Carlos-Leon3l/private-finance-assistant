@@ -19,6 +19,7 @@ from assistente.portas.repositorio import TransacaoRegistro, UnidadeDeTrabalho
 __all__ = [
     "CODIGOS_JSON_INVALIDO",
     "CONFIANCA_MINIMA",
+    "ProcessadorTarefa",
     "ResultadoLote",
     "enfileirar_em_lotes",
     "processar_proxima_tarefa",
@@ -32,6 +33,7 @@ CONFIANCA_MINIMA = 0.6
 CODIGOS_JSON_INVALIDO = frozenset({"json_invalido", "resposta_vazia"})
 
 Cronometro = Callable[[], float]
+ProcessadorTarefa = Callable[[Tarefa], bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,15 +156,25 @@ def processar_proxima_tarefa(
     cronometro: Cronometro = time.perf_counter,
     *,
     ao_falhar: Callable[[], None] | None = None,
+    processadores: Mapping[str, ProcessadorTarefa] | None = None,
 ) -> bool:
     """Reivindica e processa UMA tarefa. Devolve False se nao havia tarefa disponivel.
 
     `fila` deve compartilhar a conexao de `repo` (normalmente `repo.fila`): a gravacao dos
     itens e a conclusao da tarefa acontecem na mesma transacao.
+
+    `processadores` despacha por `tarefa.tipo` (ex.: `coletar_mercado`): o processador
+    recebe a tarefa ja reivindicada, conclui ou registra a falha dela e devolve False se
+    falhou (aciona `ao_falhar`). Tipos fora do mapa seguem o caminho de classificacao.
     """
     tarefa = fila.reivindicar()
     if tarefa is None:
         return False
+    processador = (processadores or {}).get(tarefa.tipo)
+    if processador is not None:
+        if not processador(tarefa) and ao_falhar is not None:
+            ao_falhar()
+        return True
     inicio = cronometro()
     try:
         transacoes = repo.transacoes.por_ids(tarefa.itens)
