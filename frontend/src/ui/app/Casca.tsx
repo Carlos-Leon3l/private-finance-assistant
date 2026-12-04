@@ -20,6 +20,8 @@ import { useMenu } from "./menu";
 import { useOffline } from "./online";
 import { useAtualizacaoPwa } from "./pwa";
 import { SeletorTema } from "./SeletorTema";
+import { SituacaoLateral } from "./SituacaoLateral";
+import { useParaRevisar } from "./situacao";
 import { useTema } from "./tema";
 
 export const DESTINOS: ReadonlyArray<{
@@ -64,6 +66,7 @@ export function Casca({ saude }: PropsCasca) {
   const [temaAberto, setTemaAberto] = useState(false);
   const { salvo } = useTema();
   const { recolhido, alternarMenu } = useMenu();
+  const paraRevisar = useParaRevisar();
   const idDestinos = useId();
   const transicao = transicaoDePaginaDisponivel();
   // Esc esconde a dica do item atual (WCAG 1.4.13); ela volta no proximo hover/foco em outro.
@@ -155,10 +158,19 @@ export function Casca({ saude }: PropsCasca) {
               >
                 <Icone nome={d.icone} tamanho={22} />
                 <span className={estilos.rotuloDestino}>{d.rotulo}</span>
+                {d.caminho === "/transacoes" && paraRevisar > 0 ? (
+                  <>
+                    <span className={estilos.contador} aria-hidden="true">
+                      {paraRevisar}
+                    </span>
+                    <span className="visualmente-oculto">{`, ${paraRevisar} para revisar`}</span>
+                  </>
+                ) : null}
               </NavLink>
             </li>
           ))}
         </ul>
+        <SituacaoLateral saude={saude} recolhido={recolhido} offline={offline} />
         <button
           type="button"
           className={estilos.alternarMenu}

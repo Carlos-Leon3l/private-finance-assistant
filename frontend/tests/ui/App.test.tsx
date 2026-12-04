@@ -65,7 +65,8 @@ describe("casca (RF-02)", () => {
     renderizar(caminho);
     await screen.findByRole("heading", { level: 1, name: nome });
     const nav = screen.getByRole("navigation", { name: "Principal" });
-    const links = within(nav).getAllByRole("link");
+    // So os destinos (a lista); o bloco "Situacao" tem o link "Importar extrato" fora dela.
+    const links = within(within(nav).getByRole("list")).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual([
       "Painel",
       "Transações",
@@ -229,7 +230,8 @@ describe("menu lateral retratil (PC)", () => {
     expect(document.documentElement.dataset.menu).toBe("recolhido");
     expect(armazenamento.valores).toEqual({ [CHAVE_MENU]: "recolhido" });
     // Recolhido, cada link continua com o nome acessivel (o rotulo vira dica visual).
-    const links = within(nav).getAllByRole("link");
+    // So os destinos (a lista); o bloco "Situacao" tem o link "Importar extrato" fora dela.
+    const links = within(within(nav).getByRole("list")).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual([
       "Painel",
       "Transações",

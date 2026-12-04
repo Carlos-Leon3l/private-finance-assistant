@@ -177,7 +177,8 @@ describe("painel (RF-03)", () => {
     abrir();
     await screen.findByRole("heading", { level: 1, name: "Painel" });
     const regiao = await esperarTotais();
-    expect(pedidosResumo).toEqual(["2026-11"]);
+    // Set: a casca tambem consulta o mes mais recente (contador "para revisar").
+    expect(new Set(pedidosResumo)).toEqual(new Set(["2026-11"]));
     expect(screen.getByText("Novembro de 2026", { selector: "p" })).toBeTruthy();
     // Valores identicos aos do /resumo, formatados pelo nucleo.
     expect(within(regiao).getByText("-R$ 774,40")).toBeTruthy();
@@ -216,7 +217,7 @@ describe("painel (RF-03)", () => {
     abrir("/?mes=2024-03");
     await screen.findByText("Março de 2024", { selector: "p" });
     await esperarTotais();
-    expect(pedidosResumo).toEqual(["2024-03"]);
+    expect(pedidosResumo).toContain("2024-03");
     const selos = screen.getByRole("list", { name: "Situação do mês" });
     expect(within(selos).getByText("Início do histórico importado")).toBeTruthy();
     expect(within(selos).queryByText("Mês em andamento")).toBeNull();
@@ -241,7 +242,8 @@ describe("painel (RF-03)", () => {
     await screen.findByText("Novembro de 2026", { selector: "p" });
     expect(screen.getByText(new RegExp(trecho))).toBeTruthy();
     await esperarTotais();
-    expect(pedidosResumo).toEqual(["2026-11"]);
+    // Set: a casca tambem consulta o mes mais recente (contador "para revisar").
+    expect(new Set(pedidosResumo)).toEqual(new Set(["2026-11"]));
   });
 
   it("trocar o mes no seletor atualiza a URL e busca o /resumo do mes", async () => {

@@ -101,6 +101,8 @@ describe("Importar: escolha e validacao no cliente", () => {
     await abrir();
     expect(screen.getByRole("button", { name: "Escolher arquivo" })).toBeTruthy();
     await within(historico()).findAllByRole("listitem");
+    // O nome da conta chega por /contas (outra consulta): espera antes de ler o historico.
+    await within(historico()).findByText("Banco de Teste ***99");
     const itens = within(historico()).getAllByRole("listitem");
     expect(itens[0]?.textContent).toContain("Banco de Teste ***99");
     expect(itens[0]?.textContent).toContain("CSV");
