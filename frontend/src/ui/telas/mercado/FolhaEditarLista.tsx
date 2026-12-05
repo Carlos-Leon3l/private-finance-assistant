@@ -73,7 +73,7 @@ function ItemAtivo({
   const remover = useRemoverAtivo();
   const erro = atualizar.error ?? remover.error;
   return (
-    <li className={estilosCategorias.item}>
+    <li className={`${estilosCategorias.item} ${estilos.itemEmpilhado}`}>
       <div className={estilosCategorias.info}>
         <span className={estilosCategorias.nome}>
           {ativo.nome} <span className={estilos.codigo}>{ativo.codigo}</span>
@@ -195,7 +195,7 @@ function ItemFonte({
   const remover = useRemoverFonte();
   const erro = atualizar.error ?? remover.error;
   return (
-    <li className={estilosCategorias.item}>
+    <li className={`${estilosCategorias.item} ${estilos.itemEmpilhado}`}>
       <div className={estilosCategorias.info}>
         <span className={estilosCategorias.nome}>{fonte.nome}</span>
         <span className={estilosCategorias.motivo}>{fonte.url}</span>

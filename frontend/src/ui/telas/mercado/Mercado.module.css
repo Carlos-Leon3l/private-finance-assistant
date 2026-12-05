@@ -222,3 +222,19 @@
   font-size: var(--texto-sm);
   color: var(--cor-saida);
 }
+
+/*
+ * Linhas do "Editar lista": a folha e estreita, entao o nome fica em cima e as
+ * acoes embaixo em qualquer largura. Lado a lado, as acoes ("Acompanhar USDBRL=X",
+ * "Remover USDBRL=X") nao encolhem e espremiam o nome ate uma letra por linha.
+ */
+.itemEmpilhado.itemEmpilhado {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.itemEmpilhado > :last-child {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  margin-inline: 0;
+}
