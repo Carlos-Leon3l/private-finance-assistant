@@ -110,3 +110,55 @@ def test_credenciais_nao_vazam(tmp_path, caplog):
     banco = _bytes_do_banco(caminho)
     for marcador in (SENHA, SENHA_NOVA, SENHA_ERRADA, token):
         assert marcador.encode() not in banco
+
+
+LOGIN_CONVIDADO = "convidadomarcador"
+SENHA_CONVIDADO = "SenhaConvidadoMarcadora-5T"
+SENHA_REDEFINIDA = "SenhaRedefinidaMarcadora-8W"
+
+
+def test_codigos_de_convite_e_redefinicao_nao_vazam(tmp_path, caplog):
+    """Codigos de uso unico (RF-07/RF-08): so na resposta que os gera. Nunca em log, em
+    erro nem no banco (so o sha256 do codigo normalizado)."""
+    caplog.set_level(logging.DEBUG)
+    caminho = tmp_path / "privacidade-codigos.db"
+    config = carregar_config(
+        {"ASSISTENTE_DB_PATH": str(caminho), "ASSISTENTE_SEGREDO": "segredo-de-teste"}
+    )
+    app = criar_app(config, ia=ClassificadorFalso("offline"), senhas=senhas_rapidas())
+    erros = []
+
+    with TestClient(app, base_url=BASE, headers={"origin": BASE}, client=CLIENTE_LOCAL) as admin:
+        r = admin.post(
+            f"{V1}/acesso/primeiro-admin", json={"login": LOGIN, "nome": "N", "senha": SENHA}
+        )
+        assert r.status_code == 204
+        convite = admin.post(f"{V1}/convites").json()["codigo"]
+        with TestClient(app, base_url=BASE, headers={"origin": BASE}) as c:
+            corpo = {"codigo": convite, "login": LOGIN_CONVIDADO, "nome": "C"}
+            aceitar = f"{V1}/convites/aceitar"
+            erros.append(c.post(aceitar, json={**corpo, "senha": "curta"}))
+            erros.append(c.post(aceitar, json={**corpo, "login": LOGIN, "senha": SENHA_CONVIDADO}))
+            r = c.post(aceitar, json={**corpo, "senha": SENHA_CONVIDADO})
+            assert r.status_code == 204
+            erros.append(c.post(aceitar, json={**corpo, "senha": SENHA_CONVIDADO}))
+            id_convidado = c.get(f"{V1}/eu").json()["id"]
+        redefinicao = admin.post(f"{V1}/usuarios/{id_convidado}/redefinicao").json()["codigo"]
+        with TestClient(app, base_url=BASE) as c:
+            usar = f"{V1}/redefinicoes/usar"
+            erros.append(c.post(usar, json={"codigo": redefinicao, "nova_senha": "curta"}))
+            certo = {"codigo": redefinicao, "nova_senha": SENHA_REDEFINIDA}
+            assert c.post(usar, json=certo).status_code == 204
+            erros.append(c.post(usar, json=certo))
+
+    assert all(r.status_code >= 400 for r in erros)
+    codigos = [convite, convite.replace("-", ""), redefinicao, redefinicao.replace("-", "")]
+    proibidos = [*codigos, SENHA_CONVIDADO, SENHA_REDEFINIDA]
+    for marcador in proibidos:
+        assert marcador not in caplog.text
+    for r in erros:
+        for marcador in [*proibidos, LOGIN_CONVIDADO, LOGIN]:
+            assert marcador not in r.text, (r.status_code, r.request.url.path)
+    banco = _bytes_do_banco(caminho)
+    for marcador in proibidos:
+        assert marcador.encode() not in banco

@@ -18,6 +18,7 @@ from assistente.adaptadores.sqlite.conexao import (
     formatar_instante,
     ler_instante,
 )
+from assistente.adaptadores.sqlite.repositorios import CategoriasSqlite
 from assistente.portas.acesso import (
     ESTADOS_USUARIO,
     PAPEIS,
@@ -247,6 +248,12 @@ class SessoesSqlite:
             "DELETE FROM sessoes WHERE ultimo_uso_em < ?", (formatar_instante(limite),)
         ).rowcount
 
+    def ultimo_uso_por_usuario(self) -> dict[int, datetime]:
+        linhas = self._s.conn.execute(
+            "SELECT usuario_id, max(ultimo_uso_em) AS ultimo FROM sessoes GROUP BY usuario_id"
+        )
+        return {r["usuario_id"]: ler_instante(r["ultimo"]) for r in linhas}
+
 
 class CodigosSqlite:
     def __init__(self, sessao: Sessao) -> None:
@@ -372,3 +379,8 @@ class AcessoSqlite:
 
     def transacao(self) -> AbstractContextManager[None]:
         return self._sessao.transacao()
+
+    def semear_categorias(self, usuario_id: int) -> int:
+        """Semeia as 17 categorias padrao de `usuario_id` na MESMA conexao/transacao (aceite
+        de convite: criar o usuario e semear e uma operacao so)."""
+        return CategoriasSqlite(self._sessao, usuario_id).semear_padrao()
