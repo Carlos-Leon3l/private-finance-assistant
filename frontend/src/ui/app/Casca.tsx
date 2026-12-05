@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { Aviso, BannerOffline } from "../componentes/Aviso";
 import { Botao } from "../componentes/Botao";
 import { Folha } from "../componentes/Folha";
@@ -15,6 +15,7 @@ import { Icone, type NomeIcone } from "../componentes/Icone";
 import { transicaoDePaginaDisponivel } from "../componentes/presenca";
 import { AvisosDaCasca } from "./avisos";
 import estilos from "./Casca.module.css";
+import { direcaoEntre, marcarDirecaoPagina } from "./direcaoPagina";
 import { IndicadorSaude, type PropsIndicadorSaude } from "./IndicadorSaude";
 import { useMenu } from "./menu";
 import { useOffline } from "./online";
@@ -70,6 +71,8 @@ export function Casca({ saude }: PropsCasca) {
   const paraRevisar = useParaRevisar();
   const idDestinos = useId();
   const transicao = transicaoDePaginaDisponivel();
+  const { pathname } = useLocation();
+  const caminhos = DESTINOS.map((d) => d.caminho);
   // Esc esconde a dica do item atual (WCAG 1.4.13); ela volta no proximo hover/foco em outro.
   const [dicaOculta, setDicaOculta] = useState(false);
   const itemDaDica = useRef<Element | null>(null);
@@ -104,7 +107,7 @@ export function Casca({ saude }: PropsCasca) {
         Pular para o conteúdo
       </a>
 
-      <header className={estilos.cabecalho}>
+      <header className={`${estilos.cabecalho} transicao-cabecalho`}>
         <p className={estilos.marca}>
           <span className={estilos.marcaNome}>Assistente</span>
           <span className={estilos.marcaSub}>financeiro</span>
@@ -137,7 +140,7 @@ export function Casca({ saude }: PropsCasca) {
       </Folha>
 
       <nav
-        className={estilos.navegacao}
+        className={`${estilos.navegacao} transicao-navegacao`}
         aria-label="Principal"
         data-dica={dicaOculta && recolhido ? "oculta" : undefined}
         onKeyDown={aoTeclar}
@@ -153,6 +156,7 @@ export function Casca({ saude }: PropsCasca) {
                 to={d.caminho}
                 end={d.caminho === "/"}
                 viewTransition={transicao}
+                onClick={() => marcarDirecaoPagina(direcaoEntre(caminhos, pathname, d.caminho))}
                 className={({ isActive }) =>
                   `${estilos.destino} ${isActive ? estilos.destinoAtivo : ""}`
                 }
