@@ -2,7 +2,7 @@
  * Chaves de cache estaveis, como dados (arrays simples), sem framework.
  * O primeiro elemento e sempre a "raiz": invalidar `["resumo"]` alcanca todo `["resumo", mes]`.
  */
-import type { ConsultaTarefas, FiltrosTransacoes } from "../api/endpoints";
+import type { ConsultaTarefas, FiltrosTransacoes, PeriodoSerie } from "../api/endpoints";
 
 export const RAIZES = [
   "saude",
@@ -17,6 +17,12 @@ export const RAIZES = [
   "perfis",
   "importacoes",
   "tarefas",
+  "mercado",
+  "seriemercado",
+  "ativos",
+  "fontesnoticias",
+  "noticias",
+  "briefing",
 ] as const;
 
 export type Raiz = (typeof RAIZES)[number];
@@ -49,6 +55,12 @@ export const chaves = {
   perfis: () => ["perfis"] as const,
   importacoes: () => ["importacoes"] as const,
   tarefas: (consulta: ConsultaTarefas = {}) => ["tarefas", normalizarFiltros(consulta)] as const,
+  mercado: () => ["mercado"] as const,
+  serieMercado: (periodo: PeriodoSerie) => ["seriemercado", periodo] as const,
+  ativos: () => ["ativos"] as const,
+  fontesNoticias: () => ["fontesnoticias"] as const,
+  noticias: (limite: number) => ["noticias", limite] as const,
+  briefing: () => ["briefing"] as const,
 } as const;
 
 /** Chave-prefixo de uma raiz (para invalidar todas as variantes). */

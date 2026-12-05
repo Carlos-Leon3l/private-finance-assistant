@@ -31,6 +31,7 @@ export const DESTINOS: ReadonlyArray<{
 }> = [
   { caminho: "/", rotulo: "Painel", icone: "painel" },
   { caminho: "/transacoes", rotulo: "Transações", icone: "transacoes" },
+  { caminho: "/mercado", rotulo: "Mercado", icone: "mercado" },
   { caminho: "/importar", rotulo: "Importar", icone: "importar" },
   { caminho: "/categorias", rotulo: "Categorias", icone: "categorias" },
 ];

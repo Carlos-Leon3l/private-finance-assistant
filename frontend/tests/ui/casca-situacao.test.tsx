@@ -172,7 +172,7 @@ describe("bloco Situacao da barra lateral", () => {
     await screen.findByRole("heading", { level: 1, name: "Painel" });
     expect(await within(situacao()).findAllByText("indisponível")).toHaveLength(2);
     const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(within(nav).getByRole("list")).getAllByRole("link")).toHaveLength(4);
+    expect(within(within(nav).getByRole("list")).getAllByRole("link")).toHaveLength(5);
   });
 
   it("recolhida: some o bloco e fica so um ponto com o resumo acessivel", async () => {

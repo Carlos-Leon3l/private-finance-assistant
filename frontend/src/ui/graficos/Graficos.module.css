@@ -400,3 +400,70 @@
 .esmaecido .pontoCategoria {
   opacity: 0.4;
 }
+
+/* --- Linhas em base 100 (Mercado) --- */
+
+.amostraSerie {
+  display: inline-block;
+  width: 1rem;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.amostraReferencia {
+  display: inline-block;
+  width: 1rem;
+  height: 0;
+  border-top: 2px dashed var(--cor-texto-suave);
+}
+
+.semDadosSerie {
+  font-style: italic;
+}
+
+.botaoSerie {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-2);
+  border: var(--borda-fina) solid transparent;
+  border-radius: var(--raio-2);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.botaoSerie:hover {
+  background: var(--cor-superficie-2);
+}
+
+.botaoSerie[aria-pressed="true"] {
+  border-color: var(--cor-texto);
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+}
+
+.linhaSerie {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: opacity var(--duracao-rapida) var(--curva-saida);
+}
+
+.linhaSerieAtiva {
+  stroke-width: 3.2;
+}
+
+.linhaReferencia {
+  stroke: var(--cor-texto-suave);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linhaSerie {
+    transition: none;
+  }
+}

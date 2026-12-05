@@ -26,6 +26,7 @@ const Painel = lazy(() => import("../telas/painel"));
 const Transacoes = lazy(() => import("../telas/transacoes"));
 const Importar = lazy(() => import("../telas/importar"));
 const Categorias = lazy(() => import("../telas/categorias"));
+const Mercado = lazy(() => import("../telas/mercado"));
 // Prancha de estilo: so em dev. No build de producao o import some (codigo morto).
 const Prancha = import.meta.env.DEV ? lazy(() => import("./prancha/Prancha")) : null;
 
@@ -109,6 +110,7 @@ export function criarRotas() {
       <Route path="transacoes" element={<Transacoes />} />
       <Route path="importar" element={<Importar />} />
       <Route path="categorias" element={<Categorias />} />
+      <Route path="mercado" element={<Mercado />} />
       {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
       <Route path="*" element={<NaoEncontrado />} />
     </Route>,

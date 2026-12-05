@@ -17,8 +17,13 @@ export interface VariacaoMetrica {
 
 export interface PropsCartaoMetrica {
   readonly rotulo: string;
-  /** Centavos inteiros (RNF-05). */
-  readonly centavos: number | bigint;
+  /** Centavos inteiros (RNF-05). Ignorado quando ha `valorTexto`. */
+  readonly centavos?: number | bigint;
+  /**
+   * Valor ja formatado pelo nucleo (ex.: "11,25%" de um indicador de mercado), no lugar de
+   * `centavos`: mesmo cartao e mesmo tamanho, sem conta aqui.
+   */
+  readonly valorTexto?: string;
   readonly variacao?: VariacaoMetrica;
   /** Selo ao lado da variacao, ex.: <Selo tom="saida">No vermelho</Selo>. */
   readonly selo?: ReactNode;
@@ -56,7 +61,8 @@ const DIRECAO_PARA_LEITOR = {
  */
 export function CartaoMetrica({
   rotulo,
-  centavos,
+  centavos = 0,
+  valorTexto,
   variacao,
   selo,
   negativoComoSaida = true,
@@ -96,7 +102,9 @@ export function CartaoMetrica({
     );
   }
 
-  const negativo = typeof centavos === "bigint" ? centavos < BigInt(0) : centavos < 0;
+  const negativo =
+    valorTexto === undefined &&
+    (typeof centavos === "bigint" ? centavos < BigInt(0) : centavos < 0);
   const valorClasse = [cartao.valor, negativo && negativoComoSaida ? cartao.valorSaida : ""]
     .filter(Boolean)
     .join(" ");
@@ -112,7 +120,7 @@ export function CartaoMetrica({
           <span className="visualmente-oculto">sem valor</span>
         </p>
       ) : (
-        <p className={`${valorClasse} numero`}>{formatarCentavos(centavos)}</p>
+        <p className={`${valorClasse} numero`}>{valorTexto ?? formatarCentavos(centavos)}</p>
       )}
       {!naoAplica && tendencia !== undefined && tendencia.length > 0 ? (
         <Sparkline
