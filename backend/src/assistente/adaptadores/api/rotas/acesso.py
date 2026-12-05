@@ -53,6 +53,21 @@ router = APIRouter(prefix=PREFIXO, tags=["acesso"], dependencies=EXIGE_SESSAO)
 
 HOSTS_LOOPBACK = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
 IPS_LOOPBACK = frozenset({"127.0.0.1", "::1"})
+# Cabecalhos de proxy: o `tailscale serve` conecta de 127.0.0.1, entao um aparelho da
+# tailnet poderia forjar `Host: localhost`. Qualquer sinal de proxy recusa o primeiro admin.
+CABECALHOS_PROXY = frozenset(
+    {"x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded"}
+)
+PREFIXO_TAILSCALE = "tailscale-"
+
+
+def _veio_por_proxy(request: Request) -> bool:
+    return any(
+        nome in CABECALHOS_PROXY or nome.startswith(PREFIXO_TAILSCALE)
+        for nome in (k.lower() for k in request.headers.keys())
+    )
+
+
 _TAMANHO_CHAVE_LIMITE = 64
 _P = {"model": Problema}
 
@@ -113,7 +128,11 @@ def primeiro_admin(
     # `Host` e escolhido pelo cliente, entao so ele nao basta. Atras do `tailscale serve`
     # a conexao e local, mas o `Host` e o nome `.ts.net` (recusado).
     cliente = request.client.host if request.client is not None else ""
-    if host_da_requisicao(request) not in HOSTS_LOOPBACK or cliente not in IPS_LOOPBACK:
+    if (
+        host_da_requisicao(request) not in HOSTS_LOOPBACK
+        or cliente not in IPS_LOOPBACK
+        or _veio_por_proxy(request)
+    ):
         raise ErroApi(
             403, "primeiro_acesso_so_local", "o primeiro acesso so pode ser feito no proprio PC"
         )

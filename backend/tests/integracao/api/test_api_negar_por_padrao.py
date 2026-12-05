@@ -27,14 +27,31 @@ PUBLICAS = {
 _PARAMETRO = re.compile(r"\{[^}]+\}")
 
 
+def _todas_as_rotas(rotas, prefixo: str = ""):
+    """Achata `app.routes` (inclusive rotas com `include_in_schema=False`). No FastAPI
+    atual cada `include_router` vira um `_IncludedRouter` com o router original."""
+    for rota in rotas:
+        original = getattr(rota, "original_router", None)
+        if original is not None:
+            yield from _todas_as_rotas(original.routes, prefixo + rota.include_context.prefix)
+        elif isinstance(getattr(rota, "path", None), str):
+            for metodo in getattr(rota, "methods", None) or ():
+                yield metodo.lower(), prefixo + rota.path
+
+
 def _rotas_api(app: FastAPI) -> list[tuple[str, str]]:
-    esquema = app.openapi()
     return sorted(
-        (metodo, caminho)
-        for caminho, operacoes in esquema["paths"].items()
-        if caminho.startswith(V1)
-        for metodo in operacoes
+        {
+            (metodo, caminho)
+            for metodo, caminho in _todas_as_rotas(app.routes)
+            if caminho.startswith(V1) and metodo not in ("head", "options")
+        }
     )
+
+
+def test_enumeracao_cobre_o_openapi(app):
+    esquema = {(m, p) for p, ops in app.openapi()["paths"].items() if p.startswith(V1) for m in ops}
+    assert esquema <= set(_rotas_api(app))
 
 
 def _rotas_sem_sessao(app: FastAPI) -> list[tuple[str, str]]:
@@ -77,9 +94,16 @@ def test_rota_nova_sem_dependencia_e_detectada(app):
     def rota_esquecida() -> dict[str, str]:
         return {"ok": "sim"}
 
+    @esquecido.post("/rota-oculta", include_in_schema=False)
+    def rota_oculta() -> dict[str, str]:
+        return {"ok": "sim"}
+
     app.include_router(esquecido)
     app.openapi_schema = None
-    assert _rotas_sem_sessao(app) == [("get", "/api/v1/rota-esquecida")]
+    assert _rotas_sem_sessao(app) == [
+        ("get", "/api/v1/rota-esquecida"),
+        ("post", "/api/v1/rota-oculta"),
+    ]
 
 
 def test_estaticos_do_site_continuam_publicos(tmp_path, config):

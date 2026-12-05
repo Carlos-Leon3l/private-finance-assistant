@@ -144,6 +144,34 @@ def test_primeiro_admin_com_host_local_forjado_por_outra_maquina_403(tmp_path):
         assert c.get(f"{V1}/acesso/estado").json() == {"configurado": False}
 
 
+@pytest.mark.parametrize(
+    ("cabecalho", "valor"),
+    [
+        ("X-Forwarded-For", "100.64.0.7"),
+        ("X-Forwarded-Host", "localhost"),
+        ("X-Forwarded-Proto", "https"),
+        ("Forwarded", "for=100.64.0.7;host=localhost"),
+        ("Tailscale-User-Login", "alguem@exemplo"),
+        ("Tailscale-User-Name", "Alguem"),
+        ("Tailscale-Headers-Info", "https://tailscale.com/s/serve-headers"),
+    ],
+)
+def test_primeiro_admin_via_proxy_403(tmp_path, cabecalho, valor):
+    # `tailscale serve` conecta de 127.0.0.1: um aparelho da tailnet poderia forjar o Host.
+    app = _app(_config(tmp_path))
+    with TestClient(app, base_url="http://localhost", client=CLIENTE_LOCAL) as c:
+        r = c.post(
+            f"{V1}/acesso/primeiro-admin",
+            json={"login": "intruso", "nome": "Intruso", "senha": "senha-do-intruso"},
+            headers={cabecalho: valor},
+        )
+        assert assert_problema(r, 403)["type"].endswith(":primeiro_acesso_so_local")
+        assert "set-cookie" not in r.headers
+        assert c.get(f"{V1}/acesso/estado").json() == {"configurado": False}
+        # sem o cabecalho de proxy, a mesma conexao local configura normalmente
+        configurar_admin(c)
+
+
 def test_primeiro_admin_depois_de_configurado_409_sem_alterar(tmp_path):
     config = _config(tmp_path)
     app = _app(config)
