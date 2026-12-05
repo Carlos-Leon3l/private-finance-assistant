@@ -14,6 +14,8 @@ from assistente.portas.fila import StatusTarefa
 from assistente.portas.repositorio import NovaTransacao
 
 DESCRICAO = "SORVETERIA FICTICIA OMEGA"
+# Sem coletores reais nem redator real: nenhum teste do `main` acessa a rede.
+SEM_MERCADO = {"fabrica_fontes": lambda: None, "fabrica_redator": lambda _config: None}
 
 
 class RelogioFalso:
@@ -160,7 +162,7 @@ def test_main_uma_vez_com_config_do_ambiente(caminho, relogio, monkeypatch, capl
 
     caplog.set_level(logging.DEBUG)
     anterior = (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT))
-    assert worker.main(["--uma-vez"], fabrica_ia=fabrica, relogio=relogio) == 0
+    assert worker.main(["--uma-vez"], fabrica_ia=fabrica, relogio=relogio, **SEM_MERCADO) == 0
     assert (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)) == anterior
     assert len(recebidos) == 1
 
@@ -192,7 +194,12 @@ def test_main_ctrl_c_pede_parada_cooperativa(caminho, relogio, monkeypatch):
 
     dormidas: list[float] = []
     ia = CtrlCNoMeio()
-    assert worker.main([], fabrica_ia=lambda *_: ia, dormir=dormidas.append, relogio=relogio) == 0
+    assert (
+        worker.main(
+            [], fabrica_ia=lambda *_: ia, dormir=dormidas.append, relogio=relogio, **SEM_MERCADO
+        )
+        == 0
+    )
     assert dormidas == []  # saiu sem esperar a proxima iteracao
     with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
         assert {r.estado for r in b.transacoes.por_ids(ids)} == {Estado.CLASSIFICADA}

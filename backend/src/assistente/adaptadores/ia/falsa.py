@@ -1,5 +1,6 @@
-"""IA falsa e configuravel para testes (sem rede)."""
+"""IA falsa e configuravel para testes (sem rede): classificador e redator do briefing."""
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -7,7 +8,16 @@ from typing import Literal
 from assistente.dominio.transacao import Sinal
 from assistente.portas.ia import ErroIA, ItemClassificacao, RespostaItem
 
-__all__ = ["CATEGORIA_INVENTADA", "ClassificadorFalso", "ModoFalso", "Requisicao"]
+__all__ = [
+    "CATEGORIA_INVENTADA",
+    "NUMERO_INVENTADO",
+    "ClassificadorFalso",
+    "ModoFalso",
+    "ModoRedator",
+    "PedidoRedacao",
+    "RedatorFalso",
+    "Requisicao",
+]
 
 ModoFalso = Literal["acerta", "inventa", "json_invalido", "offline", "timeout", "parcial"]
 _MODOS: frozenset[str] = frozenset(
@@ -102,3 +112,61 @@ class ClassificadorFalso:
             return self.respostas[item.descricao]
         permitidas = categorias_por_sinal.get(item.sinal, ())
         return permitidas[0] if permitidas else CATEGORIA_INVENTADA
+
+
+ModoRedator = Literal["acerta", "inventa", "json_invalido", "offline", "timeout"]
+_MODOS_REDATOR: frozenset[str] = frozenset(
+    {"acerta", "inventa", "json_invalido", "offline", "timeout"}
+)
+
+# Numero que nunca aparece nos fatos dos testes (a IA "inventa").
+NUMERO_INVENTADO = "987,65"
+
+
+@dataclass(frozen=True, slots=True)
+class PedidoRedacao:
+    sistema: str
+    fatos: str
+    max_tokens: int
+
+
+class RedatorFalso:
+    """Redator do briefing para testes (sem rede).
+
+    - "acerta": `{"frases": [...]}` copiando a primeira linha de fatos (numeros literais);
+      ou `resposta`, se informada;
+    - "inventa": uma frase com `NUMERO_INVENTADO`, que nao esta nos fatos;
+    - "json_invalido": texto que nao e JSON;
+    - "offline": `esta_online()` False e `redigir` levanta `ErroIA("rede")`;
+    - "timeout": online, mas `redigir` levanta `ErroIA("timeout")`.
+
+    `chamadas` conta as chamadas a `redigir`; `ultimo_pedido` guarda a ultima entrada.
+    """
+
+    def __init__(self, modo: ModoRedator = "acerta", resposta: str | None = None) -> None:
+        if modo not in _MODOS_REDATOR:
+            raise ValueError(f"modo desconhecido: {modo}")
+        self.modo = modo
+        self.resposta = resposta
+        self.chamadas = 0
+        self.ultimo_pedido: PedidoRedacao | None = None
+
+    def esta_online(self) -> bool:
+        return self.modo != "offline"
+
+    def redigir(self, sistema: str, fatos: str, max_tokens: int) -> str:
+        self.chamadas += 1
+        self.ultimo_pedido = PedidoRedacao(sistema, fatos, max_tokens)
+        if self.modo == "offline":
+            raise ErroIA("rede")
+        if self.modo == "timeout":
+            raise ErroIA("timeout")
+        if self.modo == "json_invalido":
+            return "Hoje o mercado andou de lado."
+        if self.modo == "inventa":
+            return json.dumps({"frases": [f"O Ibovespa subiu {NUMERO_INVENTADO}% hoje."]})
+        if self.resposta is not None:
+            return self.resposta
+        linhas = [linha.lstrip("- ").strip() for linha in fatos.splitlines()]
+        frases = [linha for linha in linhas if linha][:2]
+        return json.dumps({"frases": frases}, ensure_ascii=False)
