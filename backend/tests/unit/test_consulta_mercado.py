@@ -1,20 +1,26 @@
 """`cdi_base_100` (dominio) e as regras de estado/periodo de `aplicacao.mercado` (RF-05)."""
 
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from assistente.aplicacao.mercado import (
     Estado,
+    LimiteCodigos,
     classificar_estado,
+    consultar_serie,
     dias_uteis_desde,
     hoje_brasilia,
     inicio_do_periodo,
 )
 from assistente.dominio.mercado import (
     CEM_E4,
+    INDICADORES_BCB,
+    Grandeza,
     Periodicidade,
     Ponto,
+    TickerInvalido,
     cdi_acumulado_12m,
     cdi_base_100,
 )
@@ -81,3 +87,28 @@ def test_inicio_do_periodo_e_hoje_brasilia():
     assert inicio_do_periodo("5a", hoje) == date(2021, 3, 31)
     assert hoje_brasilia(datetime(2026, 12, 5, 2, 59, tzinfo=UTC)) == date(2026, 12, 4)
     assert hoje_brasilia(datetime(2026, 12, 5, 3, 0, tzinfo=UTC)) == date(2026, 12, 5)
+
+
+def test_ptax_e_valor_e_os_demais_sao_taxa():
+    grandezas = {i.codigo: i.grandeza for i in INDICADORES_BCB}
+    assert grandezas == {
+        "selic": Grandeza.TAXA,
+        "cdi": Grandeza.TAXA,
+        "ipca": Grandeza.TAXA,
+        "ptax": Grandeza.VALOR,
+    }
+    assert next(i for i in INDICADORES_BCB if i.codigo == "ptax").sgs == 1
+
+
+def test_consultar_serie_mais_de_30_ativos_levanta_limite_proprio():
+    class RepoFalso:
+        def listar_ativos(self, somente_ativos=False):
+            return [SimpleNamespace(codigo=f"T{i}", nome="X") for i in range(31)]
+
+        def serie(self, *_a, **_k):
+            return []
+
+    with pytest.raises(LimiteCodigos):
+        consultar_serie(RepoFalso(), None, "1a", date(2026, 12, 4))
+    with pytest.raises(TickerInvalido):
+        consultar_serie(RepoFalso(), ["<x>"], "1a", date(2026, 12, 4))

@@ -21,6 +21,7 @@ from typing import Literal
 from assistente.dominio.mercado import (
     INDICADORES_BCB,
     LIMITE_ATIVOS,
+    Grandeza,
     Indicador,
     Periodicidade,
     Ponto,
@@ -47,6 +48,7 @@ __all__ = [
     "AtivoMercado",
     "Estado",
     "IndicadorMercado",
+    "LimiteCodigos",
     "Periodo",
     "ResumoMercado",
     "SerieAtivo",
@@ -72,6 +74,10 @@ _CODIGO_CDI = "cdi"
 Periodo = Literal["1m", "6m", "1a", "5a"]
 
 
+class LimiteCodigos(ValueError):
+    """Mais de `LIMITE_ATIVOS` codigos pedidos na serie. A mensagem nao ecoa os codigos."""
+
+
 class Estado(StrEnum):
     OK = "ok"
     DESATUALIZADO = "desatualizado"
@@ -83,8 +89,10 @@ class IndicadorMercado:
     codigo: str
     nome: str
     periodicidade: Periodicidade
-    taxa_e4: int | None  # ultimo valor publicado (Selic/CDI: % a.a.; IPCA: % no mes)
-    acumulado_12m_e4: int | None  # CDI e IPCA acumulados em 12 meses; Selic: None
+    grandeza: Grandeza
+    taxa_e4: int | None  # grandeza taxa: ultimo publicado (Selic/CDI % a.a.; IPCA % no mes)
+    valor_e4: int | None  # grandeza valor: ultimo publicado (PTAX, R$ por US$)
+    acumulado_12m_e4: int | None  # CDI e IPCA acumulados em 12 meses; demais: None
     data_referencia: date | None
     estado: Estado
 
@@ -196,24 +204,30 @@ def _janela_12m(repo: RepositorioMercado, serie: str) -> list[Ponto]:
     return limpar_serie(repo.serie(serie, desde=anos_antes(ultima, 1) - _FOLGA))
 
 
-def _janela_ativo(repo: RepositorioMercado, serie: str) -> list[Ponto]:
-    """So o necessario para o ativo: pregoes recentes (sparkline e variacao no dia) e o
-    trecho em torno de um ano atras (variacao em 12 meses). Evita ler 1 ano por ativo."""
+def _janela_ativo(repo: RepositorioMercado, serie: str) -> tuple[list[Ponto], list[Ponto]]:
+    """So o necessario para o ativo, sem ler 1 ano por ativo: `(recentes, para_12m)`.
+
+    `recentes`: pregoes desde `ultima - _JANELA_RECENTE` (sparkline e variacao no dia; um
+    penultimo ponto mais antigo que isso NAO entra, e a variacao no dia fica `None`).
+    `para_12m`: o trecho em torno de um ano atras + os recentes (variacao em 12 meses).
+    """
     ultima = repo.ultima_data(serie)
     if ultima is None:
-        return []
+        return [], []
     alvo = anos_antes(ultima, 1)
-    recentes = repo.serie(serie, desde=ultima - _JANELA_RECENTE)
+    recentes = limpar_serie(repo.serie(serie, desde=ultima - _JANELA_RECENTE))
     um_ano_atras = repo.serie(serie, desde=alvo - _FOLGA, ate=alvo)
-    return limpar_serie([*um_ano_atras, *recentes])
+    return recentes, limpar_serie([*um_ano_atras, *recentes])
 
 
 def _indicador(repo: RepositorioMercado, ind: Indicador, hoje: date) -> IndicadorMercado:
     pontos = _janela_12m(repo, ind.serie)
     ultimo = pontos[-1] if pontos else None
+    ultimo_e4 = ultimo.valor_e4 if ultimo else None
+    eh_valor = ind.grandeza is Grandeza.VALOR
     if ind.codigo == _CODIGO_CDI:
         acumulado = cdi_acumulado_12m(pontos)
-    elif ind.periodicidade is Periodicidade.MENSAL:
+    elif ind.periodicidade is Periodicidade.MENSAL and not eh_valor:
         acumulado = ipca_12m(pontos)
     else:
         acumulado = None
@@ -222,7 +236,9 @@ def _indicador(repo: RepositorioMercado, ind: Indicador, hoje: date) -> Indicado
         codigo=ind.codigo,
         nome=ind.nome,
         periodicidade=ind.periodicidade,
-        taxa_e4=ultimo.valor_e4 if ultimo else None,
+        grandeza=ind.grandeza,
+        taxa_e4=None if eh_valor else ultimo_e4,
+        valor_e4=ultimo_e4 if eh_valor else None,
         acumulado_12m_e4=acumulado,
         data_referencia=referencia,
         estado=classificar_estado(referencia, hoje, ind.periodicidade),
@@ -234,8 +250,8 @@ def consultar_mercado(repo: RepositorioMercado, hoje: date) -> ResumoMercado:
     indicadores = [_indicador(repo, ind, hoje) for ind in INDICADORES_BCB]
     ativos: list[AtivoMercado] = []
     for a in repo.listar_ativos(somente_ativos=True):
-        pontos = _janela_ativo(repo, serie_yahoo(a.codigo))
-        ultimo = pontos[-1] if pontos else None
+        recentes, para_12m = _janela_ativo(repo, serie_yahoo(a.codigo))
+        ultimo = recentes[-1] if recentes else None
         referencia = ultimo.data if ultimo else None
         ativos.append(
             AtivoMercado(
@@ -246,10 +262,10 @@ def consultar_mercado(repo: RepositorioMercado, hoje: date) -> ResumoMercado:
                 situacao=a.situacao,
                 ultimo_valor_e4=ultimo.valor_e4 if ultimo else None,
                 data_referencia=referencia,
-                variacao_dia_e4=variacao_no_dia(pontos),
-                variacao_12m_e4=variacao_12m(pontos),
+                variacao_dia_e4=variacao_no_dia(recentes),
+                variacao_12m_e4=variacao_12m(para_12m),
                 sparkline_e4=[
-                    p.valor_e4 for p in pontos[-PONTOS_SPARKLINE:] if p.valor_e4 is not None
+                    p.valor_e4 for p in recentes[-PONTOS_SPARKLINE:] if p.valor_e4 is not None
                 ],
                 estado=classificar_estado(referencia, hoje),
             )
@@ -265,7 +281,7 @@ def consultar_serie(
     """Serie de cada ticker em base 100 desde o inicio do periodo, com o CDI de referencia.
 
     Sem `codigos`: todos os ativos acompanhados ativos. Ticker invalido -> `TickerInvalido`;
-    mais de `LIMITE_ATIVOS` -> `ValueError`. Ticker sem cotacoes -> pontos vazios.
+    mais de `LIMITE_ATIVOS` -> `LimiteCodigos`. Ticker sem cotacoes -> pontos vazios.
     """
     inicio = inicio_do_periodo(periodo, hoje)
     nomes = {a.codigo: a.nome for a in repo.listar_ativos()}
@@ -274,7 +290,7 @@ def consultar_serie(
     else:
         pedidos = [a.codigo for a in repo.listar_ativos(somente_ativos=True)]
     if len(pedidos) > LIMITE_ATIVOS:
-        raise ValueError(f"no maximo {LIMITE_ATIVOS} codigos")
+        raise LimiteCodigos(f"no maximo {LIMITE_ATIVOS} codigos")
     series = [
         SerieAtivo(
             codigo=c,

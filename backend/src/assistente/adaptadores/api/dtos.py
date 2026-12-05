@@ -25,6 +25,7 @@ from assistente.aplicacao.resumo import ResumoDoMes
 from assistente.dominio.analise import TotaisAnalise
 from assistente.dominio.categoria import Categoria, TipoCategoria
 from assistente.dominio.mercado import (
+    Grandeza,
     OrigemBriefing,
     Periodicidade,
     Ponto,
@@ -618,13 +619,16 @@ UrlFeed = Annotated[str, Field(min_length=1, max_length=TAMANHO_MAXIMO_URL_FEED)
 
 
 class IndicadorDto(BaseModel):
-    """Indicador do BCB. `taxa_e4`: ultimo valor publicado (Selic/CDI em % a.a.; IPCA em %
-    no mes). `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (Selic: null)."""
+    """Indicador do BCB. `grandeza=taxa`: `taxa_e4` e o ultimo publicado (Selic/CDI em % a.a.;
+    IPCA em % no mes) e `valor_e4` e null. `grandeza=valor` (PTAX, R$ por US$): o contrario.
+    `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (demais: null)."""
 
     codigo: str
     nome: str
     periodicidade: Periodicidade
+    grandeza: Grandeza
     taxa_e4: int | None
+    valor_e4: int | None
     acumulado_12m_e4: int | None
     data_referencia: date | None
     estado: Literal["ok", "desatualizado", "sem_dados"]
@@ -635,7 +639,9 @@ class IndicadorDto(BaseModel):
             codigo=i.codigo,
             nome=i.nome,
             periodicidade=i.periodicidade,
+            grandeza=i.grandeza,
             taxa_e4=i.taxa_e4,
+            valor_e4=i.valor_e4,
             acumulado_12m_e4=i.acumulado_12m_e4,
             data_referencia=i.data_referencia,
             estado=i.estado.value,

@@ -714,6 +714,12 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * Grandeza
+         * @description O que a serie mede: `taxa` em taxa_e4 (% x 10^4) ou `valor` em valor_e4 (x 10^4).
+         * @enum {string}
+         */
+        Grandeza: "taxa" | "valor";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -750,8 +756,9 @@ export interface components {
         };
         /**
          * IndicadorDto
-         * @description Indicador do BCB. `taxa_e4`: ultimo valor publicado (Selic/CDI em % a.a.; IPCA em %
-         *     no mes). `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (Selic: null).
+         * @description Indicador do BCB. `grandeza=taxa`: `taxa_e4` e o ultimo publicado (Selic/CDI em % a.a.;
+         *     IPCA em % no mes) e `valor_e4` e null. `grandeza=valor` (PTAX, R$ por US$): o contrario.
+         *     `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (demais: null).
          */
         IndicadorDto: {
             /** Acumulado 12M E4 */
@@ -765,11 +772,14 @@ export interface components {
              * @enum {string}
              */
             estado: "ok" | "desatualizado" | "sem_dados";
+            grandeza: components["schemas"]["Grandeza"];
             /** Nome */
             nome: string;
             periodicidade: components["schemas"]["Periodicidade"];
             /** Taxa E4 */
             taxa_e4: number | null;
+            /** Valor E4 */
+            valor_e4: number | null;
         };
         /**
          * InsightDto

@@ -9,6 +9,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
+from pydantic import StringConstraints
 
 from assistente.adaptadores.api.dtos import (
     AtivoDto,
@@ -25,8 +26,14 @@ from assistente.adaptadores.api.dtos import (
 )
 from assistente.adaptadores.api.erros import ErroApi, Problema
 from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
-from assistente.aplicacao.mercado import Periodo, consultar_mercado, consultar_serie, hoje_brasilia
-from assistente.dominio.mercado import LIMITE_ATIVOS
+from assistente.aplicacao.mercado import (
+    LimiteCodigos,
+    Periodo,
+    consultar_mercado,
+    consultar_serie,
+    hoje_brasilia,
+)
+from assistente.dominio.mercado import LIMITE_ATIVOS, TickerInvalido
 from assistente.portas.fila import TIPO_COLETAR_MERCADO
 
 __all__ = ["obter_hoje", "router"]
@@ -34,6 +41,7 @@ __all__ = ["obter_hoje", "router"]
 router = APIRouter(prefix=PREFIXO)
 
 LIMITE_NOTICIAS = 100
+TAMANHO_MAXIMO_TICKER = 15
 _P = {"model": Problema}
 
 
@@ -69,7 +77,7 @@ def serie(
     repo: RepoDep,
     hoje: HojeDep,
     codigos: Annotated[
-        list[str] | None,
+        list[Annotated[str, StringConstraints(max_length=TAMANHO_MAXIMO_TICKER)]] | None,
         Query(
             max_length=LIMITE_ATIVOS,
             description="tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
@@ -79,7 +87,7 @@ def serie(
 ) -> SerieMercadoDto:
     try:
         resultado = consultar_serie(repo.mercado, codigos, periodo, hoje)
-    except ValueError:
+    except (TickerInvalido, LimiteCodigos):
         raise ErroApi(422, "codigos_invalidos", "codigos de ativos invalidos") from None
     return SerieMercadoDto.de(resultado)
 

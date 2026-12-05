@@ -29,6 +29,7 @@ __all__ = [
     "RETENCAO_COTACOES_ANOS",
     "RETENCAO_NOTICIAS_DIAS",
     "TAMANHO_MAXIMO_URL",
+    "Grandeza",
     "Indicador",
     "LinkInvalido",
     "OrigemBriefing",
@@ -107,14 +108,26 @@ class Periodicidade(StrEnum):
     MENSAL = "mensal"
 
 
+class Grandeza(StrEnum):
+    """O que a serie mede: `taxa` em taxa_e4 (% x 10^4) ou `valor` em valor_e4 (x 10^4)."""
+
+    TAXA = "taxa"
+    VALOR = "valor"
+
+
 @dataclass(frozen=True, slots=True)
 class Indicador:
-    """Serie fixa do BCB SGS (nao fica em `ativos_acompanhados`). Valores em taxa_e4."""
+    """Serie fixa do BCB SGS (nao fica em `ativos_acompanhados`).
+
+    `grandeza=TAXA`: pontos em taxa_e4 (Selic, CDI, IPCA); `VALOR`: em valor_e4 (PTAX,
+    R$ por US$). A conversao do texto e a mesma (`para_e4`); muda so o significado.
+    """
 
     codigo: str
     nome: str
     sgs: int
     periodicidade: Periodicidade
+    grandeza: Grandeza = Grandeza.TAXA
 
     @property
     def serie(self) -> str:
@@ -122,10 +135,12 @@ class Indicador:
 
 
 # CDI: SGS 4389 (anualizada base 252), que e a entrada de `cdi_acumulado_12m`.
+# PTAX: SGS 1 (venda, R$ por US$), um VALOR (valor_e4), nao uma taxa.
 INDICADORES_BCB: tuple[Indicador, ...] = (
     Indicador("selic", "Selic meta", 432, Periodicidade.DIARIA),
     Indicador("cdi", "CDI", 4389, Periodicidade.DIARIA),
     Indicador("ipca", "IPCA", 433, Periodicidade.MENSAL),
+    Indicador("ptax", "Dolar PTAX", 1, Periodicidade.DIARIA, Grandeza.VALOR),
 )
 
 

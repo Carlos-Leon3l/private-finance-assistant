@@ -143,15 +143,16 @@ def test_coleta_completa_grava_tudo_e_chama_o_gancho(banco, relogio):
         relogio=relogio,
     )
 
-    assert (r.sucessos, r.falhas) == (7, 0)  # 3 BCB + 3 ativos do seed + 1 feed
+    assert (r.sucessos, r.falhas) == (8, 0)  # 4 BCB + 3 ativos do seed + 1 feed
     assert r.noticias_gravadas == 2
-    assert r.pontos_gravados == 3 * 2 + 3 * 1  # lacuna do Yahoo ignorada
+    assert r.pontos_gravados == 4 * 2 + 3 * 1  # lacuna do Yahoo ignorada
     assert ganchos == [r]
     coletas = _coletas(banco)
     assert set(coletas) == {
         "bcb:432",
         "bcb:4389",
         "bcb:433",
+        "bcb:1",
         "yahoo:^BVSP",
         "yahoo:USDBRL=X",
         "yahoo:^GSPC",
@@ -162,7 +163,7 @@ def test_coleta_completa_grava_tudo_e_chama_o_gancho(banco, relogio):
     assert len(banco.mercado.listar_noticias()) == 2
     assert {i for i, _ in cot.pedidos} == {"^BVSP", "USDBRL=X", "^GSPC"}
     assert {iv for _, iv in cot.pedidos} == {"5y"}  # primeira vez: historico
-    assert dict(ind.pedidos) == {432: 1300, 4389: 1300, 433: 61}
+    assert dict(ind.pedidos) == {432: 1300, 4389: 1300, 433: 61, 1: 1300}
 
     # Segunda coleta: incremental.
     ind.pedidos.clear()
@@ -170,7 +171,7 @@ def test_coleta_completa_grava_tudo_e_chama_o_gancho(banco, relogio):
     relogio.agora = AGORA + timedelta(days=1)
     coletar_mercado(banco.mercado, _fontes(conc, indicadores=ind, cotacoes=cot), relogio=relogio)
     assert {iv for _, iv in cot.pedidos} == {"1mo"}
-    assert dict(ind.pedidos) == {432: 10, 4389: 10, 433: 3}
+    assert dict(ind.pedidos) == {432: 10, 4389: 10, 433: 3, 1: 10}
 
 
 def test_falha_de_uma_fonte_nao_afeta_as_outras(banco, relogio, caplog):
@@ -187,7 +188,7 @@ def test_falha_de_uma_fonte_nao_afeta_as_outras(banco, relogio, caplog):
 
     r = coletar_mercado(banco.mercado, fontes, relogio=relogio)
 
-    assert (r.sucessos, r.falhas) == (4, 3)
+    assert (r.sucessos, r.falhas) == (5, 3)
     coletas = _coletas(banco)
     assert coletas["bcb:432"] == "http_503"
     assert coletas["yahoo:^GSPC"] == "nao_encontrado"
@@ -219,7 +220,7 @@ def test_fonte_que_nao_responde_estoura_so_o_prazo(banco, relogio):
     finally:
         cot.liberar.set()
     assert decorrido < 5
-    assert (r.sucessos, r.falhas) == (5, 1)
+    assert (r.sucessos, r.falhas) == (6, 1)
     coletas = _coletas(banco)
     assert coletas["yahoo:USDBRL=X"] == "timeout"
     assert coletas["yahoo:^BVSP"] is None
@@ -232,7 +233,7 @@ def test_no_maximo_4_fontes_em_paralelo(banco, relogio):
         banco.mercado.adicionar_fonte(f"Feed {i}", f"https://exemplo.invalid/{i}.xml")
     conc = Concorrencia(pausa=0.05)
     r = coletar_mercado(banco.mercado, _fontes(conc), relogio=relogio)
-    assert r.sucessos == 11
+    assert r.sucessos == 12
     assert 2 <= conc.maximo <= 4
 
 
@@ -255,7 +256,7 @@ def test_gancho_que_falha_nao_derruba_a_coleta(banco, relogio, caplog):
         raise ValueError(SEGREDO_FICTICIO)
 
     r = coletar_mercado(banco.mercado, _fontes(), apos_coleta=quebra, relogio=relogio)
-    assert r.sucessos == 6
+    assert r.sucessos == 7
     assert "excecao:valueerror" in caplog.text
     assert SEGREDO_FICTICIO not in caplog.text
 

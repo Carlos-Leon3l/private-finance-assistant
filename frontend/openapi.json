@@ -704,6 +704,15 @@
         "title": "FonteNoticiaDto",
         "type": "object"
       },
+      "Grandeza": {
+        "description": "O que a serie mede: `taxa` em taxa_e4 (% x 10^4) ou `valor` em valor_e4 (x 10^4).",
+        "enum": [
+          "taxa",
+          "valor"
+        ],
+        "title": "Grandeza",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -781,7 +790,7 @@
         "type": "object"
       },
       "IndicadorDto": {
-        "description": "Indicador do BCB. `taxa_e4`: ultimo valor publicado (Selic/CDI em % a.a.; IPCA em %\nno mes). `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (Selic: null).",
+        "description": "Indicador do BCB. `grandeza=taxa`: `taxa_e4` e o ultimo publicado (Selic/CDI em % a.a.;\nIPCA em % no mes) e `valor_e4` e null. `grandeza=valor` (PTAX, R$ por US$): o contrario.\n`acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (demais: null).",
         "properties": {
           "acumulado_12m_e4": {
             "anyOf": [
@@ -819,6 +828,9 @@
             "title": "Estado",
             "type": "string"
           },
+          "grandeza": {
+            "$ref": "#/components/schemas/Grandeza"
+          },
           "nome": {
             "title": "Nome",
             "type": "string"
@@ -836,13 +848,26 @@
               }
             ],
             "title": "Taxa E4"
+          },
+          "valor_e4": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor E4"
           }
         },
         "required": [
           "codigo",
           "nome",
           "periodicidade",
+          "grandeza",
           "taxa_e4",
+          "valor_e4",
           "acumulado_12m_e4",
           "data_referencia",
           "estado"
@@ -3057,6 +3082,7 @@
               "anyOf": [
                 {
                   "items": {
+                    "maxLength": 15,
                     "type": "string"
                   },
                   "maxItems": 30,

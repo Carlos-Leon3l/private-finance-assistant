@@ -76,8 +76,13 @@ def test_mercado_vazio_sem_dados(cliente):
     r = cliente.get(f"{V1}/mercado")
     assert r.status_code == 200
     corpo = r.json()
-    assert [i["codigo"] for i in corpo["indicadores"]] == ["selic", "cdi", "ipca"]
-    assert all(i["estado"] == "sem_dados" and i["taxa_e4"] is None for i in corpo["indicadores"])
+    assert [i["codigo"] for i in corpo["indicadores"]] == ["selic", "cdi", "ipca", "ptax"]
+    assert all(
+        i["estado"] == "sem_dados" and i["taxa_e4"] is None and i["valor_e4"] is None
+        for i in corpo["indicadores"]
+    )
+    grandezas = {i["codigo"]: i["grandeza"] for i in corpo["indicadores"]}
+    assert grandezas == {"selic": "taxa", "cdi": "taxa", "ipca": "taxa", "ptax": "valor"}
     assert [a["codigo"] for a in corpo["ativos"]] == ["^BVSP", "USDBRL=X", "^GSPC"]
     assert all(a["estado"] == "sem_dados" for a in corpo["ativos"])
     assert corpo["ultima_coleta"] is None
@@ -93,6 +98,7 @@ def test_mercado_com_cotacoes_usa_dominio(cliente, banco):
         banco.mercado.gravar_cotacoes(serie_bcb(4389), cdi)
         banco.mercado.gravar_cotacoes(serie_bcb(432), selic)
         banco.mercado.gravar_cotacoes(serie_bcb(433), ipca)
+        banco.mercado.gravar_cotacoes(serie_bcb(1), [Ponto(date(2026, 12, 3), 54_321)])
         banco.mercado.registrar_coleta("bcb:432")
 
     corpo = cliente.get(f"{V1}/mercado").json()
@@ -108,7 +114,12 @@ def test_mercado_com_cotacoes_usa_dominio(cliente, banco):
     c = _indicador(corpo, "cdi")
     assert c["taxa_e4"] == 149_000 and c["estado"] == "ok"
     assert c["acumulado_12m_e4"] == cdi_acumulado_12m(cdi)
+    assert c["valor_e4"] is None
     assert _indicador(corpo, "selic")["acumulado_12m_e4"] is None
+    ptax = _indicador(corpo, "ptax")
+    assert ptax["valor_e4"] == 54_321 and ptax["taxa_e4"] is None
+    assert ptax["acumulado_12m_e4"] is None and ptax["estado"] == "ok"
+    assert ptax["data_referencia"] == "2026-12-03"
     ipca_ind = _indicador(corpo, "ipca")
     assert ipca_ind["periodicidade"] == "mensal"
     assert ipca_ind["data_referencia"] == "2026-10-01"
@@ -123,11 +134,26 @@ def test_mercado_desatualizado(cliente, banco):
         banco.mercado.gravar_cotacoes(serie_yahoo("^BVSP"), [Ponto(date(2026, 11, 30), 10)])
         banco.mercado.gravar_cotacoes(serie_yahoo("^GSPC"), [Ponto(date(2026, 12, 2), 10)])
         banco.mercado.gravar_cotacoes(serie_bcb(433), [Ponto(date(2026, 9, 1), 4_000)])
+        banco.mercado.gravar_cotacoes(serie_bcb(1), [Ponto(date(2026, 12, 1), 54_321)])
     corpo = cliente.get(f"{V1}/mercado").json()
     assert _ativo(corpo, "^BVSP")["estado"] == "desatualizado"
     assert _ativo(corpo, "^GSPC")["estado"] == "ok"
     assert _ativo(corpo, "^BVSP")["variacao_dia_e4"] is None
     assert _indicador(corpo, "ipca")["estado"] == "desatualizado"  # fim de set. + 65 dias
+    assert _indicador(corpo, "ptax")["estado"] == "desatualizado"  # 3 dias uteis
+
+
+def test_variacao_no_dia_nao_usa_pregao_antigo(cliente, banco):
+    # Penultimo pregao ha mais de 60 dias (e outro ~1 ano atras): sem variacao no dia e a
+    # sparkline so tem pontos recentes; a variacao em 12 meses continua calculada.
+    pontos = [Ponto(date(2025, 12, 3), 50_0000), Ponto(date(2026, 9, 1), 80_0000)]
+    pontos.append(Ponto(HOJE, 100_0000))
+    with banco.transacao():
+        banco.mercado.gravar_cotacoes(serie_yahoo("^BVSP"), pontos)
+    a = _ativo(cliente.get(f"{V1}/mercado").json(), "^BVSP")
+    assert a["variacao_dia_e4"] is None
+    assert a["sparkline_e4"] == [100_0000]
+    assert a["variacao_12m_e4"] == variacao_12m(pontos) == 1_000_000
 
 
 def test_mercado_omite_ativo_desligado(cliente):
@@ -177,6 +203,28 @@ def test_serie_parametros_invalidos_422(cliente):
     assert "<script>" not in str(corpo)
     muitos = [f"T{i}" for i in range(31)]
     assert_problema(cliente.get(f"{V1}/mercado/serie", params={"codigos": muitos}), 422)
+    corpo = assert_problema(cliente.get(f"{V1}/mercado/serie", params={"codigos": ["A" * 16]}), 422)
+    assert corpo["erros"][0]["type"] == "string_too_long"
+
+
+def test_serie_limite_proprio_422_e_value_error_interno_500(cliente, monkeypatch):
+    from assistente.adaptadores.api.rotas import mercado as rotas_mercado
+    from assistente.aplicacao.mercado import LimiteCodigos
+
+    def limite(*_a, **_k):
+        raise LimiteCodigos("no maximo 30 codigos")
+
+    def interno(*_a, **_k):
+        raise ValueError("SEGREDO-INTERNO")
+
+    monkeypatch.setattr(rotas_mercado, "consultar_serie", limite)
+    corpo = assert_problema(cliente.get(f"{V1}/mercado/serie"), 422)
+    assert corpo["type"].endswith("codigos_invalidos")
+    monkeypatch.setattr(rotas_mercado, "consultar_serie", interno)
+    with TestClient(cliente.app, base_url=BASE, raise_server_exceptions=False) as c:
+        r = c.get(f"{V1}/mercado/serie")
+    assert_problema(r, 500)
+    assert "SEGREDO-INTERNO" not in r.text
 
 
 # --------------------------------------------------------------------- CRUD ativos
