@@ -21,25 +21,81 @@
   animation-timing-function: var(--curva-suave);
 }
 
+/*
+ * Navegacao (barra inferior no celular, lateral no PC) e cabecalho ganham nome proprio,
+ * ficam parados e por cima: o conteudo que desliza nunca cobre as guias.
+ */
+.transicao-navegacao {
+  view-transition-name: navegacao;
+}
+
+.transicao-cabecalho {
+  view-transition-name: cabecalho;
+}
+
+::view-transition-group(navegacao),
+::view-transition-group(cabecalho) {
+  z-index: 2;
+  animation: none;
+}
+
+::view-transition-old(navegacao),
+::view-transition-new(navegacao),
+::view-transition-old(cabecalho),
+::view-transition-new(cabecalho) {
+  animation: none;
+}
+
+::view-transition-group(pagina) {
+  z-index: 1;
+}
+
+/*
+ * Deslize lateral conforme a ordem das abas (`data-direcao-pagina` no <html>, posto pela
+ * Casca): aba mais a direita -> conteudo sai pela esquerda e o novo entra pela direita;
+ * aba anterior -> o contrario. (O "voltar" do navegador troca sem animacao.)
+ */
 ::view-transition-old(pagina) {
-  animation: pagina-sai var(--duracao-pagina-saida) var(--curva-entrada) both;
+  animation: pagina-sai-esquerda var(--duracao-pagina-saida) var(--curva-entrada) both;
 }
 
 ::view-transition-new(pagina) {
-  animation: pagina-entra var(--duracao-pagina) var(--curva-suave) 60ms both;
+  animation: pagina-entra-direita var(--duracao-pagina) var(--curva-suave) both;
 }
 
-@keyframes pagina-sai {
+:root[data-direcao-pagina="voltar"]::view-transition-old(pagina) {
+  animation-name: pagina-sai-direita;
+}
+
+:root[data-direcao-pagina="voltar"]::view-transition-new(pagina) {
+  animation-name: pagina-entra-esquerda;
+}
+
+@keyframes pagina-sai-esquerda {
   to {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
+    transform: translateX(-12%);
   }
 }
 
-@keyframes pagina-entra {
+@keyframes pagina-sai-direita {
+  to {
+    opacity: 0;
+    transform: translateX(12%);
+  }
+}
+
+@keyframes pagina-entra-direita {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateX(12%);
+  }
+}
+
+@keyframes pagina-entra-esquerda {
+  from {
+    opacity: 0;
+    transform: translateX(-12%);
   }
 }
 
