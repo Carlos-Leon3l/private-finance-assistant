@@ -62,6 +62,21 @@ test("painel, celular 390 px, tema bege", async ({ page }) => {
   await page.screenshot({ path: resolve(PASTA_SAIDA, "painel-celular-bege.png") });
 });
 
+test("mercado, desktop, tema claro, ativo destacado", async ({ page }) => {
+  // Cotacoes, indicadores e manchetes 100% ficticios (rede simulada do servidor de teste).
+  await page.setViewportSize({ width: DESKTOP.width, height: 1100 });
+  await preparar(page, "claro");
+  await page.goto("/mercado?ativo=%5EBVSP");
+  await expect(page.getByRole("heading", { level: 1, name: "Mercado" })).toBeVisible();
+  await expect(page.getByRole("figure", { name: /Ativos e CDI em base 100/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Filtros ativos" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.addStyleTag({
+    content: "*,*::before,*::after{animation:none!important;transition:none!important}",
+  });
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "mercado-desktop-claro.png") });
+});
+
 test("categorias com meta", async ({ page }) => {
   // Mais alta que o painel: as categorias com meta (Lazer, Mercado) ficam no quadro.
   await page.setViewportSize({ width: DESKTOP.width, height: 1250 });
