@@ -8,6 +8,11 @@ IA: `ASSISTENTE_IA_CHAVE` (opcional) e a chave de API de um servico OpenAI-compa
 (ex.: IA de assinatura na nuvem); fica fora do `repr` e nunca e registrada em log.
 `ASSISTENTE_IA_PREFILL=0` desliga o prefill `<think></think>` (especifico do Qwen local),
 que servicos na nuvem podem rejeitar.
+
+Senhas: `ASSISTENTE_ARGON2_TEMPO` e o `time_cost` do Argon2id (padrao 5, de 2 a 10;
+calibrar com `scripts/calibrar_argon2.py`). Hashes antigos sao regravados no login.
+
+Valor invalido levanta `ErroConfig` (subclasse de `ValueError`) com um `codigo` fixo.
 """
 
 import os
@@ -26,6 +31,17 @@ PADRAO_PORTA = 8000
 PADRAO_IA_TIMEOUT = 180
 PADRAO_IA_LOTE = 5
 MAXIMO_IA_TIMEOUT = 3600
+PADRAO_ARGON2_TEMPO = 5
+MINIMO_ARGON2_TEMPO = 2
+MAXIMO_ARGON2_TEMPO = 10
+
+
+class ErroConfig(ValueError):
+    """Configuracao invalida. `codigo` e fixo e seguro para log (sem o valor lido)."""
+
+    def __init__(self, mensagem: str, codigo: str = "config_invalida") -> None:
+        super().__init__(mensagem)
+        self.codigo = codigo
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +58,7 @@ class Config:
     ia_prefill: bool = True
     ia_timeout: int = PADRAO_IA_TIMEOUT
     ia_lote: int = PADRAO_IA_LOTE
+    argon2_tempo: int = PADRAO_ARGON2_TEMPO
 
 
 def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
@@ -49,16 +66,23 @@ def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
     return valor or padrao
 
 
-def _ler_inteiro(env: Mapping[str, str], nome: str, padrao: int, minimo: int, maximo: int) -> int:
+def _ler_inteiro(
+    env: Mapping[str, str],
+    nome: str,
+    padrao: int,
+    minimo: int,
+    maximo: int,
+    codigo: str = "config_invalida",
+) -> int:
     bruto = env.get(nome, "").strip()
     if not bruto:
         return padrao
     try:
         valor = int(bruto)
     except ValueError:
-        raise ValueError(f"{nome} deve ser um numero inteiro") from None
+        raise ErroConfig(f"{nome} deve ser um numero inteiro", codigo) from None
     if not minimo <= valor <= maximo:
-        raise ValueError(f"{nome} deve estar entre {minimo} e {maximo}")
+        raise ErroConfig(f"{nome} deve estar entre {minimo} e {maximo}", codigo)
     return valor
 
 
@@ -95,4 +119,12 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
             env, "ASSISTENTE_IA_TIMEOUT", PADRAO_IA_TIMEOUT, 1, MAXIMO_IA_TIMEOUT
         ),
         ia_lote=_ler_inteiro(env, "ASSISTENTE_IA_LOTE", PADRAO_IA_LOTE, 1, TAMANHO_MAXIMO_LOTE),
+        argon2_tempo=_ler_inteiro(
+            env,
+            "ASSISTENTE_ARGON2_TEMPO",
+            PADRAO_ARGON2_TEMPO,
+            MINIMO_ARGON2_TEMPO,
+            MAXIMO_ARGON2_TEMPO,
+            codigo="argon2_tempo_invalido",
+        ),
     )

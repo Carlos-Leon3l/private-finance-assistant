@@ -1,8 +1,14 @@
 """Adaptador Argon2id (RF-04): hash, verificacao em tempo constante e rehash.
 
-- Parametros: Argon2id, m=65536 KiB (64 MiB), t=3, p=1.
+- Parametros: Argon2id, m=65536 KiB (64 MiB), t=5 (configuravel por
+  `Config.argon2_tempo`), p=1. Hashes com outros parametros sao regravados no login
+  (`precisa_rehash`).
 - `verificar` nunca levanta excecao: hash ausente/invalido devolve False depois de
-  verificar contra o hash ficticio fixo, para o tempo nao revelar se o login existe.
+  verificar contra o hash ficticio, para o tempo nao revelar se o login existe. O
+  ficticio e gerado no `__init__` com os parametros efetivos (o primeiro login
+  inexistente custa o mesmo que os demais).
+- Senhas com mais de 128 code points (apos NFC) sao recusadas aqui tambem, sem
+  depender so do dominio: `gerar_hash` levanta `ValueError` e `verificar` devolve False.
 - Um semaforo limita a 2 operacoes Argon2 simultaneas (64 MiB cada).
 - Nada aqui registra log; nenhuma mensagem contem senha ou hash.
 """
@@ -14,10 +20,9 @@ import unicodedata
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import Argon2Error, InvalidHashError, VerifyMismatchError
 
-_ERROS_ARGON2 = (Argon2Error, InvalidHashError, ValueError, TypeError)
+from assistente.dominio.acesso import SENHA_MAX
 
 __all__ = [
-    "HASH_FICTICIO",
     "MAX_SIMULTANEAS",
     "MEMORY_COST",
     "PARALLELISM",
@@ -25,18 +30,12 @@ __all__ = [
     "GeradorSenhas",
 ]
 
-TIME_COST = 3
+TIME_COST = 5
 MEMORY_COST = 65536
 PARALLELISM = 1
 MAX_SIMULTANEAS = 2
 
-# Hash de uma senha aleatoria descartada (ninguem a conhece), com os parametros padrao.
-# Usado so para gastar o mesmo tempo quando o login nao existe.
-HASH_FICTICIO = (
-    "$argon2id$v=19$m=65536,t=3,p=1$/ovKJp2BFdrVfcfKv7t66A"
-    "$+B02BU/X1nGnBBqS6SR7rzFR9hbrlb5xurrABE05V0U"
-)
-_PREFIXO_PADRAO = f"$argon2id$v=19$m={MEMORY_COST},t={TIME_COST},p={PARALLELISM}$"
+_ERROS_ARGON2 = (Argon2Error, InvalidHashError, ValueError, TypeError)
 
 
 class GeradorSenhas:
@@ -57,9 +56,8 @@ class GeradorSenhas:
             type=Type.ID,
         )
         self._semaforo = threading.BoundedSemaphore(max_simultaneas)
-        prefixo = f"$argon2id$v=19$m={memory_cost},t={time_cost},p={parallelism}$"
-        self._hash_ficticio: str | None = HASH_FICTICIO if prefixo == _PREFIXO_PADRAO else None
-        self._trava_ficticio = threading.Lock()
+        # Senha aleatoria descartada: ninguem a conhece. Mesmos parametros dos hashes reais.
+        self._hash_ficticio = self._hasher.hash(secrets.token_urlsafe(32))
 
     def __repr__(self) -> str:
         p = self._hasher
@@ -68,34 +66,37 @@ class GeradorSenhas:
     def gerar_hash(self, senha: str) -> str:
         if not isinstance(senha, str):
             raise TypeError("senha deve ser str")
+        normalizada = _nfc(senha)
+        if len(normalizada) > SENHA_MAX:
+            raise ValueError("senha_longa")
         with self._semaforo:
-            return self._hasher.hash(_nfc(senha))
+            return self._hasher.hash(normalizada)
 
     def verificar(self, hash_senha: str | None, senha: str) -> bool:
         if not isinstance(senha, str):
             senha = ""
+        normalizada = _nfc(senha)
+        if len(normalizada) > SENHA_MAX:
+            return False
         if not isinstance(hash_senha, str) or not hash_senha.startswith("$argon2id$"):
-            self.verificar_ficticio(senha)
+            self._verificar_contra_ficticio(normalizada)
             return False
         try:
             with self._semaforo:
-                return self._hasher.verify(hash_senha, _nfc(senha))
+                return self._hasher.verify(hash_senha, normalizada)
         except VerifyMismatchError:
             return False
         except _ERROS_ARGON2:
             # Hash corrompido: falha rapida revelaria algo; gasta o tempo normal.
-            self.verificar_ficticio(senha)
+            self._verificar_contra_ficticio(normalizada)
             return False
 
     def verificar_ficticio(self, senha: str) -> bool:
         if not isinstance(senha, str):
             senha = ""
-        ficticio = self._obter_ficticio()
-        try:
-            with self._semaforo:
-                self._hasher.verify(ficticio, _nfc(senha))
-        except _ERROS_ARGON2:
-            pass
+        normalizada = _nfc(senha)
+        if len(normalizada) <= SENHA_MAX:
+            self._verificar_contra_ficticio(normalizada)
         return False
 
     def precisa_rehash(self, hash_senha: str) -> bool:
@@ -104,13 +105,12 @@ class GeradorSenhas:
         except _ERROS_ARGON2:
             return True
 
-    def _obter_ficticio(self) -> str:
-        # Parametros fora do padrao (calibrador): gera uma vez, com os mesmos parametros.
-        if self._hash_ficticio is None:
-            with self._trava_ficticio:
-                if self._hash_ficticio is None:
-                    self._hash_ficticio = self.gerar_hash(secrets.token_urlsafe(32))
-        return self._hash_ficticio
+    def _verificar_contra_ficticio(self, normalizada: str) -> None:
+        try:
+            with self._semaforo:
+                self._hasher.verify(self._hash_ficticio, normalizada)
+        except _ERROS_ARGON2:
+            pass
 
 
 def _nfc(senha: str) -> str:

@@ -8,10 +8,14 @@ import time
 import pytest
 
 from assistente.adaptadores.seguranca import GeradorCodigosSeguros, GeradorSenhas
-from assistente.adaptadores.seguranca.senhas import HASH_FICTICIO
-from assistente.dominio.acesso import ALFABETO_CODIGO, hash_codigo, normalizar_codigo
+from assistente.dominio.acesso import (
+    ALFABETO_CODIGO,
+    SENHA_MAX,
+    hash_codigo,
+    normalizar_codigo,
+)
 
-PREFIXO = "$argon2id$v=19$m=65536,t=3,p=1$"
+PREFIXO = "$argon2id$v=19$m=65536,t=5,p=1$"
 MARCADOR = "SenhaMarcadora-7f3a9c"
 
 
@@ -42,10 +46,45 @@ def test_verificar_confere_e_recusa(padrao: GeradorSenhas, hash_marcador: str) -
     assert padrao.precisa_rehash(hash_marcador) is False
 
 
-def test_hash_ficticio_tem_parametros_padrao(padrao: GeradorSenhas) -> None:
-    assert HASH_FICTICIO.startswith(PREFIXO)
-    assert padrao.precisa_rehash(HASH_FICTICIO) is False
+def test_hash_ficticio_gerado_no_init_com_parametros_padrao(padrao: GeradorSenhas) -> None:
+    assert padrao._hash_ficticio.startswith(PREFIXO)
+    assert padrao.precisa_rehash(padrao._hash_ficticio) is False
     assert padrao.verificar_ficticio(MARCADOR) is False
+
+
+def test_ficticio_pronto_antes_do_primeiro_login(monkeypatch) -> None:
+    """O 1o login inexistente nao gera hash: so verifica (mesmo custo dos demais)."""
+    gerador = GeradorSenhas(time_cost=2, memory_cost=8, parallelism=1)
+    assert gerador._hash_ficticio.startswith("$argon2id$v=19$m=8,t=2,p=1$")
+    chamadas: list[str] = []
+    original_hash = gerador._hasher.hash
+    original_verify = gerador._hasher.verify
+
+    class Espiao:
+        time_cost, memory_cost, parallelism = 2, 8, 1
+
+        def hash(self, senha: str) -> str:
+            chamadas.append("hash")
+            return original_hash(senha)
+
+        def verify(self, h: str, senha: str) -> bool:
+            chamadas.append("verify")
+            return original_verify(h, senha)
+
+    gerador._hasher = Espiao()  # type: ignore[assignment]
+    assert gerador.verificar_ficticio(MARCADOR) is False
+    assert gerador.verificar(None, MARCADOR) is False
+    assert chamadas == ["verify", "verify"]
+
+
+def test_time_cost_configuravel() -> None:
+    gerador = GeradorSenhas(time_cost=2, memory_cost=8, parallelism=1)
+    h = gerador.gerar_hash(MARCADOR)
+    assert h.startswith("$argon2id$v=19$m=8,t=2,p=1$")
+    assert gerador.verificar(h, MARCADOR) is True
+    outro = GeradorSenhas(time_cost=3, memory_cost=8, parallelism=1)
+    assert outro.precisa_rehash(h) is True
+    assert outro.verificar(h, MARCADOR) is True  # hash antigo ainda confere
 
 
 def test_salt_aleatorio(barato: GeradorSenhas) -> None:
@@ -67,13 +106,13 @@ def test_hash_invalido_devolve_falso_sem_excecao(barato: GeradorSenhas, hash_inv
 
 def test_hash_invalido_usa_o_ficticio(barato: GeradorSenhas, monkeypatch) -> None:
     chamadas: list[str] = []
-    original = barato.verificar_ficticio
+    original = barato._verificar_contra_ficticio
 
-    def espiao(senha: str) -> bool:
+    def espiao(senha: str) -> None:
         chamadas.append("x")
-        return original(senha)
+        original(senha)
 
-    monkeypatch.setattr(barato, "verificar_ficticio", espiao)
+    monkeypatch.setattr(barato, "_verificar_contra_ficticio", espiao)
     assert barato.verificar(None, MARCADOR) is False
     assert barato.verificar("$argon2id$v=19$m=8,t=1,p=1$quebrado", MARCADOR) is False
     assert len(chamadas) == 2
@@ -94,9 +133,27 @@ def test_precisa_rehash(padrao: GeradorSenhas, barato: GeradorSenhas) -> None:
 
 
 def test_parametros_fora_do_padrao_geram_ficticio_proprio(barato: GeradorSenhas) -> None:
-    assert barato.verificar_ficticio(MARCADOR) is False
-    assert barato._hash_ficticio is not None
     assert barato._hash_ficticio.startswith("$argon2id$v=19$m=8,t=1,p=1$")
+    assert barato.verificar_ficticio(MARCADOR) is False
+
+
+def test_senha_acima_de_128_code_points(barato: GeradorSenhas) -> None:
+    longa = "😀" * (SENHA_MAX + 1)
+    limite = "😀" * SENHA_MAX
+    with pytest.raises(ValueError) as exc:
+        barato.gerar_hash(longa)
+    assert "😀" not in str(exc.value)
+    h = barato.gerar_hash(limite)
+    assert barato.verificar(h, limite) is True
+    assert barato.verificar(h, longa) is False
+    assert barato.verificar(h, "x" * 1_000_000) is False
+    assert barato.verificar_ficticio(longa) is False
+
+
+def test_limite_conta_code_points_apos_nfc(barato: GeradorSenhas) -> None:
+    nfd = "é" * SENHA_MAX  # 256 code points em NFD, 128 em NFC
+    h = barato.gerar_hash(nfd)
+    assert barato.verificar(h, "é" * SENHA_MAX) is True
 
 
 def test_repr_nao_expoe_segredos(barato: GeradorSenhas) -> None:
