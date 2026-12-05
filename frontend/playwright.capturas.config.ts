@@ -36,7 +36,8 @@ export default defineConfig({
   use: { baseURL: ORIGEM, bypassCSP: true, ...devices["Desktop Chrome"] },
   projects: [{ name: "capturas" }],
   webServer: {
-    command: `${EXECUTAVEL_PYTHON} -m assistente.api`,
+    // API real + coleta de mercado com rede FICTICIA (so de teste; ver o docstring do script).
+    command: `${EXECUTAVEL_PYTHON} tests/apoio/servidor_e2e.py`,
     cwd: PASTA_BACKEND,
     url: `${ORIGEM}/api/v1/saude`,
     reuseExistingServer: false,
