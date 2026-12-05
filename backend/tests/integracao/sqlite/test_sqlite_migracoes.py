@@ -296,8 +296,8 @@ def test_migra_banco_da_fase_1_para_0004(tmp_path, monkeypatch):
             (nome, norm, tipo, padrao),
         )
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [3, 4, 5, 6]
-    assert aplicar_migracoes(conn) == []
+    assert aplicar_migracoes(conn, ate=6) == [3, 4, 5, 6]
+    assert aplicar_migracoes(conn, ate=6) == []
     marcadas = [
         r[0] for r in conn.execute("SELECT nome_normalizado FROM categorias WHERE investimento = 1")
     ]
@@ -340,7 +340,7 @@ def test_0005_aplica_sobre_banco_0004_sem_tocar_no_existente(tmp_path, monkeypat
         for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
     }
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [5, 6]
+    assert aplicar_migracoes(conn, ate=6) == [5, 6]
     depois = {
         r[0]: r[1]
         for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
@@ -367,7 +367,7 @@ def test_0006_acentua_o_seed_do_dolar_sem_tocar_no_que_o_usuario_mudou(tmp_path,
     assert conn.execute(nome, ("USDBRL=X",)).fetchone()[0] == "Dolar"
     conn.execute("UPDATE ativos_acompanhados SET nome = 'Meu Dolar' WHERE codigo = '^GSPC'")
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [6]
+    assert aplicar_migracoes(conn, ate=6) == [6]
     assert conn.execute(nome, ("USDBRL=X",)).fetchone()[0] == "Dólar"
     assert conn.execute(nome, ("^GSPC",)).fetchone()[0] == "Meu Dolar"
     assert conn.execute(nome, ("^BVSP",)).fetchone()[0] == "Ibovespa"

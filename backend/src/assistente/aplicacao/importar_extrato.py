@@ -4,6 +4,11 @@ Fluxo (tudo dentro de UMA transacao do repositorio, tudo ou nada):
 hash do arquivo -> ja importado? -> detectar formato -> ler -> conta -> importacao ->
 deduplicar/gravar/vincular -> saldos -> regras ativas -> enfileirar o restante -> contadores.
 
+Escopo (Fase 3a, RF-09): `repo` ja vem com o escopo do usuario. "Ja importado" e por
+usuario (dois usuarios podem importar o mesmo arquivo), a conta e as regras sao as dele e
+as tarefas de classificacao ficam com ele como dono. `hash_unico` nao muda: a formula ja
+inclui `conta_id`, que e do usuario.
+
 Privacidade (RNF-01): nenhuma mensagem de erro carrega conteudo do arquivo.
 """
 

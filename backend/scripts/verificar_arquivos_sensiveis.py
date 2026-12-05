@@ -24,6 +24,8 @@ REGRAS = [
         re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$", re.IGNORECASE),
         "banco de dados local",
     ),
+    # Copias de seguranca automaticas das migracoes (`<db>.antes-NNNN.bak`, Fase 3a).
+    (re.compile(r"\.bak(\.tmp)?$", re.IGNORECASE), "copia de seguranca do banco (.bak)"),
     (re.compile(r"(^|/)\.env(\..+)?$", re.IGNORECASE), "arquivo de segredos (.env)"),
     (re.compile(r"\.(pem|key|p12|pfx)$", re.IGNORECASE), "chave ou certificado"),
     (re.compile(r"\.segredo$", re.IGNORECASE), "segredo local"),

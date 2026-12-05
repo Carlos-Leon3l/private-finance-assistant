@@ -424,7 +424,8 @@ class RepositorioTransacoes(Protocol):
 
 class RepositorioCategorias(Protocol):
     def semear_padrao(self) -> int:
-        """Cria as categorias padrao uma unica vez na vida do banco; devolve quantas criou."""
+        """Cria as categorias padrao do usuario do escopo uma unica vez (por usuario);
+        devolve quantas criou. Chamar na criacao de cada usuario."""
         ...
 
     def obter(self, categoria_id: int) -> Categoria | None: ...
@@ -493,11 +494,16 @@ class RepositorioOrcamentos(Protocol):
 
 
 class UnidadeDeTrabalho(Protocol):
-    """Agrupa os repositorios sobre a mesma conexao.
+    """Agrupa os repositorios sobre a mesma conexao, com o escopo de UM usuario.
 
+    Todos os repositorios financeiros (contas, importacoes, transacoes, categorias, regras,
+    orcamentos, saldos e a fila de classificacao) so enxergam e gravam registros de
+    `usuario_id`; ids de outro usuario se comportam como inexistentes (`NaoEncontrado`).
     `transacao()` torna atomico tudo o que for feito dentro do bloco (tudo ou nada);
     blocos aninhados viram savepoints. Cada metodo de escrita isolado ja e atomico.
     """
+
+    usuario_id: int
 
     contas: RepositorioContas
     importacoes: RepositorioImportacoes
@@ -510,3 +516,7 @@ class UnidadeDeTrabalho(Protocol):
     mercado: "RepositorioMercado"
 
     def transacao(self) -> AbstractContextManager[None]: ...
+
+    def com_usuario(self, usuario_id: int) -> "UnidadeDeTrabalho":
+        """Mesma conexao e transacao, com o escopo de outro usuario (uso do worker)."""
+        ...

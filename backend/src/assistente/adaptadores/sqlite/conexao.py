@@ -3,7 +3,9 @@
 - `conectar`: WAL, `foreign_keys=ON`, `busy_timeout`; sem transacoes implicitas.
 - `aplicar_migracoes`: aplica `migracoes/NNNN_*.sql` (lidos via importlib.resources)
   ainda nao registrados em `schema_versao`; cada migracao roda em `BEGIN IMMEDIATE`,
-  entao e idempotente e segura com dois processos subindo ao mesmo tempo.
+  entao e idempotente e segura com dois processos subindo ao mesmo tempo. Cabecalhos
+  `-- requer: copia_de_seguranca, fk_desligadas` pedem copia `.bak` antes e FKs
+  desligadas durante a migracao (reconstrucao de tabelas).
 - `Sessao.transacao`: bloco atomico; blocos aninhados viram SAVEPOINTs.
 - `carregar_segredo`: `ASSISTENTE_SEGREDO` ou arquivo `<db>.segredo` gerado uma vez.
 
@@ -28,16 +30,22 @@ from assistente.dominio.normalizacao import normalizar_para_hash_v1
 __all__ = [
     "BUSY_TIMEOUT_MS",
     "MEMORIA",
+    "REQUER_COPIA",
+    "REQUER_FK_DESLIGADAS",
+    "ErroMigracao",
     "Relogio",
     "Sessao",
     "agora_utc",
     "aplicar_migracoes",
+    "arquivo_do_banco",
+    "caminho_copia",
     "caminho_segredo",
     "carregar_segredo",
     "conectar",
     "formatar_instante",
     "ler_instante",
     "migracoes_disponiveis",
+    "requisitos",
 ]
 
 BUSY_TIMEOUT_MS = 5000
@@ -118,13 +126,129 @@ def _comandos(sql: str) -> Iterator[str]:
         raise RuntimeError("migracao termina com comando incompleto")
 
 
-def aplicar_migracoes(conn: sqlite3.Connection, relogio: Relogio = agora_utc) -> list[int]:
-    """Aplica as migracoes pendentes; devolve as versoes aplicadas agora (idempotente)."""
+_REQUER = re.compile(r"^--\s*requer:\s*(?P<itens>.+?)\s*$", re.MULTILINE)
+REQUER_COPIA = "copia_de_seguranca"
+REQUER_FK_DESLIGADAS = "fk_desligadas"
+_REQUISITOS_CONHECIDOS = frozenset({REQUER_COPIA, REQUER_FK_DESLIGADAS})
+
+
+class ErroMigracao(RuntimeError):
+    """Migracao recusada ou desfeita (copia de seguranca falhou, FK orfa, requisito
+    desconhecido). Nada da migracao fica gravado."""
+
+
+def requisitos(sql: str) -> frozenset[str]:
+    """Cabecalhos `-- requer: a, b` da migracao. Requisito desconhecido -> `ErroMigracao`
+    (melhor recusar do que aplicar sem a protecao pedida)."""
+    itens = {
+        item.strip()
+        for m in _REQUER.finditer(sql)
+        for item in m["itens"].split(",")
+        if item.strip()
+    }
+    desconhecidos = itens - _REQUISITOS_CONHECIDOS
+    if desconhecidos:
+        raise ErroMigracao(f"requisito de migracao desconhecido: {sorted(desconhecidos)}")
+    return frozenset(itens)
+
+
+def arquivo_do_banco(conn: sqlite3.Connection) -> Path | None:
+    """Arquivo do banco `main` da conexao; None em banco em memoria/temporario."""
+    for linha in conn.execute("PRAGMA database_list"):
+        if linha[1] == "main":
+            return Path(linha[2]) if linha[2] else None
+    return None
+
+
+def caminho_copia(caminho_db: Path | str, versao: int) -> Path:
+    return Path(f"{caminho_db}.antes-{versao:04d}.bak")
+
+
+def _copiar_banco(conn: sqlite3.Connection, versao: int) -> Path | None:
+    """Copia consistente (API de backup do SQLite, inclui o WAL) para `<db>.antes-NNNN.bak`.
+
+    Grava num temporario na mesma pasta e publica com `os.replace` (nunca deixa copia
+    pela metade). Em banco em memoria nao ha o que copiar (devolve None)."""
+    arquivo = arquivo_do_banco(conn)
+    if arquivo is None:
+        return None
+    destino = caminho_copia(arquivo, versao)
+    temporario = destino.with_name(destino.name + ".tmp")
+    try:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporario)
+        copia = sqlite3.connect(temporario)
+        try:
+            conn.backup(copia)
+        finally:
+            copia.close()
+        os.replace(temporario, destino)
+    except (OSError, sqlite3.Error) as erro:
+        with contextlib.suppress(OSError):
+            os.unlink(temporario)
+        raise ErroMigracao(
+            f"copia de seguranca da migracao {versao:04d} falhou ({type(erro).__name__})"
+        ) from None
+    return destino
+
+
+def _pendente(conn: sqlite3.Connection, versao: int) -> bool:
+    ja = conn.execute("SELECT 1 FROM schema_versao WHERE versao = ?", (versao,))
+    return ja.fetchone() is None
+
+
+def _aplicar_uma(
+    conn: sqlite3.Connection, versao: int, sql: str, exigidos: frozenset[str], relogio: Relogio
+) -> bool:
+    """Aplica UMA migracao em `BEGIN IMMEDIATE`; devolve se aplicou agora."""
+    fk_desligadas = REQUER_FK_DESLIGADAS in exigidos
+    if fk_desligadas:
+        # So tem efeito FORA de transacao; com FKs ligadas, DROP TABLE faria DELETE implicito
+        # e cascatas nas tabelas filhas durante a reconstrucao.
+        conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if not _pendente(conn, versao):  # outro processo aplicou antes do lock
+                conn.execute("COMMIT")
+                return False
+            for comando in _comandos(sql):
+                conn.execute(comando)
+            if fk_desligadas and conn.execute("PRAGMA foreign_key_check").fetchone():
+                raise ErroMigracao(f"migracao {versao:04d} deixaria chaves estrangeiras orfas")
+            conn.execute(
+                "INSERT INTO schema_versao (versao, aplicada_em) VALUES (?, ?)",
+                (versao, formatar_instante(relogio())),
+            )
+            conn.execute("COMMIT")
+            return True
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        if fk_desligadas:
+            conn.execute("PRAGMA foreign_keys = ON")
+
+
+def aplicar_migracoes(
+    conn: sqlite3.Connection, relogio: Relogio = agora_utc, *, ate: int | None = None
+) -> list[int]:
+    """Aplica as migracoes pendentes; devolve as versoes aplicadas agora (idempotente).
+
+    `ate` limita as versoes consideradas (ex.: montar um banco da Fase 2 nos testes ou
+    abrir uma copia `.antes-0007.bak` restaurada). Cabecalhos `-- requer:` (RF-02):
+    - `copia_de_seguranca`: antes do BEGIN, grava `<db>.antes-NNNN.bak` (so se a versao
+      estiver pendente; pulada em banco em memoria e em banco novo, sem nenhuma migracao
+      anterior). Falha na copia -> nada e aplicado.
+    - `fk_desligadas`: FKs desligadas fora da transacao, `foreign_key_check` antes do
+      COMMIT (violacao -> ROLLBACK e `ErroMigracao`) e FKs religadas no fim, sempre.
+    """
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_versao ("
         " versao INTEGER PRIMARY KEY, aplicada_em TEXT NOT NULL) STRICT"
     )
-    disponiveis = migracoes_disponiveis()
+    disponiveis = [(v, sql) for v, sql in migracoes_disponiveis() if ate is None or v <= ate]
     maior_conhecida = disponiveis[-1][0] if disponiveis else 0
     (maior_aplicada,) = conn.execute(
         "SELECT coalesce(max(versao), 0) FROM schema_versao"
@@ -134,22 +258,13 @@ def aplicar_migracoes(conn: sqlite3.Connection, relogio: Relogio = agora_utc) ->
 
     aplicadas: list[int] = []
     for versao, sql in disponiveis:
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            ja = conn.execute("SELECT 1 FROM schema_versao WHERE versao = ?", (versao,))
-            if ja.fetchone() is None:
-                for comando in _comandos(sql):
-                    conn.execute(comando)
-                conn.execute(
-                    "INSERT INTO schema_versao (versao, aplicada_em) VALUES (?, ?)",
-                    (versao, formatar_instante(relogio())),
-                )
-                aplicadas.append(versao)
-            conn.execute("COMMIT")
-        except BaseException:
-            if conn.in_transaction:
-                conn.execute("ROLLBACK")
-            raise
+        if not _pendente(conn, versao):
+            continue
+        exigidos = requisitos(sql)
+        if REQUER_COPIA in exigidos and maior_aplicada > 0:  # banco novo: nada a proteger
+            _copiar_banco(conn, versao)
+        if _aplicar_uma(conn, versao, sql, exigidos, relogio):
+            aplicadas.append(versao)
     return aplicadas
 
 

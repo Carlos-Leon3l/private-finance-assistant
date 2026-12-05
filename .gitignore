@@ -9,6 +9,9 @@ dados/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+# Copias de seguranca automaticas das migracoes (<db>.antes-NNNN.bak)
+*.bak
+*.bak.tmp
 *.ofx
 *.qfx
 # Extratos e planilhas exportados de bancos (CSV, Excel, PDF...)

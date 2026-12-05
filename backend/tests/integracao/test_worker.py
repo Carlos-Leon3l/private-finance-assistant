@@ -9,7 +9,7 @@ import pytest
 from assistente import worker
 from assistente.adaptadores.ia.falsa import ClassificadorFalso
 from assistente.adaptadores.sqlite import abrir_banco
-from assistente.dominio.transacao import Estado
+from assistente.dominio.transacao import Estado, Sinal
 from assistente.portas.fila import StatusTarefa
 from assistente.portas.repositorio import NovaTransacao
 
@@ -223,3 +223,135 @@ def test_pausa_apos_falha_evita_disparo_em_cascata_entre_lotes(banco, relogio):
     assert n == 1
     assert ia.chamadas == 1  # pausou antes de reivindicar o 2o lote no mesmo instante
     assert dormidas == [5.0]
+
+
+# ------------------------------------------------- escopo por usuario (Fase 3a, RF-10)
+
+HASH_SENHA = "$argon2id$v=19$m=65536,t=3,p=1$ficticio$ficticio"
+
+
+class IaGravadora(ClassificadorFalso):
+    """Guarda todas as requisicoes (a `ClassificadorFalso` so guarda a ultima)."""
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.requisicoes = []
+
+    def classificar(self, itens, categorias_por_sinal):
+        respostas = super().classificar(itens, categorias_por_sinal)
+        self.requisicoes.append(self.ultima_requisicao)
+        return respostas
+
+
+def _usuario_b(banco):
+    from assistente.adaptadores.sqlite import AcessoSqlite
+
+    with banco.transacao():
+        bia = AcessoSqlite(sessao=banco.sessao).usuarios.criar("bia", None, "membro", HASH_SENHA)
+        b = banco.com_usuario(bia.id)
+        b.categorias.semear_padrao()
+    return b
+
+
+def _transacoes_de(banco, prefixo: str, n: int) -> list[int]:
+    conta = banco.contas.obter_ou_criar_conta("0001", None, "Worker")
+    imp = banco.importacoes.criar_importacao(conta.id, "csv", f"arq-{prefixo}")
+    ids = []
+    for i in range(n):
+        tid, _ = banco.transacoes.inserir_se_nova(
+            NovaTransacao(
+                conta_id=conta.id,
+                importacao_id=imp.id,
+                formato="csv",
+                data=date(2026, 1, 3),
+                descricao=f"{prefixo} {DESCRICAO} {i}",
+                descricao_hash=f"{prefixo}-dh{i}",
+                descricao_regra=DESCRICAO,
+                valor_centavos=-(i + 1) * 100,
+                hash_unico=f"{prefixo}-{i}",
+            )
+        )
+        ids.append(tid)
+    return ids
+
+
+def test_ia_recebe_so_as_categorias_do_dono_da_tarefa(banco):
+    from assistente.dominio.categoria import TipoCategoria
+
+    b = _usuario_b(banco)
+    banco.categorias.criar("Exclusiva de A", TipoCategoria.SAIDA)
+    b.categorias.criar("Exclusiva de B", TipoCategoria.SAIDA)
+    ids_a = _transacoes_de(banco, "A", 12)
+    ids_b = _transacoes_de(b, "B", 12)
+    banco.fila.enfileirar(ids_a)
+    b.fila.enfileirar(ids_b)
+    assert {t.usuario_id for t in b.fila.listar_tarefas()} == {b.usuario_id}
+
+    ia = IaGravadora()
+    assert worker.executar(banco, ia, uma_vez=True, dormir=lambda _s: None) == 4
+    assert len(ia.requisicoes) == 4
+    for requisicao in ia.requisicoes:
+        itens = {i.id for i in requisicao.itens}
+        nomes = set(requisicao.categorias_por_sinal[Sinal.DEBITO])
+        if itens <= set(ids_a):
+            assert "Exclusiva de A" in nomes and "Exclusiva de B" not in nomes
+        else:
+            assert itens <= set(ids_b)
+            assert "Exclusiva de B" in nomes and "Exclusiva de A" not in nomes
+    categorias_b = {c.id for c in b.categorias.listar()}
+    assert {t.categoria_id for t in b.transacoes.por_ids(ids_b)} <= categorias_b
+    assert {t.estado for t in banco.transacoes.por_ids(ids_a)} == {Estado.CLASSIFICADA}
+
+
+def test_categoria_que_so_existe_em_outro_usuario_vai_para_revisao(banco):
+    from assistente.dominio.categoria import TipoCategoria
+
+    b = _usuario_b(banco)
+    banco.categorias.criar("Exclusiva de A", TipoCategoria.SAIDA)
+    ids_b = _transacoes_de(b, "B", 3)
+    b.fila.enfileirar(ids_b)
+    ia = ClassificadorFalso(respostas={i: "Exclusiva de A" for i in ids_b})
+    assert worker.executar(banco, ia, uma_vez=True, dormir=lambda _s: None) == 1
+    for t in b.transacoes.por_ids(ids_b):
+        assert (t.estado, t.categoria_id, t.sugestao_categoria_id) == (
+            Estado.PENDENTE_REVISAO,
+            None,
+            None,
+        )
+
+
+def test_tarefa_criada_antes_da_0007_e_processada_como_do_usuario_1(tmp_path, relogio):
+    from banco_fase2 import criar_banco_fase2
+
+    caminho = tmp_path / "fase2.db"
+    resumo = criar_banco_fase2(caminho)
+    relogio.agora = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        tarefa = b.fila.obter_tarefa(resumo["tarefa_classificar"])
+        assert (tarefa.usuario_id, tarefa.status) == (1, StatusTarefa.PENDENTE)
+        ia = IaGravadora()
+        assert worker.executar(b, ia, uma_vez=True, dormir=lambda _s: None) == 1
+        tarefa = b.fila.obter_tarefa(resumo["tarefa_classificar"])
+        assert tarefa.status == StatusTarefa.CONCLUIDA
+        nomes = set(ia.requisicoes[0].categorias_por_sinal[Sinal.DEBITO])
+        assert nomes == {
+            c.nome for c in b.categorias.listar() if c.tipo.value in ("saida", "neutra")
+        }
+        classificadas = b.transacoes.por_ids(tarefa.itens)
+        assert len(classificadas) == resumo["itens_na_fila"]
+        assert {t.estado for t in classificadas} <= {Estado.CLASSIFICADA, Estado.PENDENTE_REVISAO}
+        assert {t.categoria_id for t in classificadas} - {None} <= {
+            c.id for c in b.categorias.listar()
+        }
+
+
+def test_classificacao_sem_dono_falha_de_vez(banco):
+    ids = _transacoes(banco, 2)
+    tarefa_id = banco.fila.enfileirar_lote(ids)
+    banco.conexao.execute("UPDATE tarefas SET usuario_id = NULL WHERE id = ?", (tarefa_id,))
+    ia = IaGravadora()
+    assert worker.executar(banco, ia, uma_vez=True, dormir=lambda _s: None) == 1
+    assert ia.requisicoes == []
+    # Sem dono a tarefa vira "da casa": continua visivel e falhou com codigo seguro.
+    tarefa = banco.fila.obter_tarefa(tarefa_id)
+    assert (tarefa.status, tarefa.erro) == (StatusTarefa.FALHOU, "sem_dono")

@@ -97,6 +97,8 @@ class Tarefa:
     itens: tuple[int, ...]
     criada_em: datetime
     atualizada_em: datetime
+    # Dono (classificacao: o usuario das transacoes); nulo = tarefa da casa (mercado).
+    usuario_id: int | None = None
 
 
 class Fila(Protocol):
@@ -109,6 +111,9 @@ class Fila(Protocol):
         self, transacao_ids: Iterable[int], tipo: str = TIPO_CLASSIFICACAO
     ) -> int | None:
         """Cria UMA tarefa (ate `TAMANHO_MAXIMO_LOTE` itens) e marca as transacoes `na_fila`.
+
+        A tarefa e do usuario do escopo e so aceita transacoes dele (as de outro usuario
+        sao ignoradas como inexistentes).
 
         So entram transacoes existentes com `origem_categoria IS NULL` e que nao estejam
         em tarefa `pendente`/`processando`; as demais sao ignoradas (estado inalterado).
@@ -132,6 +137,9 @@ class Fila(Protocol):
     def reivindicar(self, tipo: str | None = None) -> Tarefa | None:
         """Reivindica atomicamente a proxima tarefa `pendente` cujo horario ja chegou.
 
+        Global (worker): considera as tarefas de TODOS os usuarios; `Tarefa.usuario_id`
+        diz com qual escopo processa-la.
+
         `tipo` (opcional) restringe a busca a esse tipo de tarefa."""
         ...
 
@@ -154,18 +162,24 @@ class Fila(Protocol):
         """Devolve a `pendente` (ou `falhou`) tarefas presas em `processando` ha > 10 min."""
         ...
 
-    def ids_em_tarefas_ativas(self) -> set[int]: ...
+    def ids_em_tarefas_ativas(self) -> set[int]:
+        """Transacoes em tarefas ativas do usuario do escopo."""
+        ...
 
-    def obter_tarefa(self, tarefa_id: int) -> Tarefa | None: ...
+    def obter_tarefa(self, tarefa_id: int) -> Tarefa | None:
+        """Tarefa do usuario do escopo ou de mercado (da casa); de outro usuario -> None."""
+        ...
 
     def listar_tarefas(
         self, status: StatusTarefa | None = None, tipo: str | None = None
     ) -> list[Tarefa]:
-        """Tarefas em ordem de id; `status` e `tipo` (opcionais) filtram."""
+        """Tarefas do usuario e as de mercado, em ordem de id; `status`/`tipo` filtram."""
         ...
 
-    def contar_tarefas(self, status: StatusTarefa | None = None) -> int: ...
+    def contar_tarefas(self, status: StatusTarefa | None = None) -> int:
+        """Conta as tarefas do usuario e as de mercado."""
+        ...
 
     def limpar_falhas_resolvidas(self) -> int:
-        """Remove tarefas `falhou` cujos itens nao estao mais em `sem_categoria`."""
+        """Remove tarefas `falhou` do usuario cujos itens nao estao mais em `sem_categoria`."""
         ...

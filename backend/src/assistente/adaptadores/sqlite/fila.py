@@ -1,4 +1,11 @@
-"""Fila de tarefas sobre SQLite (RF-07). Ver regras em `assistente.portas.fila`."""
+"""Fila de tarefas sobre SQLite (RF-07). Ver regras em `assistente.portas.fila`.
+
+Escopo (Fase 3a, RF-10): a fila e criada para um usuario. Enfileirar classificacao so aceita
+transacoes dele e grava `tarefas.usuario_id`; as consultas mostram as tarefas dele mais as
+de mercado (`usuario_id` nulo, da casa). As operacoes do WORKER (reivindicar, concluir,
+registrar falha, recuperar presas) sao globais de proposito: o worker atende todos os
+usuarios e abre o repositorio com o escopo do dono de cada tarefa (`Tarefa.usuario_id`).
+"""
 
 import re
 import sqlite3
@@ -24,7 +31,7 @@ __all__ = ["FilaSqlite"]
 
 _COLUNAS = (
     "id, tipo, status, tentativas, max_tentativas, proxima_tentativa_em, reivindicada_em,"
-    " falhas_json_invalido, erro, criada_em, atualizada_em"
+    " falhas_json_invalido, erro, criada_em, atualizada_em, usuario_id"
 )
 _ATIVOS = "('pendente', 'processando')"
 _CODIGO_PRESA = "presa"
@@ -46,8 +53,9 @@ def _validar_ids(transacao_ids: Iterable[int]) -> list[int]:
 
 
 class FilaSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @property
     def _conn(self) -> sqlite3.Connection:
@@ -74,9 +82,9 @@ class FilaSqlite:
             livres |= {
                 r[0]
                 for r in self._conn.execute(
-                    "SELECT id FROM transacoes WHERE origem_categoria IS NULL"
+                    "SELECT id FROM transacoes WHERE usuario_id = ? AND origem_categoria IS NULL"
                     f" AND id IN ({_marcadores(len(parte))})",
-                    tuple(parte),
+                    (self._u, *parte),
                 )
             }
             livres -= self._ativos_entre(parte)
@@ -85,19 +93,19 @@ class FilaSqlite:
     def _criar_tarefa(self, ids: Sequence[int], tipo: str) -> int:
         agora = self._s.agora_texto()
         (tarefa_id,) = self._conn.execute(
-            "INSERT INTO tarefas (tipo, status, tentativas, max_tentativas,"
+            "INSERT INTO tarefas (usuario_id, tipo, status, tentativas, max_tentativas,"
             " proxima_tentativa_em, criada_em, atualizada_em)"
-            " VALUES (?, 'pendente', 0, ?, ?, ?, ?) RETURNING id",
-            (tipo, MAX_TENTATIVAS, agora, agora, agora),
+            " VALUES (?, ?, 'pendente', 0, ?, ?, ?, ?) RETURNING id",
+            (self._u, tipo, MAX_TENTATIVAS, agora, agora, agora),
         ).fetchone()
         self._conn.executemany(
             "INSERT INTO tarefa_itens (tarefa_id, transacao_id) VALUES (?, ?)",
             [(tarefa_id, i) for i in ids],
         )
         self._conn.execute(
-            "UPDATE transacoes SET estado = ?"
-            f" WHERE origem_categoria IS NULL AND id IN ({_marcadores(len(ids))})",
-            (Estado.NA_FILA.value, *ids),
+            "UPDATE transacoes SET estado = ? WHERE usuario_id = ?"
+            f" AND origem_categoria IS NULL AND id IN ({_marcadores(len(ids))})",
+            (Estado.NA_FILA.value, self._u, *ids),
         )
         return tarefa_id
 
@@ -128,6 +136,7 @@ class FilaSqlite:
             raise ValueError("tipo de tarefa invalido")
         if tipo == TIPO_CLASSIFICACAO:
             raise ValueError("classificar exige itens; use enfileirar")
+        # Tarefa sem itens (mercado) e da casa: `usuario_id` fica nulo.
         with self._s.transacao():  # BEGIN IMMEDIATE: consulta e insercao sob o mesmo lock
             existente = self._conn.execute(
                 f"SELECT id FROM tarefas WHERE tipo = ? AND status IN {_ATIVOS}"
@@ -148,6 +157,7 @@ class FilaSqlite:
     # ------------------------------------------------------------- reivindicar
 
     def reivindicar(self, tipo: str | None = None) -> Tarefa | None:
+        # Global (worker): a tarefa devolvida traz `usuario_id`, o escopo do processamento.
         with self._s.transacao():  # BEGIN IMMEDIATE: le e escreve sob o mesmo lock
             agora = self._s.agora_texto()
             linha = self._conn.execute(
@@ -287,7 +297,9 @@ class FilaSqlite:
     def ids_em_tarefas_ativas(self) -> set[int]:
         linhas = self._conn.execute(
             "SELECT DISTINCT ti.transacao_id FROM tarefa_itens ti"
-            f" JOIN tarefas t ON t.id = ti.tarefa_id WHERE t.status IN {_ATIVOS}"
+            " JOIN tarefas t ON t.id = ti.tarefa_id"
+            f" WHERE t.usuario_id = ? AND t.status IN {_ATIVOS}",
+            (self._u,),
         )
         return {r[0] for r in linhas}
 
@@ -320,11 +332,15 @@ class FilaSqlite:
             itens=itens,
             criada_em=ler_instante(linha["criada_em"]),
             atualizada_em=ler_instante(linha["atualizada_em"]),
+            usuario_id=linha["usuario_id"],
         )
 
     def obter_tarefa(self, tarefa_id: int) -> Tarefa | None:
         linha = self._conn.execute(
-            f"SELECT {_COLUNAS} FROM tarefas WHERE id = ?", (tarefa_id,)
+            # Visiveis ao usuario: as dele e as de mercado (da casa, `usuario_id` nulo).
+            f"SELECT {_COLUNAS} FROM tarefas"
+            " WHERE id = :id AND (usuario_id = :usuario OR usuario_id IS NULL)",
+            {"id": tarefa_id, "usuario": self._u},
         ).fetchone()
         if linha is None:
             return None
@@ -334,32 +350,36 @@ class FilaSqlite:
         self, status: StatusTarefa | None = None, tipo: str | None = None
     ) -> list[Tarefa]:
         linhas = self._conn.execute(
-            f"SELECT {_COLUNAS} FROM tarefas"
-            " WHERE (:status IS NULL OR status = :status) AND (:tipo IS NULL OR tipo = :tipo)"
+            f"SELECT {_COLUNAS} FROM tarefas WHERE (usuario_id = :usuario OR usuario_id IS NULL)"
+            " AND (:status IS NULL OR status = :status) AND (:tipo IS NULL OR tipo = :tipo)"
             " ORDER BY id",
-            {"status": None if status is None else StatusTarefa(status).value, "tipo": tipo},
+            {
+                "usuario": self._u,
+                "status": None if status is None else StatusTarefa(status).value,
+                "tipo": tipo,
+            },
         ).fetchall()
         itens = self._itens([r["id"] for r in linhas])
         return [self._montar(r, itens[r["id"]]) for r in linhas]
 
     def contar_tarefas(self, status: StatusTarefa | None = None) -> int:
-        if status is None:
-            (n,) = self._conn.execute("SELECT count(*) FROM tarefas").fetchone()
-        else:
-            (n,) = self._conn.execute(
-                "SELECT count(*) FROM tarefas WHERE status = ?", (StatusTarefa(status).value,)
-            ).fetchone()
+        (n,) = self._conn.execute(
+            "SELECT count(*) FROM tarefas WHERE (usuario_id = :usuario OR usuario_id IS NULL)"
+            " AND (:status IS NULL OR status = :status)",
+            {"usuario": self._u, "status": None if status is None else StatusTarefa(status).value},
+        ).fetchone()
         return n
 
     def limpar_falhas_resolvidas(self) -> int:
         with self._s.transacao():
             cursor = self._conn.execute(
                 "DELETE FROM tarefas"
-                " WHERE status = 'falhou'"
+                " WHERE usuario_id = ? AND status = 'falhou'"
                 "   AND NOT EXISTS ("
                 "     SELECT 1 FROM tarefa_itens ti"
                 "     JOIN transacoes tr ON tr.id = ti.transacao_id"
                 "     WHERE ti.tarefa_id = tarefas.id AND tr.estado = 'sem_categoria'"
-                "   )"
+                "   )",
+                (self._u,),
             )
             return cursor.rowcount

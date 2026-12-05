@@ -1,4 +1,8 @@
-"""Repositorio de mercado no SQLite (implementa `assistente.portas.mercado.RepositorioMercado`)."""
+"""Repositorio de mercado no SQLite (implementa `assistente.portas.mercado.RepositorioMercado`).
+
+Fase 3a (0007): `ativos_acompanhados.usuario_id` NULO e a lista da casa; este repositorio
+so le e grava a lista da casa (`usuario_id IS NULL`). A lista pessoal chega na #40.
+"""
 
 import json
 import sqlite3
@@ -117,15 +121,17 @@ class MercadoSqlite:
     # ------------------------------------------------------------------ ativos
 
     def listar_ativos(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
-        filtro = " WHERE ativo = 1" if somente_ativos else ""
+        filtro = " AND ativo = 1" if somente_ativos else ""
         linhas = self._conn.execute(
-            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados{filtro} ORDER BY ordem, id"
+            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE usuario_id IS NULL{filtro}"
+            " ORDER BY ordem, id"
         )
         return [_ativo(r) for r in linhas]
 
     def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
         linha = self._conn.execute(
-            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE id = ?", (ativo_id,)
+            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE id = ? AND usuario_id IS NULL",
+            (ativo_id,),
         ).fetchone()
         if linha is None:
             raise NaoEncontrado("ativo nao encontrado")
@@ -136,13 +142,14 @@ class MercadoSqlite:
         with self._s.transacao():
             (total, maior) = self._conn.execute(
                 "SELECT count(*), coalesce(max(ordem), 0) FROM ativos_acompanhados"
+                " WHERE usuario_id IS NULL"
             ).fetchone()
             if total >= LIMITE_ATIVOS:
                 raise LimiteAtivos()
             try:
                 (novo_id,) = self._conn.execute(
-                    "INSERT INTO ativos_acompanhados (codigo, nome, tipo, ordem)"
-                    " VALUES (?, ?, ?, ?) RETURNING id",
+                    "INSERT INTO ativos_acompanhados (usuario_id, codigo, nome, tipo, ordem)"
+                    " VALUES (NULL, ?, ?, ?, ?) RETURNING id",
                     (ticker, nome_ok, tipo_ok.value, maior + 1),
                 ).fetchone()
             except sqlite3.IntegrityError as erro:
@@ -176,7 +183,7 @@ class MercadoSqlite:
         with self._s.transacao():
             try:
                 cursor = self._conn.execute(
-                    f"UPDATE ativos_acompanhados SET {sets} WHERE id = :id",
+                    f"UPDATE ativos_acompanhados SET {sets} WHERE id = :id AND usuario_id IS NULL",
                     {**campos, "id": ativo_id},
                 )
             except sqlite3.IntegrityError as erro:
@@ -189,13 +196,16 @@ class MercadoSqlite:
 
     def remover_ativo(self, ativo_id: int) -> None:
         with self._s.transacao():
-            cursor = self._conn.execute("DELETE FROM ativos_acompanhados WHERE id = ?", (ativo_id,))
+            cursor = self._conn.execute(
+                "DELETE FROM ativos_acompanhados WHERE id = ? AND usuario_id IS NULL", (ativo_id,)
+            )
             if cursor.rowcount == 0:
                 raise NaoEncontrado("ativo nao encontrado")
 
     def marcar_situacao_ativo(self, codigo: str, situacao: SituacaoAtivo) -> None:
         with self._s.transacao():
             self._conn.execute(
+                # Sem filtro de dono: a coleta e unica e a situacao vale em todas as listas.
                 "UPDATE ativos_acompanhados SET situacao = ? WHERE codigo = ?",
                 (SituacaoAtivo(situacao).value, codigo.strip().upper()),
             )

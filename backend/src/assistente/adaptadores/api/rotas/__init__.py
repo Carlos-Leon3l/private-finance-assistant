@@ -8,11 +8,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from assistente.config import Config
+from assistente.portas.acesso import USUARIO_INICIAL
 from assistente.portas.ia import ClassificadorIA
 from assistente.portas.repositorio import UnidadeDeTrabalho
 
 __all__ = [
     "PREFIXO",
+    "USUARIO_PROVISORIO",
     "ConfigDep",
     "ContextoDep",
     "ContextoApi",
@@ -26,7 +28,12 @@ __all__ = [
 
 PREFIXO = "/api/v1"
 
-FabricaRepo = Callable[[], UnidadeDeTrabalho]
+# Fabrica de unidades de trabalho com o escopo de um usuario (recebe o `usuario_id`).
+FabricaRepo = Callable[[int], UnidadeDeTrabalho]
+
+# TODO(#38): trocar pelo usuario da sessao (`UsuarioAtualDep`). Ate la a API inteira
+# opera como o usuario 1 (dono provisorio criado pela 0007): o app segue como hoje.
+USUARIO_PROVISORIO = USUARIO_INICIAL
 
 
 @dataclass
@@ -50,11 +57,12 @@ class ContextoApi:
             if self.fabrica is None and self.preparar is not None:
                 self.fabrica = self.preparar()
 
-    def abrir(self) -> UnidadeDeTrabalho:
+    def abrir(self, usuario_id: int) -> UnidadeDeTrabalho:
+        """Nova unidade de trabalho com o escopo de `usuario_id` (uma conexao nova)."""
         self.inicializar()
         if self.fabrica is None:
             raise RuntimeError("banco nao configurado")
-        return self.fabrica()
+        return self.fabrica(usuario_id)
 
 
 def obter_contexto(request: Request) -> ContextoApi:
@@ -63,7 +71,7 @@ def obter_contexto(request: Request) -> ContextoApi:
 
 def obter_repo(request: Request) -> Iterator[UnidadeDeTrabalho]:
     """Uma conexao por requisicao, sempre fechada no fim."""
-    repo = obter_contexto(request).abrir()
+    repo = obter_contexto(request).abrir(USUARIO_PROVISORIO)  # TODO(#38): usuario da sessao
     try:
         yield repo
     finally:

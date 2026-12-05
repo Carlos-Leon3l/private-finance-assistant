@@ -6,6 +6,12 @@ pedem a parada: a tarefa em andamento termina antes e o worker sai no fim da ite
 (ocioso, em ate `--intervalo` segundos). Com `--uma-vez`, sai quando nao houver mais
 tarefa disponivel agora.
 
+Escopo (Fase 3a, RF-10): o worker atende todos os usuarios. A reivindicacao e global e cada
+tarefa de classificacao e processada com o repositorio do DONO dela (`Tarefa.usuario_id`,
+via `banco.com_usuario`): so as transacoes, categorias e regras dele. A coleta de mercado
+e da casa (`usuario_id` nulo). O `banco` aberto aqui tem o escopo do usuario 1 so para as
+operacoes da casa; nada financeiro e lido com esse escopo fora da tarefa do proprio dono.
+
 Despacho por `tarefa.tipo` (RF-04): `classificar` segue o caminho de sempre;
 `coletar_mercado` roda `aplicacao.coletar_mercado` com as `fontes` injetadas e, ao fim,
 o gancho `apos_coleta` gera o resumo do dia (`aplicacao.briefing`, RF-06). Sem fontes, a

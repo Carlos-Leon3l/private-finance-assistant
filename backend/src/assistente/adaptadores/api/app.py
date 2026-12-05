@@ -52,8 +52,8 @@ def _preparar_sqlite(config: Config) -> Callable[[], FabricaRepo]:
         inicial.fechar()
         segredo = carregar_segredo(config.db_path, config.segredo)
 
-        def fabrica() -> UnidadeDeTrabalho:
-            return BancoSqlite(conectar(config.db_path), segredo)
+        def fabrica(usuario_id: int) -> UnidadeDeTrabalho:
+            return BancoSqlite(conectar(config.db_path), segredo, usuario_id)
 
         return fabrica
 

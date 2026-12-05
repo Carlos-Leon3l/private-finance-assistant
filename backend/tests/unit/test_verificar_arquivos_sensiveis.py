@@ -31,6 +31,9 @@ def verificar():
         "dados/real/assistente.db",
         "backend/exemplos/dev.db",
         "backend/exemplos/dev.db.segredo",
+        "backend/exemplos/dev.db.antes-0007.bak",
+        "assistente.db.antes-0007.BAK",
+        "assistente.db.antes-0007.bak.tmp",
         "backend/.env",
         ".env.local",
         "chave.pem",
@@ -66,3 +69,11 @@ def test_mensagem_nao_revela_conteudo(verificar, capsys):
     saida = capsys.readouterr().out
     assert "extrato.csv" in saida
     assert "README.md" not in saida
+
+
+def test_copias_de_seguranca_fora_do_git():
+    """As copias `.antes-NNNN.bak` das migracoes tem o mesmo conteudo do banco."""
+    gitignore = Path(__file__).resolve().parents[3] / ".gitignore"
+    linhas = gitignore.read_text(encoding="utf-8").splitlines()
+    assert "*.bak" in linhas
+    assert "*.bak.tmp" in linhas

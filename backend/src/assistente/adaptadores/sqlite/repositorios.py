@@ -1,4 +1,11 @@
-"""Repositorios SQLite (implementam `assistente.portas.repositorio`) e `BancoSqlite`."""
+"""Repositorios SQLite (implementam `assistente.portas.repositorio`) e `BancoSqlite`.
+
+Escopo por usuario (Fase 3a, RF-09): cada repositorio e criado para UM `usuario_id`. Todo
+SELECT/UPDATE/DELETE sobre tabela com escopo filtra por ele e todo INSERT o grava; ids de
+outro usuario se comportam como inexistentes (`None`/`NaoEncontrado`). `orcamentos` e
+`saldos_informados` nao tem a coluna: o escopo vem do JOIN com `categorias`/`contas`.
+O teste estatico `tests/unit/test_escopo_sql.py` confere isso em todo o SQL deste modulo.
+"""
 
 import hashlib
 import hmac
@@ -30,6 +37,7 @@ from assistente.dominio.normalizacao import normalizar_para_hash_v1
 from assistente.dominio.orcamento import Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal, Transacao
+from assistente.portas.acesso import USUARIO_INICIAL
 from assistente.portas.repositorio import (
     FORMATOS,
     AgregadosDoMes,
@@ -70,6 +78,14 @@ LOG = logging.getLogger(__name__)
 SEED_CATEGORIAS = "categorias_padrao_v1"
 TAMANHO_MAXIMO_NOME_CATEGORIA = 60
 _LOTE_IN = 500
+
+
+def _exigir_usuario(usuario_id: object) -> int:
+    if not isinstance(usuario_id, int) or isinstance(usuario_id, bool) or usuario_id < 1:
+        raise ValueError("usuario_id deve ser um id inteiro positivo")
+    return usuario_id
+
+
 # Debito que e gasto: sem categoria ou em categoria do tipo `saida` (neutras/entradas fora).
 _GASTO = (
     "(categoria_id IS NULL OR categoria_id IN (SELECT id FROM categorias WHERE tipo = 'saida'))"
@@ -134,9 +150,10 @@ def _escapar_like(texto: str) -> str:
 
 
 class ContasSqlite:
-    def __init__(self, sessao: Sessao, segredo: bytes) -> None:
+    def __init__(self, sessao: Sessao, segredo: bytes, usuario_id: int) -> None:
         self._s = sessao
         self._segredo = segredo
+        self._u = usuario_id
 
     def _chave(self, mensagem: str) -> str:
         return hmac.new(self._segredo, mensagem.encode("utf-8"), hashlib.sha256).hexdigest()
@@ -153,16 +170,17 @@ class ContasSqlite:
     def _por(self, coluna: str, valor: object) -> sqlite3.Row | None:
         return self._s.conn.execute(
             "SELECT id, banco, numero_mascarado, apelido FROM contas"
-            f" WHERE {coluna} = ?",  # coluna fixa (nunca vem do usuario)
-            (valor,),
+            f" WHERE usuario_id = ? AND {coluna} = ?",  # coluna fixa (nunca vem do usuario)
+            (self._u, valor),
         ).fetchone()
 
     def _inserir(self, chave: str, banco: str, mascarado: str | None, apelido: str | None) -> None:
         try:
             self._s.conn.execute(
-                "INSERT INTO contas (chave, banco, numero_mascarado, apelido, criada_em)"
-                " VALUES (?, ?, ?, ?, ?) ON CONFLICT (chave) DO NOTHING",
-                (chave, banco, mascarado, apelido, self._s.agora_texto()),
+                "INSERT INTO contas (usuario_id, chave, banco, numero_mascarado, apelido,"
+                " criada_em) VALUES (?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT (usuario_id, chave) DO NOTHING",
+                (self._u, chave, banco, mascarado, apelido, self._s.agora_texto()),
             )
         except sqlite3.IntegrityError as erro:
             raise _traduzir(erro, unico=ApelidoDuplicado(_APELIDO_USADO)) from None
@@ -192,7 +210,8 @@ class ContasSqlite:
             if apelido_limpo is not None and conta.apelido is None:
                 try:
                     self._s.conn.execute(
-                        "UPDATE contas SET apelido = ? WHERE id = ?", (apelido_limpo, conta.id)
+                        "UPDATE contas SET apelido = ? WHERE id = ? AND usuario_id = ?",
+                        (apelido_limpo, conta.id, self._u),
                     )
                 except sqlite3.IntegrityError as erro:
                     raise _traduzir(erro, unico=ApelidoDuplicado(_APELIDO_USADO)) from None
@@ -205,7 +224,9 @@ class ContasSqlite:
 
     def listar_contas(self) -> list[Conta]:
         linhas = self._s.conn.execute(
-            "SELECT id, banco, numero_mascarado, apelido FROM contas ORDER BY id"
+            "SELECT id, banco, numero_mascarado, apelido FROM contas"
+            " WHERE usuario_id = ? ORDER BY id",
+            (self._u,),
         )
         return [self._montar(r) for r in linhas]
 
@@ -219,8 +240,9 @@ _COLUNAS_IMPORTACAO = (
 
 
 class ImportacoesSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @staticmethod
     def _montar(linha: sqlite3.Row) -> Importacao:
@@ -251,11 +273,12 @@ class ImportacoesSqlite:
         with self._s.transacao():
             try:
                 linha = self._s.conn.execute(
-                    "INSERT INTO importacoes (conta_id, formato, hash_arquivo, total, novas,"
-                    " duplicadas, possiveis_duplicatas, classificadas_por_regra, enfileiradas,"
-                    f" criada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO importacoes (usuario_id, conta_id, formato, hash_arquivo, total,"
+                    " novas, duplicadas, possiveis_duplicatas, classificadas_por_regra,"
+                    " enfileiradas, criada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                     f" RETURNING {_COLUNAS_IMPORTACAO}",
                     (
+                        self._u,
                         conta_id,
                         _exigir_formato(formato),
                         hash_arquivo,
@@ -284,7 +307,7 @@ class ImportacoesSqlite:
             linha = self._s.conn.execute(
                 "UPDATE importacoes SET total = ?, novas = ?, duplicadas = ?,"
                 " possiveis_duplicatas = ?, classificadas_por_regra = ?, enfileiradas = ?"
-                f" WHERE id = ? RETURNING {_COLUNAS_IMPORTACAO}",
+                f" WHERE id = ? AND usuario_id = ? RETURNING {_COLUNAS_IMPORTACAO}",
                 (
                     c.total,
                     c.novas,
@@ -293,6 +316,7 @@ class ImportacoesSqlite:
                     c.classificadas_por_regra,
                     c.enfileiradas,
                     importacao_id,
+                    self._u,
                 ),
             ).fetchone()
         except sqlite3.IntegrityError as erro:
@@ -303,24 +327,34 @@ class ImportacoesSqlite:
 
     def buscar_importacao_por_hash(self, hash_arquivo: str) -> Importacao | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes WHERE hash_arquivo = ?",
-            (hash_arquivo,),
+            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes"
+            " WHERE usuario_id = ? AND hash_arquivo = ?",
+            (self._u, hash_arquivo),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
     def obter_importacao(self, importacao_id: int) -> Importacao | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes WHERE id = ?", (importacao_id,)
+            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes WHERE id = ? AND usuario_id = ?",
+            (importacao_id, self._u),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
     def listar_importacoes(self) -> list[Importacao]:
         linhas = self._s.conn.execute(
-            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes ORDER BY id DESC"
+            f"SELECT {_COLUNAS_IMPORTACAO} FROM importacoes WHERE usuario_id = ? ORDER BY id DESC",
+            (self._u,),
         )
         return [self._montar(r) for r in linhas]
 
     def vincular(self, importacao_id: int, transacao_id: int) -> None:
+        # `importacao_transacoes` nao tem escopo: confere que as duas pontas sao do usuario.
+        if not self._s.conn.execute(
+            "SELECT 1 FROM importacoes i JOIN transacoes t ON t.usuario_id = i.usuario_id"
+            " WHERE i.usuario_id = ? AND i.id = ? AND t.id = ?",
+            (self._u, importacao_id, transacao_id),
+        ).fetchone():
+            raise NaoEncontrado("importacao ou transacao inexistente")
         try:
             self._s.conn.execute(
                 "INSERT INTO importacao_transacoes (importacao_id, transacao_id) VALUES (?, ?)"
@@ -343,18 +377,23 @@ class ImportacoesSqlite:
                 "UPDATE transacoes SET importacao_id = ("
                 "   SELECT min(it.importacao_id) FROM importacao_transacoes it"
                 "   WHERE it.transacao_id = transacoes.id)"
-                " WHERE importacao_id = ? AND EXISTS ("
+                " WHERE usuario_id = ? AND importacao_id = ? AND EXISTS ("
                 "   SELECT 1 FROM importacao_transacoes it WHERE it.transacao_id = transacoes.id)",
-                (importacao_id,),
+                (self._u, importacao_id),
             )
             apagadas = conn.execute(
-                "DELETE FROM transacoes WHERE importacao_id = ?", (importacao_id,)
+                "DELETE FROM transacoes WHERE usuario_id = ? AND importacao_id = ?",
+                (self._u, importacao_id),
             ).rowcount
+            # Classificacoes do usuario que ficaram sem itens (as de mercado nao tem itens).
             conn.execute(
-                "DELETE FROM tarefas WHERE status = 'pendente' AND NOT EXISTS ("
-                "   SELECT 1 FROM tarefa_itens ti WHERE ti.tarefa_id = tarefas.id)"
+                "DELETE FROM tarefas WHERE usuario_id = ? AND status = 'pendente'"
+                " AND NOT EXISTS (SELECT 1 FROM tarefa_itens ti WHERE ti.tarefa_id = tarefas.id)",
+                (self._u,),
             )
-            conn.execute("DELETE FROM importacoes WHERE id = ?", (importacao_id,))
+            conn.execute(
+                "DELETE FROM importacoes WHERE id = ? AND usuario_id = ?", (importacao_id, self._u)
+            )
         return apagadas
 
 
@@ -368,8 +407,9 @@ _COLUNAS_TRANSACAO = (
 
 
 class TransacoesSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @staticmethod
     def _montar(linha: sqlite3.Row) -> TransacaoRegistro:
@@ -397,12 +437,13 @@ class TransacoesSqlite:
         with self._s.transacao():
             try:
                 linha = conn.execute(
-                    "INSERT INTO transacoes (conta_id, importacao_id, formato, data, descricao,"
-                    " descricao_hash, descricao_regra, valor_centavos, fitid, hash_unico,"
-                    " estado, possivel_duplicata, criada_em)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO transacoes (usuario_id, conta_id, importacao_id, formato, data,"
+                    " descricao, descricao_hash, descricao_regra, valor_centavos, fitid,"
+                    " hash_unico, estado, possivel_duplicata, criada_em)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                     " ON CONFLICT (hash_unico) DO NOTHING RETURNING id",
                     (
+                        self._u,
                         nova.conta_id,
                         nova.importacao_id,
                         _exigir_formato(nova.formato),
@@ -422,24 +463,28 @@ class TransacoesSqlite:
                 raise _traduzir(erro, fk=NaoEncontrado("conta ou importacao inexistente")) from None
             if linha is not None:
                 return linha[0], True
-            (existente,) = conn.execute(
-                "SELECT id FROM transacoes WHERE hash_unico = ?", (nova.hash_unico,)
+            existente = conn.execute(
+                "SELECT id FROM transacoes WHERE usuario_id = ? AND hash_unico = ?",
+                (self._u, nova.hash_unico),
             ).fetchone()
-            return existente, False
+            if existente is None:  # hash de outro usuario: impossivel (a formula tem conta_id)
+                raise ViolacaoIntegridade("violacao de integridade do banco")
+            return existente[0], False
 
     def existe_em_outro_formato(
         self, conta_id: int, data: date, valor_centavos: int, formato: str
     ) -> bool:
         linha = self._s.conn.execute(
-            "SELECT 1 FROM transacoes WHERE conta_id = ? AND data = ? AND valor_centavos = ?"
-            " AND formato <> ? LIMIT 1",
-            (conta_id, _exigir_data(data), _exigir_centavos(valor_centavos), formato),
+            "SELECT 1 FROM transacoes WHERE usuario_id = ? AND conta_id = ? AND data = ?"
+            " AND valor_centavos = ? AND formato <> ? LIMIT 1",
+            (self._u, conta_id, _exigir_data(data), _exigir_centavos(valor_centavos), formato),
         ).fetchone()
         return linha is not None
 
     def obter(self, transacao_id: int) -> TransacaoRegistro | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes WHERE id = ?", (transacao_id,)
+            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes WHERE id = ? AND usuario_id = ?",
+            (transacao_id, self._u),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
@@ -450,8 +495,8 @@ class TransacoesSqlite:
             parte = lista[inicio : inicio + _LOTE_IN]
             linhas = self._s.conn.execute(
                 f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes"
-                f" WHERE id IN ({_marcadores(len(parte))})",
-                tuple(parte),
+                f" WHERE usuario_id = ? AND id IN ({_marcadores(len(parte))})",
+                (self._u, *parte),
             )
             resultado.extend(self._montar(r) for r in linhas)
         resultado.sort(key=lambda t: t.id)
@@ -493,15 +538,20 @@ class TransacoesSqlite:
         if termo:
             condicoes.append("norm_v1(descricao) LIKE ? ESCAPE '\\'")
             params.append(f"%{_escapar_like(termo)}%")
-        onde = f" WHERE {' AND '.join(condicoes)}" if condicoes else ""
+        onde = "".join(f" AND {c}" for c in condicoes)
 
         (total,) = self._s.conn.execute(
-            f"SELECT count(*) FROM transacoes{onde}", tuple(params)
+            f"SELECT count(*) FROM transacoes WHERE usuario_id = ?{onde}", (self._u, *params)
         ).fetchone()
         linhas = self._s.conn.execute(
-            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes{onde}"
+            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes WHERE usuario_id = ?{onde}"
             " ORDER BY data DESC, id DESC LIMIT ? OFFSET ?",
-            (*params, filtros.por_pagina, (filtros.pagina - 1) * filtros.por_pagina),
+            (
+                self._u,
+                *params,
+                filtros.por_pagina,
+                (filtros.pagina - 1) * filtros.por_pagina,
+            ),
         )
         return [self._montar(r) for r in linhas], total
 
@@ -509,9 +559,9 @@ class TransacoesSqlite:
         FiltroTransacoes(mes=mes)  # valida o formato
         inicio, fim = _limites_mes(mes)
         linhas = self._s.conn.execute(
-            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes WHERE data >= ? AND data < ?"
-            " ORDER BY data, id",
-            (inicio, fim),
+            f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes"
+            " WHERE usuario_id = ? AND data >= ? AND data < ? ORDER BY data, id",
+            (self._u, inicio, fim),
         )
         return [self._montar(r).para_dominio() for r in linhas]
 
@@ -520,8 +570,9 @@ class TransacoesSqlite:
         linhas = self._s.conn.execute(
             "SELECT substr(data, 1, 7) AS mes, categoria_id, valor_centavos < 0 AS debito,"
             " sum(valor_centavos), count(*), min(data), max(data)"
-            " FROM transacoes GROUP BY mes, categoria_id, debito"
-            " ORDER BY mes DESC, categoria_id IS NOT NULL, categoria_id, debito"
+            " FROM transacoes WHERE usuario_id = ? GROUP BY mes, categoria_id, debito"
+            " ORDER BY mes DESC, categoria_id IS NOT NULL, categoria_id, debito",
+            (self._u,),
         ).fetchall()
         meses: list[AgregadosDoMes] = []
         for mes, grupo in groupby(linhas, key=lambda linha: linha[0]):
@@ -550,9 +601,9 @@ class TransacoesSqlite:
         linhas = self._s.conn.execute(
             "SELECT substr(data, 1, 7) AS mes, categoria_id, debito, sum(soma_centavos),"
             " sum(quantidade), min(data), max(data)"
-            " FROM resumo_diario WHERE data >= ? AND data <= ?"
+            " FROM resumo_diario WHERE usuario_id = ? AND data >= ? AND data <= ?"
             " GROUP BY mes, categoria_id, debito ORDER BY mes, categoria_id, debito",
-            (_exigir_data(de), _exigir_data(ate)),
+            (self._u, _exigir_data(de), _exigir_data(ate)),
         ).fetchall()
         meses: list[DadosMes] = []
         for mes, grupo in groupby(linhas, key=lambda linha: linha[0]):
@@ -579,9 +630,9 @@ class TransacoesSqlite:
     def agregados_no_intervalo(self, de: date, ate: date) -> list[AgregadoMes]:
         linhas = self._s.conn.execute(
             "SELECT categoria_id, debito, sum(soma_centavos), sum(quantidade)"
-            " FROM resumo_diario WHERE data >= ? AND data <= ?"
+            " FROM resumo_diario WHERE usuario_id = ? AND data >= ? AND data <= ?"
             " GROUP BY categoria_id, debito ORDER BY categoria_id, debito",
-            (_exigir_data(de), _exigir_data(ate)),
+            (self._u, _exigir_data(de), _exigir_data(ate)),
         )
         return [
             AgregadoMes(
@@ -594,7 +645,10 @@ class TransacoesSqlite:
         ]
 
     def resumo_diario_consistente(self) -> bool:
-        """Checagem barata: contagem e soma de `transacoes` == as de `resumo_diario`."""
+        """Checagem barata: contagem e soma de `transacoes` == as de `resumo_diario`.
+
+        Manutencao do banco inteiro (todos os usuarios): a tabela e derivada, sem dado
+        exposto, e `abrir_banco` a confere/reconstroi na subida."""
         real = self._s.conn.execute(
             "SELECT count(*), ifnull(sum(valor_centavos), 0) FROM transacoes"
         ).fetchone()
@@ -605,12 +659,13 @@ class TransacoesSqlite:
 
     def reconstruir_resumo_diario(self) -> None:
         with self._s.transacao():
+            # Banco inteiro (ver `resumo_diario_consistente`).
             self._s.conn.execute("DELETE FROM resumo_diario")
             self._s.conn.execute(
-                "INSERT INTO resumo_diario (data, categoria_id, debito, soma_centavos, quantidade)"
-                " SELECT data, ifnull(categoria_id, 0), valor_centavos < 0, sum(valor_centavos),"
-                " count(*) FROM transacoes"
-                " GROUP BY data, ifnull(categoria_id, 0), valor_centavos < 0"
+                "INSERT INTO resumo_diario (usuario_id, data, categoria_id, debito, soma_centavos,"
+                " quantidade) SELECT usuario_id, data, ifnull(categoria_id, 0),"
+                " valor_centavos < 0, sum(valor_centavos), count(*) FROM transacoes"
+                " GROUP BY usuario_id, data, ifnull(categoria_id, 0), valor_centavos < 0"
             )
 
     def maiores_saidas(self, de: date, ate: date, limite: int) -> list[Transacao]:
@@ -619,21 +674,21 @@ class TransacoesSqlite:
         # `INDEXED BY` (migracao 0004): percorre as saidas por valor e para no `limite`.
         linhas = self._s.conn.execute(
             f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes INDEXED BY idx_transacoes_saida_valor"
-            f" WHERE valor_centavos < 0 AND data >= ? AND data <= ? AND {_GASTO}"
-            " ORDER BY valor_centavos, data DESC, id DESC LIMIT ?",
-            (_exigir_data(de), _exigir_data(ate), limite),
+            f" WHERE usuario_id = ? AND valor_centavos < 0 AND data >= ? AND data <= ?"
+            f" AND {_GASTO} ORDER BY valor_centavos, data DESC, id DESC LIMIT ?",
+            (self._u, _exigir_data(de), _exigir_data(ate), limite),
         )
         return [self._montar(r).para_dominio() for r in linhas]
 
     def saidas_recorrentes_candidatas(self, de: date, ate: date) -> list[Transacao]:
         # Pre-filtro barato (superconjunto): descricoes com >= 3 debitos na janela; o dominio
         # confere os meses distintos, a faixa de +-10% e a categoria de gasto.
-        janela = (_exigir_data(de), _exigir_data(ate))
+        janela = (self._u, _exigir_data(de), _exigir_data(ate))
         hashes = [
             r[0]
             for r in self._s.conn.execute(
                 "SELECT descricao_hash FROM transacoes"
-                " WHERE data >= ? AND data <= ? AND valor_centavos < 0"
+                " WHERE usuario_id = ? AND data >= ? AND data <= ? AND valor_centavos < 0"
                 " GROUP BY descricao_hash HAVING count(*) >= 3",
                 janela,
             )
@@ -643,7 +698,7 @@ class TransacoesSqlite:
             lote = hashes[i : i + _LOTE_IN]
             linhas = self._s.conn.execute(
                 f"SELECT {_COLUNAS_TRANSACAO} FROM transacoes"
-                " WHERE data >= ? AND data <= ? AND valor_centavos < 0"
+                " WHERE usuario_id = ? AND data >= ? AND data <= ? AND valor_centavos < 0"
                 f" AND descricao_hash IN ({_marcadores(len(lote))})",
                 (*janela, *lote),
             )
@@ -656,8 +711,9 @@ class TransacoesSqlite:
         if not valores:
             return []
         linhas = self._s.conn.execute(
-            f"SELECT id FROM transacoes WHERE estado IN ({_marcadores(len(valores))}) ORDER BY id",
-            tuple(valores),
+            "SELECT id FROM transacoes"
+            f" WHERE usuario_id = ? AND estado IN ({_marcadores(len(valores))}) ORDER BY id",
+            (self._u, *valores),
         )
         return [r[0] for r in linhas]
 
@@ -666,10 +722,10 @@ class TransacoesSqlite:
             "valor_centavos < 0" if Sinal(sinal) is Sinal.DEBITO else "valor_centavos >= 0"
         )
         linhas = self._s.conn.execute(
-            f"SELECT id FROM transacoes WHERE {condicao_sinal}"
+            f"SELECT id FROM transacoes WHERE usuario_id = ? AND {condicao_sinal}"
             " AND instr(descricao_regra, ?) > 0"
             " AND (origem_categoria IS NULL OR origem_categoria <> 'usuario') ORDER BY id",
-            (padrao,),
+            (self._u, padrao),
         )
         return [r[0] for r in linhas]
 
@@ -688,7 +744,8 @@ class TransacoesSqlite:
         try:
             cursor = self._s.conn.execute(
                 "UPDATE transacoes SET categoria_id = ?, origem_categoria = ?, estado = ?,"
-                f" confianca = ?, sugestao_categoria_id = ? WHERE id = ?{condicao}",
+                " confianca = ?, sugestao_categoria_id = ?"
+                f" WHERE id = ? AND usuario_id = ?{condicao}",
                 (
                     categoria_id,
                     Origem(origem).value if origem is not None else None,
@@ -696,9 +753,13 @@ class TransacoesSqlite:
                     confianca,
                     sugestao_categoria_id,
                     transacao_id,
+                    self._u,
                 ),
             )
         except sqlite3.IntegrityError as erro:
+            # FK composta / gatilho da sugestao: categoria de outro usuario = inexistente.
+            if getattr(erro, "sqlite_errorname", "") == "SQLITE_CONSTRAINT_TRIGGER":
+                raise NaoEncontrado("categoria inexistente") from None
             raise _traduzir(erro, fk=NaoEncontrado("categoria inexistente")) from None
         return cursor.rowcount == 1
 
@@ -746,8 +807,9 @@ _COLUNAS_CATEGORIA = "id, nome, tipo, padrao, ativa, protegida, investimento"
 
 
 class CategoriasSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @staticmethod
     def _montar(linha: sqlite3.Row) -> Categoria:
@@ -777,19 +839,23 @@ class CategoriasSqlite:
         return categoria
 
     def semear_padrao(self) -> int:
+        """Cria as categorias padrao do usuario do escopo, uma unica vez por usuario.
+
+        O marcador e `categorias_padrao_v1:<usuario_id>` (a 0007 converteu o marcador
+        global antigo no do usuario 1). Chamar na criacao de cada usuario."""
         conn = self._s.conn
+        marcador = f"{SEED_CATEGORIAS}:{self._u}"
         with self._s.transacao():
-            if conn.execute(
-                "SELECT 1 FROM seed_aplicado WHERE nome = ?", (SEED_CATEGORIAS,)
-            ).fetchone():
+            if conn.execute("SELECT 1 FROM seed_aplicado WHERE nome = ?", (marcador,)).fetchone():
                 return 0
             criadas = 0
             for semente in CATEGORIAS_PADRAO:
                 criadas += conn.execute(
-                    "INSERT INTO categorias (nome, nome_normalizado, tipo, padrao, ativa,"
-                    " protegida, investimento) VALUES (?, ?, ?, 1, 1, ?, ?)"
-                    " ON CONFLICT (nome_normalizado) DO NOTHING",
+                    "INSERT INTO categorias (usuario_id, nome, nome_normalizado, tipo, padrao,"
+                    " ativa, protegida, investimento) VALUES (?, ?, ?, ?, 1, 1, ?, ?)"
+                    " ON CONFLICT (usuario_id, nome_normalizado) DO NOTHING",
                     (
+                        self._u,
                         semente.nome,
                         normalizar_para_hash_v1(semente.nome),
                         semente.tipo.value,
@@ -799,27 +865,30 @@ class CategoriasSqlite:
                 ).rowcount
             conn.execute(
                 "INSERT INTO seed_aplicado (nome, aplicado_em) VALUES (?, ?)",
-                (SEED_CATEGORIAS, self._s.agora_texto()),
+                (marcador, self._s.agora_texto()),
             )
         return criadas
 
     def obter(self, categoria_id: int) -> Categoria | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias WHERE id = ?", (categoria_id,)
+            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias WHERE id = ? AND usuario_id = ?",
+            (categoria_id, self._u),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
     def obter_por_nome(self, nome: str) -> Categoria | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias WHERE nome_normalizado = ?",
-            (normalizar_para_hash_v1(" ".join((nome or "").split())),),
+            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias"
+            " WHERE usuario_id = ? AND nome_normalizado = ?",
+            (self._u, normalizar_para_hash_v1(" ".join((nome or "").split()))),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
     def listar(self, incluir_inativas: bool = False) -> list[Categoria]:
-        filtro = "" if incluir_inativas else " WHERE ativa = 1"
+        filtro = "" if incluir_inativas else " AND ativa = 1"
         linhas = self._s.conn.execute(
-            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias{filtro} ORDER BY id"
+            f"SELECT {_COLUNAS_CATEGORIA} FROM categorias WHERE usuario_id = ?{filtro} ORDER BY id",
+            (self._u,),
         )
         return [self._montar(r) for r in linhas]
 
@@ -832,9 +901,10 @@ class CategoriasSqlite:
         with self._s.transacao():
             try:
                 linha = self._s.conn.execute(
-                    "INSERT INTO categorias (nome, nome_normalizado, tipo, padrao, ativa,"
-                    f" protegida) VALUES (?, ?, ?, 0, 1, 0) RETURNING {_COLUNAS_CATEGORIA}",
-                    (limpo, normalizado, tipo_valido.value),
+                    "INSERT INTO categorias (usuario_id, nome, nome_normalizado, tipo, padrao,"
+                    " ativa, protegida) VALUES (?, ?, ?, ?, 0, 1, 0)"
+                    f" RETURNING {_COLUNAS_CATEGORIA}",
+                    (self._u, limpo, normalizado, tipo_valido.value),
                 ).fetchone()
             except sqlite3.IntegrityError as erro:
                 raise _traduzir(erro, unico=NomeDuplicado(_NOME_USADO)) from None
@@ -846,8 +916,9 @@ class CategoriasSqlite:
             self._exigir(categoria_id)
             try:
                 self._s.conn.execute(
-                    "UPDATE categorias SET nome = ?, nome_normalizado = ? WHERE id = ?",
-                    (limpo, normalizado, categoria_id),
+                    "UPDATE categorias SET nome = ?, nome_normalizado = ?"
+                    " WHERE id = ? AND usuario_id = ?",
+                    (limpo, normalizado, categoria_id, self._u),
                 )
             except sqlite3.IntegrityError as erro:
                 raise _traduzir(erro, unico=NomeDuplicado(_NOME_USADO)) from None
@@ -856,14 +927,20 @@ class CategoriasSqlite:
     def ativar(self, categoria_id: int) -> Categoria:
         with self._s.transacao():
             self._exigir(categoria_id)
-            self._s.conn.execute("UPDATE categorias SET ativa = 1 WHERE id = ?", (categoria_id,))
+            self._s.conn.execute(
+                "UPDATE categorias SET ativa = 1 WHERE id = ? AND usuario_id = ?",
+                (categoria_id, self._u),
+            )
             return self._exigir(categoria_id)
 
     def desativar(self, categoria_id: int) -> Categoria:
         with self._s.transacao():
             if self._exigir(categoria_id).protegida:
                 raise CategoriaProtegida("categoria protegida nao pode ser desativada")
-            self._s.conn.execute("UPDATE categorias SET ativa = 0 WHERE id = ?", (categoria_id,))
+            self._s.conn.execute(
+                "UPDATE categorias SET ativa = 0 WHERE id = ? AND usuario_id = ?",
+                (categoria_id, self._u),
+            )
             return self._exigir(categoria_id)
 
     def definir_investimento(self, categoria_id: int, investimento: bool) -> Categoria:
@@ -871,14 +948,15 @@ class CategoriasSqlite:
             if investimento and self._exigir(categoria_id).tipo is not TipoCategoria.NEUTRA:
                 raise CategoriaInvalida("so categoria neutra pode contar como investimento")
             self._s.conn.execute(
-                "UPDATE categorias SET investimento = ? WHERE id = ?",
-                (int(investimento), categoria_id),
+                "UPDATE categorias SET investimento = ? WHERE id = ? AND usuario_id = ?",
+                (int(investimento), categoria_id, self._u),
             )
             return self._exigir(categoria_id)
 
     def contar_em_uso(self, categoria_id: int) -> int:
         (n,) = self._s.conn.execute(
-            "SELECT count(*) FROM transacoes WHERE categoria_id = ?", (categoria_id,)
+            "SELECT count(*) FROM transacoes WHERE usuario_id = ? AND categoria_id = ?",
+            (self._u, categoria_id),
         ).fetchone()
         return n
 
@@ -895,16 +973,20 @@ class CategoriasSqlite:
                 if destino is None or not destino.ativa:
                     raise CategoriaInvalida("mover_para deve ser uma categoria ativa existente")
                 conn.execute(
-                    "UPDATE transacoes SET categoria_id = ? WHERE categoria_id = ?",
-                    (mover_para, categoria_id),
+                    "UPDATE transacoes SET categoria_id = ?"
+                    " WHERE usuario_id = ? AND categoria_id = ?",
+                    (mover_para, self._u, categoria_id),
                 )
                 conn.execute(
-                    "UPDATE regras SET categoria_id = ?, atualizada_em = ? WHERE categoria_id = ?",
-                    (mover_para, self._s.agora_texto(), categoria_id),
+                    "UPDATE regras SET categoria_id = ?, atualizada_em = ?"
+                    " WHERE usuario_id = ? AND categoria_id = ?",
+                    (mover_para, self._s.agora_texto(), self._u, categoria_id),
                 )
             elif em_uso:
                 raise CategoriaEmUso(em_uso)
-            conn.execute("DELETE FROM categorias WHERE id = ?", (categoria_id,))
+            conn.execute(
+                "DELETE FROM categorias WHERE id = ? AND usuario_id = ?", (categoria_id, self._u)
+            )
 
 
 # -------------------------------------------------------------------------- regras
@@ -913,8 +995,9 @@ _COLUNAS_REGRA = "id, padrao, sinal, categoria_id, ativa"
 
 
 class RegrasSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @staticmethod
     def _montar(linha: sqlite3.Row) -> Regra:
@@ -930,7 +1013,7 @@ class RegrasSqlite:
         if not isinstance(padrao, str) or not padrao.strip():
             raise ValueError("padrao vazio")
         if not self._s.conn.execute(
-            "SELECT 1 FROM categorias WHERE id = ?", (categoria_id,)
+            "SELECT 1 FROM categorias WHERE id = ? AND usuario_id = ?", (categoria_id, self._u)
         ).fetchone():
             raise NaoEncontrado("categoria inexistente")
         return padrao.strip(), Sinal(sinal).value
@@ -941,9 +1024,9 @@ class RegrasSqlite:
             agora = self._s.agora_texto()
             try:
                 linha = self._s.conn.execute(
-                    "INSERT INTO regras (padrao, sinal, categoria_id, ativa, criada_em,"
-                    f" atualizada_em) VALUES (?, ?, ?, 1, ?, ?) RETURNING {_COLUNAS_REGRA}",
-                    (p, s, categoria_id, agora, agora),
+                    "INSERT INTO regras (usuario_id, padrao, sinal, categoria_id, ativa, criada_em,"
+                    f" atualizada_em) VALUES (?, ?, ?, ?, 1, ?, ?) RETURNING {_COLUNAS_REGRA}",
+                    (self._u, p, s, categoria_id, agora, agora),
                 ).fetchone()
             except sqlite3.IntegrityError as erro:
                 raise _traduzir(
@@ -956,17 +1039,19 @@ class RegrasSqlite:
             p, s = self._validar(padrao, sinal, categoria_id)
             agora = self._s.agora_texto()
             linha = self._s.conn.execute(
-                "INSERT INTO regras (padrao, sinal, categoria_id, ativa, criada_em,"
-                " atualizada_em) VALUES (?, ?, ?, 1, ?, ?)"
-                " ON CONFLICT (padrao, sinal) DO UPDATE SET categoria_id = excluded.categoria_id,"
-                f" ativa = 1, atualizada_em = excluded.atualizada_em RETURNING {_COLUNAS_REGRA}",
-                (p, s, categoria_id, agora, agora),
+                "INSERT INTO regras (usuario_id, padrao, sinal, categoria_id, ativa, criada_em,"
+                " atualizada_em) VALUES (?, ?, ?, ?, 1, ?, ?)"
+                " ON CONFLICT (usuario_id, padrao, sinal) DO UPDATE SET"
+                " categoria_id = excluded.categoria_id, ativa = 1,"
+                f" atualizada_em = excluded.atualizada_em RETURNING {_COLUNAS_REGRA}",
+                (self._u, p, s, categoria_id, agora, agora),
             ).fetchone()
         return self._montar(linha)
 
     def obter(self, regra_id: int) -> Regra | None:
         linha = self._s.conn.execute(
-            f"SELECT {_COLUNAS_REGRA} FROM regras WHERE id = ?", (regra_id,)
+            f"SELECT {_COLUNAS_REGRA} FROM regras WHERE id = ? AND usuario_id = ?",
+            (regra_id, self._u),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
@@ -975,24 +1060,27 @@ class RegrasSqlite:
             sql = (
                 "SELECT r.id, r.padrao, r.sinal, r.categoria_id, r.ativa FROM regras r"
                 " JOIN categorias c ON c.id = r.categoria_id"
-                " WHERE r.ativa = 1 AND c.ativa = 1 ORDER BY r.id"
+                " WHERE r.usuario_id = ? AND r.ativa = 1 AND c.ativa = 1 ORDER BY r.id"
             )
         else:
-            sql = f"SELECT {_COLUNAS_REGRA} FROM regras ORDER BY id"
-        return [self._montar(r) for r in self._s.conn.execute(sql)]
+            sql = f"SELECT {_COLUNAS_REGRA} FROM regras WHERE usuario_id = ? ORDER BY id"
+        return [self._montar(r) for r in self._s.conn.execute(sql, (self._u,))]
 
     def definir_ativa(self, regra_id: int, ativa: bool) -> Regra:
         linha = self._s.conn.execute(
-            f"UPDATE regras SET ativa = ?, atualizada_em = ? WHERE id = ?"
+            "UPDATE regras SET ativa = ?, atualizada_em = ? WHERE id = ? AND usuario_id = ?"
             f" RETURNING {_COLUNAS_REGRA}",
-            (int(bool(ativa)), self._s.agora_texto(), regra_id),
+            (int(bool(ativa)), self._s.agora_texto(), regra_id, self._u),
         ).fetchone()
         if linha is None:
             raise NaoEncontrado("regra inexistente")
         return self._montar(linha)
 
     def excluir(self, regra_id: int) -> None:
-        if self._s.conn.execute("DELETE FROM regras WHERE id = ?", (regra_id,)).rowcount == 0:
+        apagadas = self._s.conn.execute(
+            "DELETE FROM regras WHERE id = ? AND usuario_id = ?", (regra_id, self._u)
+        ).rowcount
+        if apagadas == 0:
             raise NaoEncontrado("regra inexistente")
 
 
@@ -1000,8 +1088,11 @@ class RegrasSqlite:
 
 
 class SaldosSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    """`saldos_informados` nao tem `usuario_id`: o escopo vem de `contas`/`importacoes`."""
+
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @staticmethod
     def _montar(linha: sqlite3.Row) -> SaldoInformado:
@@ -1016,21 +1107,35 @@ class SaldosSqlite:
     def inserir_saldo(
         self, conta_id: int, importacao_id: int, data: date, valor_centavos: int
     ) -> SaldoInformado:
+        # So grava se a conta e a importacao forem do usuario (sem linha -> inexistente).
         try:
             linha = self._s.conn.execute(
                 "INSERT INTO saldos_informados (conta_id, importacao_id, data, valor_centavos)"
-                " VALUES (?, ?, ?, ?) RETURNING id, conta_id, importacao_id, data, valor_centavos",
-                (conta_id, importacao_id, _exigir_data(data), _exigir_centavos(valor_centavos)),
+                " SELECT c.id, i.id, ?, ? FROM contas c"
+                " JOIN importacoes i ON i.usuario_id = c.usuario_id"
+                " WHERE c.usuario_id = ? AND c.id = ? AND i.id = ?"
+                " RETURNING id, conta_id, importacao_id, data, valor_centavos",
+                (
+                    _exigir_data(data),
+                    _exigir_centavos(valor_centavos),
+                    self._u,
+                    conta_id,
+                    importacao_id,
+                ),
             ).fetchone()
         except sqlite3.IntegrityError as erro:
             raise _traduzir(erro, fk=NaoEncontrado("conta ou importacao inexistente")) from None
+        if linha is None:
+            raise NaoEncontrado("conta ou importacao inexistente")
         return self._montar(linha)
 
     def ultimo_saldo_ate(self, conta_id: int, data: date) -> SaldoInformado | None:
         linha = self._s.conn.execute(
-            "SELECT id, conta_id, importacao_id, data, valor_centavos FROM saldos_informados"
-            " WHERE conta_id = ? AND data <= ? ORDER BY data DESC, id DESC LIMIT 1",
-            (conta_id, _exigir_data(data)),
+            "SELECT s.id, s.conta_id, s.importacao_id, s.data, s.valor_centavos"
+            " FROM saldos_informados s JOIN contas c ON c.id = s.conta_id"
+            " WHERE c.usuario_id = ? AND s.conta_id = ? AND s.data <= ?"
+            " ORDER BY s.data DESC, s.id DESC LIMIT 1",
+            (self._u, conta_id, _exigir_data(data)),
         ).fetchone()
         return self._montar(linha) if linha is not None else None
 
@@ -1039,12 +1144,18 @@ class SaldosSqlite:
 
 
 class OrcamentosSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    """`orcamentos` nao tem `usuario_id`: o escopo vem da categoria (que e do usuario)."""
+
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     def listar(self) -> list[Orcamento]:
         linhas = self._s.conn.execute(
-            "SELECT categoria_id, limite_centavos FROM orcamentos ORDER BY categoria_id"
+            "SELECT o.categoria_id, o.limite_centavos FROM orcamentos o"
+            " JOIN categorias c ON c.id = o.categoria_id"
+            " WHERE c.usuario_id = ? ORDER BY o.categoria_id",
+            (self._u,),
         )
         return [Orcamento(r["categoria_id"], r["limite_centavos"]) for r in linhas]
 
@@ -1052,7 +1163,8 @@ class OrcamentosSqlite:
         limite = _exigir_centavos(limite_centavos)
         with self._s.transacao():
             tipo = self._s.conn.execute(
-                "SELECT tipo FROM categorias WHERE id = ?", (categoria_id,)
+                "SELECT tipo FROM categorias WHERE id = ? AND usuario_id = ?",
+                (categoria_id, self._u),
             ).fetchone()
             if tipo is None:
                 raise NaoEncontrado("categoria inexistente")
@@ -1061,10 +1173,10 @@ class OrcamentosSqlite:
             try:
                 self._s.conn.execute(
                     "INSERT INTO orcamentos (categoria_id, limite_centavos, criado_em)"
-                    " VALUES (?, ?, ?)"
+                    " SELECT id, ?, ? FROM categorias WHERE id = ? AND usuario_id = ?"
                     " ON CONFLICT (categoria_id) DO UPDATE SET"
                     " limite_centavos = excluded.limite_centavos",
-                    (categoria_id, limite, self._s.agora_texto()),
+                    (limite, self._s.agora_texto(), categoria_id, self._u),
                 )
             except sqlite3.IntegrityError as erro:
                 raise _traduzir(erro, fk=NaoEncontrado("categoria inexistente")) from None
@@ -1073,7 +1185,9 @@ class OrcamentosSqlite:
     def remover(self, categoria_id: int) -> None:
         with self._s.transacao():
             apagadas = self._s.conn.execute(
-                "DELETE FROM orcamentos WHERE categoria_id = ?", (categoria_id,)
+                "DELETE FROM orcamentos WHERE categoria_id = ?"
+                " AND categoria_id IN (SELECT id FROM categorias WHERE usuario_id = ?)",
+                (categoria_id, self._u),
             ).rowcount
             if not apagadas:
                 raise NaoEncontrado("meta inexistente")
@@ -1083,25 +1197,46 @@ class OrcamentosSqlite:
 
 
 class BancoSqlite:
-    """Unidade de trabalho sobre UMA conexao SQLite (uma por thread/processo)."""
+    """Unidade de trabalho sobre UMA conexao SQLite (uma por thread/processo), com o escopo
+    de UM usuario (`usuario_id`): os repositorios so enxergam e gravam registros dele."""
 
     def __init__(
-        self, conn: sqlite3.Connection, segredo: bytes, relogio: Relogio = agora_utc
+        self,
+        conn: sqlite3.Connection,
+        segredo: bytes,
+        usuario_id: int,
+        relogio: Relogio = agora_utc,
+        *,
+        sessao: Sessao | None = None,
     ) -> None:
-        self._sessao = Sessao(conn, relogio)
-        self.contas = ContasSqlite(self._sessao, segredo)
-        self.importacoes = ImportacoesSqlite(self._sessao)
-        self.transacoes = TransacoesSqlite(self._sessao)
-        self.categorias = CategoriasSqlite(self._sessao)
-        self.orcamentos = OrcamentosSqlite(self._sessao)
-        self.regras = RegrasSqlite(self._sessao)
-        self.saldos = SaldosSqlite(self._sessao)
-        self.fila = FilaSqlite(self._sessao)
+        u = _exigir_usuario(usuario_id)
+        self.usuario_id = u
+        self._segredo = segredo
+        self._sessao = sessao if sessao is not None else Sessao(conn, relogio)
+        self.contas = ContasSqlite(self._sessao, segredo, u)
+        self.importacoes = ImportacoesSqlite(self._sessao, u)
+        self.transacoes = TransacoesSqlite(self._sessao, u)
+        self.categorias = CategoriasSqlite(self._sessao, u)
+        self.orcamentos = OrcamentosSqlite(self._sessao, u)
+        self.regras = RegrasSqlite(self._sessao, u)
+        self.saldos = SaldosSqlite(self._sessao, u)
+        self.fila = FilaSqlite(self._sessao, u)
         self.mercado = MercadoSqlite(self._sessao)
+
+    def com_usuario(self, usuario_id: int) -> "BancoSqlite":
+        """Mesma conexao e MESMA sessao (transacoes aninham), com o escopo de outro usuario.
+
+        Usado pelo worker: a tarefa de classificacao e processada como do dono dela."""
+        return BancoSqlite(self._sessao.conn, self._segredo, usuario_id, sessao=self._sessao)
 
     @property
     def conexao(self) -> sqlite3.Connection:
         return self._sessao.conn
+
+    @property
+    def sessao(self) -> Sessao:
+        """Sessao compartilhada (ex.: `AcessoSqlite(sessao=banco.sessao)` na mesma transacao)."""
+        return self._sessao
 
     def transacao(self) -> AbstractContextManager[None]:
         return self._sessao.transacao()
@@ -1122,12 +1257,14 @@ def abrir_banco(
     segredo: str | None = None,
     relogio: Relogio = agora_utc,
     semear: bool = True,
+    usuario_id: int = USUARIO_INICIAL,
 ) -> BancoSqlite:
-    """Conecta, aplica migracoes pendentes, carrega o segredo e (por padrao) semeia categorias."""
+    """Conecta, aplica migracoes pendentes, carrega o segredo e (por padrao) semeia as
+    categorias do usuario do escopo (`usuario_id`, padrao o usuario 1 criado pela 0007)."""
     conn = conectar(caminho)
     try:
         aplicar_migracoes(conn, relogio)
-        banco = BancoSqlite(conn, carregar_segredo(caminho, segredo), relogio)
+        banco = BancoSqlite(conn, carregar_segredo(caminho, segredo), usuario_id, relogio)
         if semear:
             banco.categorias.semear_padrao()
         if not banco.transacoes.resumo_diario_consistente():
