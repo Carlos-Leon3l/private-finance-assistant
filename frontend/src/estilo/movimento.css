@@ -51,24 +51,50 @@
 }
 
 /*
- * Deslize lateral conforme a ordem das abas (`data-direcao-pagina` no <html>, posto pela
- * Casca): aba mais a direita -> conteudo sai pela esquerda e o novo entra pela direita;
- * aba anterior -> o contrario. (O "voltar" do navegador troca sem animacao.)
+ * PC (lateral): transicao suave de antes, o conteudo sobe levemente.
+ * Celular (barra inferior, < 768px): deslize lateral conforme a ordem das abas
+ * (`data-direcao-pagina` no <html>, posto pela Casca): aba mais a direita -> conteudo
+ * sai pela esquerda e o novo entra pela direita; aba anterior -> o contrario.
+ * (O "voltar" do navegador troca sem animacao.)
  */
 ::view-transition-old(pagina) {
-  animation: pagina-sai-esquerda var(--duracao-pagina-saida) var(--curva-entrada) both;
+  animation: pagina-sai var(--duracao-pagina-saida) var(--curva-entrada) both;
 }
 
 ::view-transition-new(pagina) {
-  animation: pagina-entra-direita var(--duracao-pagina) var(--curva-suave) both;
+  animation: pagina-entra var(--duracao-pagina) var(--curva-suave) 60ms both;
 }
 
-:root[data-direcao-pagina="voltar"]::view-transition-old(pagina) {
-  animation-name: pagina-sai-direita;
+@keyframes pagina-sai {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
 }
 
-:root[data-direcao-pagina="voltar"]::view-transition-new(pagina) {
-  animation-name: pagina-entra-esquerda;
+@keyframes pagina-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (max-width: 767.98px) {
+  ::view-transition-old(pagina) {
+    animation: pagina-sai-esquerda var(--duracao-pagina-saida) var(--curva-entrada) both;
+  }
+
+  ::view-transition-new(pagina) {
+    animation: pagina-entra-direita var(--duracao-pagina) var(--curva-suave) both;
+  }
+
+  :root[data-direcao-pagina="voltar"]::view-transition-old(pagina) {
+    animation-name: pagina-sai-direita;
+  }
+
+  :root[data-direcao-pagina="voltar"]::view-transition-new(pagina) {
+    animation-name: pagina-entra-esquerda;
+  }
 }
 
 @keyframes pagina-sai-esquerda {
