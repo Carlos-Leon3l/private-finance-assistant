@@ -92,8 +92,21 @@ def test_repo_factory_injetada_e_fechada_por_requisicao(config):
 def test_tarefas_e_reprocessar(cliente, config):
     enviar_ofx(cliente)
     tarefas = cliente.get(f"{V1}/tarefas").json()
-    assert tarefas and set(tarefas[0]) == {"id", "tipo", "status", "tentativas", "erro", "itens"}
+    assert tarefas and set(tarefas[0]) == {
+        "id",
+        "tipo",
+        "status",
+        "tentativas",
+        "erro",
+        "itens",
+        "criada_em",
+    }
     assert all(isinstance(t["itens"], int) for t in tarefas)
+    assert all(t["criada_em"].endswith(("Z", "+00:00")) for t in tarefas)
+    # filtro opcional por tipo (a tela Mercado acompanha so a coleta)
+    assert cliente.get(f"{V1}/tarefas?tipo=coletar_mercado").json() == []
+    assert len(cliente.get(f"{V1}/tarefas?tipo=classificar").json()) == len(tarefas)
+    assert cliente.get(f"{V1}/tarefas?tipo=Coletar-Mercado").status_code == 422
     # tudo ja esta na fila: nada a reprocessar
     r = cliente.post(f"{V1}/classificacao/reprocessar")
     assert r.status_code == 202 and r.json() == {"enfileiradas": 0}

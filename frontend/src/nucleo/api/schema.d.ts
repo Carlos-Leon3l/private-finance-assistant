@@ -1213,8 +1213,14 @@ export interface components {
         /**
          * TarefaDto
          * @description Sem dados financeiros: `itens` e so a quantidade de transacoes do lote.
+         *     `criada_em` (UTC) permite medir ha quanto tempo a tarefa espera na fila.
          */
         TarefaDto: {
+            /**
+             * Criada Em
+             * Format: date-time
+             */
+            criada_em: string;
             /** Erro */
             erro: string | null;
             /** Id */
@@ -2425,6 +2431,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["StatusTarefa"] | null;
+                /** @description Filtra pelo tipo (ex.: coletar_mercado) */
+                tipo?: string | null;
             };
             header?: never;
             path?: never;

@@ -140,7 +140,7 @@ INDICADORES_BCB: tuple[Indicador, ...] = (
     Indicador("selic", "Selic meta", 432, Periodicidade.DIARIA),
     Indicador("cdi", "CDI", 4389, Periodicidade.DIARIA),
     Indicador("ipca", "IPCA", 433, Periodicidade.MENSAL),
-    Indicador("ptax", "Dolar PTAX", 1, Periodicidade.DIARIA, Grandeza.VALOR),
+    Indicador("ptax", "Dólar PTAX", 1, Periodicidade.DIARIA, Grandeza.VALOR),
 )
 
 

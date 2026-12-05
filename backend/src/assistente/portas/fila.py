@@ -129,8 +129,10 @@ class Fila(Protocol):
         """
         ...
 
-    def reivindicar(self) -> Tarefa | None:
-        """Reivindica atomicamente a proxima tarefa `pendente` cujo horario ja chegou."""
+    def reivindicar(self, tipo: str | None = None) -> Tarefa | None:
+        """Reivindica atomicamente a proxima tarefa `pendente` cujo horario ja chegou.
+
+        `tipo` (opcional) restringe a busca a esse tipo de tarefa."""
         ...
 
     def concluir(self, tarefa: Tarefa) -> None: ...
@@ -156,7 +158,11 @@ class Fila(Protocol):
 
     def obter_tarefa(self, tarefa_id: int) -> Tarefa | None: ...
 
-    def listar_tarefas(self, status: StatusTarefa | None = None) -> list[Tarefa]: ...
+    def listar_tarefas(
+        self, status: StatusTarefa | None = None, tipo: str | None = None
+    ) -> list[Tarefa]:
+        """Tarefas em ordem de id; `status` e `tipo` (opcionais) filtram."""
+        ...
 
     def contar_tarefas(self, status: StatusTarefa | None = None) -> int: ...
 

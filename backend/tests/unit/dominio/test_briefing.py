@@ -34,7 +34,7 @@ INDICADORES = [
     IndicadorAtual("cdi", "CDI", Periodicidade.DIARIA, 149000, date(2026, 12, 3)),
     IndicadorAtual("ipca", "IPCA", Periodicidade.MENSAL, 5600, date(2026, 11, 1), 45000),
     IndicadorAtual(
-        "ptax", "Dolar PTAX", Periodicidade.DIARIA, 54321, date(2026, 12, 3), None, Grandeza.VALOR
+        "ptax", "Dólar PTAX", Periodicidade.DIARIA, 54321, date(2026, 12, 3), None, Grandeza.VALOR
     ),
 ]
 ATIVOS = [
@@ -229,7 +229,7 @@ def test_ptax_formatado_como_valor_em_reais():
     assert ptax["valor"] == "R$ 5,4321"
     assert "%" not in ptax["valor"]
     assert formatar_reais(54321) == "R$ 5,4321"
-    assert "Dolar PTAX: R$ 5,4321 (03/12/2026)" in _fatos().texto()
+    assert "Dólar PTAX: R$ 5,4321 (03/12/2026)" in _fatos().texto()
     assert numeros_conferem("A PTAX ficou em R$ 5,4321.", _fatos())
     assert numeros_conferem("A PTAX ficou em 5,4321.", _fatos())
     assert not numeros_conferem("A PTAX ficou em 5,4321%.", _fatos())

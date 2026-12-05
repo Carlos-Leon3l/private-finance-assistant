@@ -46,8 +46,11 @@ const APOS_CATEGORIA_OU_REGRA: readonly Raiz[] = [
 
 /** Mudou a lista de ativos: a lista, os cartoes/variacoes e as series do grafico. */
 const APOS_ATIVO: readonly Raiz[] = ["ativos", "mercado", "seriemercado"];
-/** Mudou a lista de fontes: as fontes e as manchetes (remover apaga as manchetes dela). */
-const APOS_FONTE: readonly Raiz[] = ["fontesnoticias", "noticias"];
+/**
+ * Mudou a lista de fontes: as fontes, as manchetes (remover apaga as manchetes dela) e o
+ * resumo do dia (que cita manchetes).
+ */
+const APOS_FONTE: readonly Raiz[] = ["fontesnoticias", "noticias", "briefing"];
 
 /** Eventos que nao sao mutacoes do usuario, mas tambem deixam o cache velho. */
 export type Evento =

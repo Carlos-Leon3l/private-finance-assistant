@@ -37,7 +37,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `${EXECUTAVEL_PYTHON} -m assistente.api`,
+    // API real + coleta de mercado com rede FICTICIA (so de teste; ver o docstring do script).
+    command: `${EXECUTAVEL_PYTHON} tests/apoio/servidor_e2e.py`,
     cwd: PASTA_BACKEND,
     url: `${ORIGEM_E2E}/api/v1/saude`,
     reuseExistingServer: false,

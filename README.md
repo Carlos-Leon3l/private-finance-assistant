@@ -48,6 +48,14 @@ ajusta. Todas as imagens abaixo usam extratos 100% fictícios.
   </tr>
 </table>
 
+A tela **Mercado** reúne indicadores do Banco Central, a sua lista de ativos, um comparativo em
+base 100 contra o CDI, manchetes e o resumo do dia. Na captura, cotações, indicadores e manchetes
+são inventados (rede simulada dos testes).
+
+<p align="center">
+  <img src=".github/assets/mercado-desktop-claro.png" alt="Tela Mercado no computador, tema claro: cartões de Selic, CDI, IPCA e dólar PTAX, gráfico comparativo em base 100 com o Ibovespa destacado e o CDI como referência, resumo do dia, lista de ativos e manchetes fictícias" width="100%">
+</p>
+
 ---
 
 ## E a inteligência artificial?
@@ -66,6 +74,7 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 ## Sumário
 
 - [O que o projeto entrega](#o-que-o-projeto-entrega)
+- [Mercado e notícias](#mercado-e-notícias)
 - [Como o projeto foi construído](#como-o-projeto-foi-construído)
 - [Diagrama de casos de uso](#diagrama-de-casos-de-uso)
 - [Arquitetura e separação entre Frontend e Backend](#arquitetura-e-separação-entre-frontend-e-backend)
@@ -92,7 +101,77 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 | **"O que mudou" (sem IA)** | Destaques calculados por regras determinísticas: categorias acima ou abaixo da média dos períodos anteriores, metas em atenção ou estouradas, gastos recorrentes (com o total mensal) e os maiores gastos do período. |
 | **Primeiros passos** | Cartão de boas-vindas no Painel que marca sozinho o que já foi feito (importar o extrato, revisar o que está sem categoria, criar a primeira meta), some quando tudo termina e pode ser dispensado. |
 | **Transações e auditoria** | Lista paginada com filtros sincronizados na URL (mês, categoria, estado, busca textual e possíveis duplicatas), correção rápida e gestão completa de categorias e regras. |
+| **Mercado e notícias** | Indicadores oficiais (Selic, CDI, IPCA e dólar PTAX), uma lista de ativos editável (índices, ações, FIIs, ETFs, moedas) com variação no dia e em 12 meses, comparativo em base 100 contra o CDI com destaque cruzado entre gráfico e lista, manchetes dos feeds que você escolher e um **resumo do dia** cujos números são conferidos pelo código. Coleta agendada e guardada no SQLite, então a tela abre na hora e funciona sem internet. Detalhes em [Mercado e notícias](#mercado-e-notícias). |
 | **PWA instalável** | Interface responsiva (celular primeiro, barra inferior no mobile e menu lateral retrátil no desktop), instalável como aplicativo, com *service worker* próprio que guarda **apenas o shell estático** (nunca respostas da API). |
+
+---
+
+## Mercado e notícias
+
+A tela **Mercado** acompanha o cenário de investimentos sem misturar nada disso com os seus extratos.
+
+### O que faz
+
+- **Indicadores oficiais:** Selic meta, CDI, IPCA (no mês e acumulado em 12 meses) e dólar PTAX,
+  com a data de referência de cada um e um selo de **desatualizado** quando o dado envelhece.
+- **Lista de ativos editável:** começa com Ibovespa (`^BVSP`), dólar (`USDBRL=X`) e S&P 500
+  (`^GSPC`); você adiciona ou remove códigos no padrão do Yahoo Finance (ex.: `PETR4.SA`), até 30
+  ativos. Cada um mostra o último fechamento, a variação no dia e em 12 meses (com sinal e texto,
+  não só cor) e um minigráfico.
+- **Comparativo em base 100:** todos os ativos partem de 100 no início do período (1 mês, 6 meses,
+  1 ano ou 5 anos), com o CDI acumulado como linha de referência. Tocar num ativo na lista ou na
+  legenda destaca a linha dele no gráfico; o destaque e o período ficam na URL.
+- **Manchetes:** título, link e data dos feeds RSS/Atom que **você** cadastrar (a lista começa
+  vazia). O link abre o site original numa nova aba.
+- **Resumo do dia:** ao fim de cada coleta, a IA escreve até 3 frases a partir de **fatos montados
+  pelo código** (indicadores, variações e até 8 manchetes). Todo número do texto precisa aparecer
+  literalmente nesses fatos; se algum não aparecer, se a resposta vier inválida ou se a IA estiver
+  desligada, vale um resumo determinístico preenchido pelo próprio código. O resumo é guardado com
+  os fatos usados, para conferência.
+
+Todas as contas (variações, base 100, IPCA e CDI acumulados, máxima queda) são feitas no backend,
+em inteiros com precisão de 4 casas e `Decimal`, nunca em `float`. O navegador só formata.
+
+### Quando a coleta acontece
+
+O *worker* (o mesmo processo da fila de classificação) coleta tudo e guarda no SQLite:
+
+- **Agendada:** em dias úteis, às **09:00** e às **18:30** (horário de Brasília, UTC−3 fixo);
+- **Ao iniciar:** se a última coleta bem-sucedida tiver mais de 12 horas;
+- **Sob demanda:** pelo botão **Atualizar agora**, que mostra o andamento e avisa se o *worker*
+  estiver parado.
+
+Um pedido manual junto com o agendado vira uma coleta só. Se uma fonte falhar, as outras seguem e a
+tela mostra o último valor guardado com a data. Manchetes ficam 30 dias e cotações, 5 anos.
+
+### Fontes externas e o que sai do seu computador
+
+Fora uma IA em nuvem (só se você escolher uma), esta é a única parte do app que acessa a
+internet, e só o *worker* faz isso (o navegador continua falando apenas com a API local; a CSP
+bloqueia qualquer outra origem).
+
+| Fonte | Endereço | O que é enviado |
+|---|---|---|
+| Banco Central (SGS, oficial) | `api.bcb.gov.br` | O código da série (`432` Selic meta, `4389` CDI, `433` IPCA, `1` PTAX) e um intervalo de datas. |
+| Yahoo Finance (Chart v8, não oficial) | `query1.finance.yahoo.com` | O código de cada ativo da sua lista (ex.: `^BVSP`) e o intervalo (`5y` na primeira vez, depois `1mo`). |
+| Feeds RSS/Atom | o endereço de cada feed cadastrado | Um `GET` simples no endereço que você informou. |
+
+- Todas as requisições são `GET` sem corpo, sem cookies e com um User-Agent genérico
+  (`Mozilla/5.0`), sem nome, e-mail ou identificador. Como em qualquer acesso à internet, esses
+  servidores veem o IP da sua conexão.
+- **Nunca saem do PC:** transações, descrições, valores, saldos, categorias, metas, contas ou
+  perfis. A lista de ativos é só de acompanhamento: o app não guarda posições nem quantidades.
+- O teste `backend/tests/integracao/test_privacidade_rede.py` roda uma coleta completa com a rede
+  interceptada e um banco cheio de textos e valores marcadores, e confere que só esses hosts são
+  chamados, que caminhos e parâmetros trazem só códigos de série, tickers, intervalos e datas, e
+  que nenhum marcador aparece em requisição alguma nem no texto enviado à IA do resumo do dia.
+- **Resumo do dia com IA em nuvem:** se você configurar uma IA em nuvem, ela recebe só fatos
+  públicos de mercado (indicadores, variações dos ativos da lista e títulos de manchetes). Com a IA
+  local padrão, nada disso sai do PC.
+- **Proteção da coleta:** só `https`, o endereço precisa resolver para um IP público (bloqueia
+  rede local, *loopback* e *link-local*), no máximo 3 redirecionamentos (cada um revalidado),
+  resposta de até 2 MB, 10 s por requisição e XML lido com `defusedxml`. Das manchetes guarda-se só
+  o título em texto puro, o link e a data.
 
 ---
 
@@ -219,16 +298,18 @@ flowchart LR
         U["Navegador / PWA (celular ou PC)"]
         subgraph BE["backend/"]
             API["API FastAPI (/api/v1 + site estatico)"]
-            W["Worker (fila de classificacao)"]
+            W["Worker (classificacao e coleta de mercado)"]
         end
-        DB[("SQLite WAL (transacoes, regras, categorias, fila)")]
+        DB[("SQLite WAL (transacoes, regras, categorias, fila, mercado)")]
     end
     IA["IA compativel OpenAI (LM Studio local ou API em nuvem)"]
+    MK["BCB SGS, Yahoo Chart e feeds RSS (so codigos de series e tickers)"]
 
     U -- "HTTP /api/v1 (JSON)" --> API
     API --> DB
     W --> DB
     W -- "POST /v1/chat/completions" --> IA
+    W -- "GET https (coleta agendada)" --> MK
     API -. "GET /v1/models (/saude)" .-> IA
 ```
 
@@ -420,14 +501,16 @@ backend/
 ├── src/assistente/
 │   ├── __init__.py                       # versão do pacote
 │   ├── api.py                            # ponto de entrada HTTP: python -m assistente.api
-│   ├── worker.py                         # ponto de entrada da fila: python -m assistente.worker [--uma-vez]
+│   ├── worker.py                         # ponto de entrada da fila e da coleta agendada: python -m assistente.worker [--uma-vez]
 │   ├── config.py                         # leitura validada de variáveis ASSISTENTE_* (padrões seguros)
 │   ├── dominio/                          # núcleo puro (zero dependências externas)
 │   │   ├── __init__.py
 │   │   ├── analise.py                    # cubo do período (mês x categoria), totais, Total investido e metas proporcionais
+│   │   ├── briefing.py                   # fatos do resumo do dia, prompt enxuto e validação dos números da IA
 │   │   ├── categoria.py                  # entidade Categoria, tipos (saída/entrada/neutra), flag de investimento e seed padrão
 │   │   ├── dinheiro.py                   # parse BRL -> centavos int via Decimal (sem float/arredondamento)
 │   │   ├── insights.py                   # "O que mudou": médias, metas, recorrentes (com total mensal) e maiores gastos
+│   │   ├── mercado.py                    # séries em inteiros (e4), variações, base 100, IPCA/CDI acumulados, máxima queda e tickers
 │   │   ├── metricas.py                   # resumo mensal determinístico e totais agregados por mês
 │   │   ├── normalizacao.py               # normalizar_para_hash_v1 (congelada) e normalização de regras
 │   │   ├── orcamento.py                  # meta mensal de gasto por categoria (centavos inteiros)
@@ -435,18 +518,23 @@ backend/
 │   │   └── transacao.py                  # entidade Transacao, Sinal, Estado e Origem
 │   ├── portas/                           # contratos formais (typing.Protocol)
 │   │   ├── __init__.py
-│   │   ├── fila.py                       # protocolo da fila persistente de tarefas
-│   │   ├── ia.py                         # ClassificadorIA: porta plugável para qualquer IA
+│   │   ├── fila.py                       # protocolo da fila persistente de tarefas (classificação e coleta)
+│   │   ├── ia.py                         # ClassificadorIA e RedatorIA: portas plugáveis para qualquer IA
 │   │   ├── leitor_extrato.py             # protocolo de leitura de extratos (OFX/CSV)
+│   │   ├── mercado.py                    # fontes de indicadores, cotações e notícias e repositório de mercado
 │   │   └── repositorio.py                # repositórios e UnidadeDeTrabalho transacional
 │   ├── aplicacao/                        # casos de uso orquestrando domínio e portas
 │   │   ├── __init__.py
+│   │   ├── agendador.py                  # janelas da coleta (dias úteis 09:00 e 18:30, UTC−3) sem enfileirar duas vezes
 │   │   ├── analise.py                    # análise do período: cubo, comparativo com períodos anteriores e insights
+│   │   ├── briefing.py                   # gera e grava o resumo do dia ao fim de cada coleta
 │   │   ├── categorias.py                 # criar, renomear, ativar/desativar e excluir com remanejamento
 │   │   ├── classificar.py                # classificação em lotes via fila com revalidação transacional
+│   │   ├── coletar_mercado.py            # coleta BCB/Yahoo/RSS em paralelo (até 4), isolando falhas por fonte
 │   │   ├── corrigir_categoria.py         # correção manual, criação opcional de regra e reaplicação
 │   │   ├── escolha_regra.py              # precedência determinística da regra mais específica
 │   │   ├── importar_extrato.py           # importação atômica, deduplicação e detecção entre formatos
+│   │   ├── mercado.py                    # leitura da tela Mercado: indicadores, ativos, séries em base 100 e estados
 │   │   ├── meses.py                      # listagem de meses com movimento e totais consistentes
 │   │   ├── orcamentos.py                 # definir, listar e remover metas por categoria
 │   │   └── resumo.py                     # resumo mensal completo e exclusão segura de importação
@@ -464,12 +552,21 @@ backend/
 │       │       ├── consultas.py          # /api/v1/contas, /transacoes, /resumo, /meses e /analise
 │       │       ├── frontend.py           # serve o build estático em / com fallback SPA e CSP
 │       │       ├── importacoes.py        # /api/v1/importacoes (upload multipart, lista e desfazer)
+│       │       ├── mercado.py            # /api/v1/mercado, /mercado/serie, /mercado/ativos, /noticias, /briefing
 │       │       ├── orcamentos.py         # /api/v1/orcamentos (metas por categoria)
 │       │       └── sistema.py            # /api/v1/saude, /tarefas, /classificacao/reprocessar e /perfis
 │       ├── ia/
 │       │   ├── __init__.py
-│       │   ├── falsa.py                  # classificador falso configurável para testes offline
-│       │   └── lmstudio.py               # cliente compatível OpenAI (LM Studio local ou API com Bearer)
+│       │   ├── falsa.py                  # classificador e redator falsos configuráveis para testes offline
+│       │   ├── lmstudio.py               # cliente compatível OpenAI (LM Studio local ou API com Bearer)
+│       │   ├── openai_comum.py           # partes comuns do protocolo /chat/completions
+│       │   └── redator_lmstudio.py       # redator do resumo do dia (mesmo servidor de IA)
+│       ├── mercado/                      # coletores de rede (só GET, só códigos de séries e tickers)
+│       │   ├── __init__.py
+│       │   ├── bcb_sgs.py                # Banco Central SGS: Selic, CDI, IPCA e PTAX
+│       │   ├── rede_segura.py            # https, IP público, redirecionamentos revalidados, 2 MB, 10 s
+│       │   ├── rss.py                    # RSS 2.0/Atom via defusedxml: só título, link e data
+│       │   └── yahoo_chart.py            # Yahoo Finance Chart v8: fechamentos diários por ticker
 │       ├── leitores/
 │       │   ├── __init__.py
 │       │   ├── csv.py                    # leitor CSV guiado por perfil (encodings e colunas flexíveis)
@@ -478,34 +575,48 @@ backend/
 │       └── sqlite/
 │           ├── __init__.py
 │           ├── conexao.py                # conexão SQLite WAL, migrações, segredo HMAC local
-│           ├── fila.py                   # reivindicação atômica, retentativas e recuperação de presas
+│           ├── fila.py                   # reivindicação atômica (por tipo), retentativas e recuperação de presas
+│           ├── mercado.py                # ativos, fontes, cotações, notícias, coletas, resumos e retenção
 │           ├── repositorios.py           # persistência SQLite e agregações indexadas
 │           └── migracoes/
 │               ├── 0001_inicial.sql          # schema inicial STRICT da fase 1
 │               ├── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
 │               ├── 0003_orcamentos_investimento.sql # metas por categoria e flag de investimento
-│               └── 0004_resumo_diario.sql    # agregados diários para a análise por período
+│               ├── 0004_resumo_diario.sql    # agregados diários para a análise por período
+│               ├── 0005_mercado.sql      # ativos, fontes de notícias, cotações, notícias, coletas e resumos
+│               └── 0006_nome_dolar.sql   # acento no nome do ativo Dólar semeado pela 0005
 └── tests/                                # suíte automatizada (unitários, integração, fumaça e desempenho)
     ├── conftest.py
+    ├── apoio/
+    │   ├── mercado_ficticio.py           # BCB, Yahoo e RSS inventados sobre httpx.MockTransport (nenhum acesso à rede)
+    │   └── servidor_e2e.py               # só de teste: API + coleta com a rede fictícia para o E2E e as capturas
+    ├── fixtures/mercado/                 # respostas fictícias gravadas dos coletores
     ├── fumaca/
-    │   └── test_ia_fumaca_local.py       # fumaça contra o modelo local real (-m ia_local)
+    │   ├── test_ia_fumaca_local.py       # fumaça contra o modelo local real (-m ia_local)
+    │   └── test_redator_fumaca_local.py  # fumaça do resumo do dia com o modelo local real
     ├── integracao/
     │   ├── test_privacidade.py           # garante zero descrição/valor/conta em logs e erros HTTP
+    │   ├── test_privacidade_rede.py      # coleta completa interceptada: só hosts permitidos e só códigos
     │   ├── test_worker.py                # ciclo completo, sinais de parada e resiliência do worker
+    │   ├── test_worker_coleta.py         # despacho por tipo, agendador e resumo do dia no worker
     │   ├── api/                          # testes de contrato HTTP, validação, borda e site estático
     │   ├── aplicacao/                    # testes dos casos de uso integrados ao SQLite
     │   └── sqlite/                       # testes de migrações, concorrência da fila, HMAC e índices
     ├── lento/
+    │   ├── test_desempenho_mercado.py    # /mercado p95 < 50 ms com 30 ativos x 5 anos de cotações
     │   ├── test_lento_analise.py         # /analise com 10.000 transações em 24 meses (desempenho)
     │   ├── test_lento_desempenho.py      # 1.000 importações < 2 s; /resumo p95 < 100 ms
     │   └── test_lento_meses.py           # /meses p95 < 100 ms com 10.000 transações em 24 meses
     └── unit/
+        ├── test_agendador.py             # janelas 09:00/18:30 em dias úteis com relógio injetado
         ├── test_arquitetura_camadas.py   # garante isolamento hexagonal entre camadas
         ├── test_config.py                # validação das variáveis de ambiente
         ├── test_exportar_openapi.py      # determinismo do contrato OpenAPI exportado
-        ├── dominio/                      # dinheiro, entidades, métricas e normalização
-        ├── ia/                           # cliente OpenAI-compatível e IA falsa
-        └── leitores/                     # OFX, CSV e perfis TOML
+        ├── test_servidor_e2e.py          # o servidor do E2E só roda com banco temporário no loopback
+        ├── dominio/                      # dinheiro, entidades, métricas, mercado, resumo do dia e normalização
+        ├── ia/                           # cliente OpenAI-compatível, redator e IA falsa
+        ├── leitores/                     # OFX, CSV e perfis TOML
+        └── mercado/                      # coletores e rede segura (SSRF, XXE, limites) com a rede bloqueada
 ```
 
 </details>
@@ -523,7 +634,7 @@ frontend/
 ├── tsconfig.nucleo.json              # compilação isolada do núcleo (types: [], sem DOM/Vite/Node)
 ├── vite.config.ts                    # build sem inline scripts, proxy /api em dev, plugin PWA e orçamento <= 180 KB gzip
 ├── vitest.config.ts                  # suíte unitária, componentes e acessibilidade
-├── playwright.config.ts              # configuração dos testes ponta a ponta (E2E) contra API real + dados fictícios
+├── playwright.config.ts              # E2E contra a API real + dados fictícios (servidor de teste com rede de mercado simulada)
 ├── playwright.capturas.config.ts     # gera as capturas do README (banco temporário, fora do `npm run e2e`)
 ├── index.html                        # documento raiz SPA + vínculo do manifesto e script síncrono inicial
 ├── openapi.json                      # contrato OpenAPI exportado pelo backend
@@ -548,6 +659,7 @@ frontend/
 │   │   └── movimento.css             # View Transitions suaves respeitando prefers-reduced-motion
 │   ├── nucleo/                       # TypeScript 100% puro (sem React, sem Vite, sem window)
 │   │   ├── index.ts                  # fachada pública do núcleo
+│   │   ├── mercado.ts                # só formata os inteiros (e4) do mercado: taxas, valores, base 100 e datas
 │   │   ├── preferencias.ts           # allowlist estrita de chaves permitidas no localStorage (tema, menu e boas-vindas)
 │   │   ├── tema.ts                   # resolução e persistência segura da preferência visual
 │   │   ├── api/
@@ -568,7 +680,7 @@ frontend/
 │   │   │   └── variacao.ts           # variação percentual e formatação dos percentuais para exibição
 │   │   └── estado/
 │   │       ├── chaves.ts             # fábrica pura de chaves de cache
-│   │       ├── invalidacao.ts        # matriz declarativa de invalidação após mutações e fim de fila
+│   │       ├── invalidacao.ts        # matriz declarativa de invalidação após mutações, fim de fila e fim de coleta
 │   │       └── polling.ts            # regras de intervalo de /tarefas (3 s ativo) e /saude (30 s / 3 s)
 │   └── ui/                           # camada React (a única a reescrever caso troque de framework)
 │       ├── app/                      # casca, roteamento lazy e provedores globais
@@ -597,7 +709,7 @@ frontend/
 │       │   ├── Campo.tsx             # inputs e seletores rotulados com mensagens de erro associadas
 │       │   ├── Cartao.tsx            # regiões nomeadas de conteúdo
 │       │   ├── CartaoMetrica.tsx     # destaque numérico tabular com selo semântico
-│       │   ├── ChipsFiltro.tsx       # filtros ativos do Painel, removíveis um a um ou todos
+│       │   ├── ChipsFiltro.tsx       # filtros ativos do Painel e destaque do Mercado, removíveis
 │       │   ├── Dialogo.tsx           # modal de confirmação com foco inicial seguro em "Cancelar"
 │       │   ├── Estados.tsx           # estados vazios acionáveis e erro com retentativa
 │       │   ├── Folha.tsx             # bottom sheet no celular / painel lateral no desktop
@@ -611,6 +723,7 @@ frontend/
 │       │   ├── index.ts
 │       │   ├── BarrasHorizontais.tsx # gastos por categoria com tabela equivalente para leitores de tela
 │       │   ├── BarrasMensais.tsx     # entradas vs. saídas com representação visual explícita de lacunas
+│       │   ├── LinhasBase100.tsx     # comparativo em base 100 com linha de referência (CDI) e destaque por série
 │       │   ├── Graficos.module.css
 │       │   └── escala.ts             # cálculo de domínio e marcas de eixo sem duplicidade
 │       ├── hooks/                    # adaptadores finos entre o núcleo e o TanStack Query
@@ -618,19 +731,21 @@ frontend/
 │       │   ├── consultas.ts          # hooks de leitura e detecção de fila_concluida
 │       │   ├── mutacoes.ts           # hooks de escrita canceláveis com invalidação automática
 │       │   └── invalidar.ts          # executor das regras de invalidação do núcleo
-│       └── telas/                    # as 4 áreas funcionais do aplicativo
+│       └── telas/                    # as 5 áreas funcionais do aplicativo
 │           ├── painel/               # Painel interativo: primeiros passos, cartões, evolução, gastos por categoria, metas e "O que mudou"
 │           ├── transacoes/           # listagem paginada, filtros na URL, duplicatas e folha de correção
+│           ├── mercado/              # indicadores, ativos, base 100, resumo do dia, manchetes, Atualizar agora e Editar lista
 │           ├── importar/             # upload validado, resumo, progresso ao vivo da fila e desfazer
 │           └── categorias/           # CRUD de categorias (com migração de transações) e gestão de regras
 ├── tests/                            # suíte Vitest + Testing Library + MSW + axe-core
 │   ├── setup.ts
 │   ├── estilo/                       # contraste WCAG AA, paleta e fontes locais
 │   ├── nucleo/                       # testes puros (fronteira, dinheiro, datas, cliente, estado, domínio)
-│   └── ui/                           # casca, componentes, gráficos, hooks, PWA e as 4 telas
-├── e2e/                              # testes ponta a ponta com Playwright (fluxo completo e Painel interativo, com axe)
+│   └── ui/                           # casca, componentes, gráficos, hooks, PWA e as 5 telas
+├── e2e/                              # testes ponta a ponta com Playwright (fluxo completo, Painel e Mercado, com axe)
 │   ├── apoio/                        # prepara um banco temporário com os extratos fictícios, via API
 │   ├── fluxo-principal.spec.ts       # importar, corrigir, tema, PWA offline e privacidade
+│   ├── mercado.spec.ts               # filtro cruzado, adicionar/remover ticker, Atualizar agora e acessibilidade
 │   └── painel-interativo.spec.ts     # calendário, filtro cruzado, Limpar, Voltar ao mês e acessibilidade
 └── capturas/                         # gera as capturas de tela do README (`npx playwright test -c playwright.capturas.config.ts`)
 ```
@@ -677,7 +792,9 @@ npm run build          # gera o site estático + service worker em frontend/dist
 
 ### 1. Usando com IA Local (Padrão Recomendado — 100% Privado)
 
-Neste modo, **nenhum dado sai do seu computador**.
+Neste modo, **nenhum dado seu sai do computador**. A única ida à internet é a coleta de mercado
+do *worker*, que envia só códigos de séries e de ativos (veja
+[Mercado e notícias](#mercado-e-notícias)).
 
 #### Com o LM Studio (configuração padrão pronta para uso)
 1. Abra o **LM Studio** (ou use a CLI `lms server start --port 1235` e `lms load qwen/qwen3.5-9b -c 2048 --parallel 1 --gpu max`) com o servidor local na porta `1235` (`http://127.0.0.1:1235/v1`).
@@ -686,7 +803,7 @@ Neste modo, **nenhum dado sai do seu computador**.
 #### No Windows (PowerShell)
 
 ```powershell
-# Terminal 1 — Worker da fila de classificação (em backend/)
+# Terminal 1 — Worker: classificação e coleta de mercado (em backend/)
 cd backend
 .\.venv\Scripts\python -m assistente.worker
 
@@ -699,7 +816,7 @@ $env:ASSISTENTE_FRONTEND_DIR = "..\frontend\dist"
 #### No Windows (Git Bash)
 
 ```bash
-# Terminal 1 — Worker da fila de classificação (em backend/)
+# Terminal 1 — Worker: classificação e coleta de mercado (em backend/)
 cd backend
 ./.venv/Scripts/python -m assistente.worker
 
@@ -775,6 +892,8 @@ export ASSISTENTE_IA_PREFILL="0"
 > - Para classificar as transações que não bateram em nenhuma regra sua, o *worker* envia ao
 >   provedor escolhido **apenas o sinal (`DEBITO`/`CREDITO`), a descrição do lançamento e a lista de
 >   nomes das suas categorias ativas**.
+> - O **resumo do dia** da tela Mercado envia ao provedor só fatos públicos de mercado
+>   (indicadores, variações dos ativos da lista e títulos de manchetes).
 > - `ASSISTENTE_IA_CHAVE` fica protegida fora de `repr`, logs e mensagens de erro. **Nunca grave sua
 >   chave em arquivos versionados pelo Git.**
 
@@ -813,7 +932,7 @@ Para alterar código com dados fictícios em três terminais:
 # 1. API em http://127.0.0.1:8000 (usa backend/exemplos/dev.db)
 cd backend && .venv/Scripts/python -m assistente.api
 
-# 2. Worker da fila
+# 2. Worker (fila de classificação e coleta de mercado)
 cd backend && .venv/Scripts/python -m assistente.worker
 
 # 3. Vite em http://127.0.0.1:5173 (proxy /api -> 127.0.0.1:8000)
@@ -858,7 +977,7 @@ Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambient
 
 # Frontend (dentro de frontend/)
 npm run check             # sincronia OpenAPI + TypeScript (app e núcleo) + Biome
-npm test                  # Vitest (núcleo, componentes, 4 telas, MSW e axe-core)
+npm test                  # Vitest (núcleo, componentes, 5 telas, MSW e axe-core)
 npm run build             # build de produção + auditoria de URLs + orçamento <= 180 KB gzip
 npx playwright test       # testes ponta a ponta (E2E) no navegador
 npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de .github/assets/ (após o build)
@@ -866,6 +985,12 @@ npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de
 # Raiz do monorepo (CI local completo)
 backend/.venv/Scripts/pre-commit run --all-files
 ```
+
+Ao fim da Fase 2, a suíte tem **1.257 testes no backend** (fora os de desempenho e os de fumaça
+com a IA real), **687 no frontend** (Vitest) e **10 cenários ponta a ponta** (Playwright, com axe
+nos três temas). Nenhum deles acessa a internet: o E2E e as capturas sobem a API com um servidor
+de teste (`backend/tests/apoio/servidor_e2e.py`) cuja coleta de mercado usa uma rede simulada,
+e que se recusa a rodar fora de um banco na pasta temporária.
 
 **Atualizando o contrato entre Backend e Frontend:** sempre que alterar rotas ou DTOs em
 `backend/src/assistente/adaptadores/api/`, execute:
@@ -891,6 +1016,11 @@ cd frontend && npm run gerar:api
 - **Navegador limpo:** `localStorage` aceita apenas preferências visuais em lista branca; o *service
   worker* aplica `NetworkOnly` em `/api/*` para que nenhum dado financeiro fique em `Cache Storage`;
   fontes são servidas localmente sem chamadas a CDNs ou terceiros.
+- **Coleta de mercado restrita:** roda só no *worker* e acessa apenas `api.bcb.gov.br`,
+  `query1.finance.yahoo.com` e os feeds que você cadastrou, levando apenas códigos de séries e de
+  ativos (sem cookies, User-Agent genérico). Feeds só por `https` e para IPs públicos, com
+  redirecionamentos revalidados, limite de 2 MB e 10 s. Um teste de integração intercepta uma
+  coleta completa e garante que nenhum dado seu aparece nas requisições nem no prompt da IA.
 - **Trava contra commits acidentais:** `.gitignore` e `verificar_arquivos_sensiveis.py` (hook de
   `pre-commit`, coberto por testes) bloqueiam `dados/`, bancos `.db`/WAL, extratos e planilhas
   (`.ofx`, `.qfx`, `.csv`, `.tsv`, `.xls`, `.xlsx`, `.ods`, `.pdf`), `.env`, chaves e arquivos
@@ -900,12 +1030,13 @@ cd frontend && npm run gerar:api
 
 ## Roadmap
 
-1. **Fase 1 — Finanças (versão atual):** importação OFX/CSV, regras, fila resiliente, IA plugável
+1. **Fase 1 — Finanças:** importação OFX/CSV, regras, fila resiliente, IA plugável
    (local ou nuvem), métricas mensais, evolução com lacunas, **Painel interativo** (filtro cruzado,
    calendário de períodos, metas por categoria, Total investido e destaques "O que mudou") com
    boas-vindas guiadas e aplicativo web/PWA completo.
-2. **Fase 2 — Mercado e investimentos:** acompanhamento de indicadores e notícias relevantes
-   filtradas com cálculos determinísticos de renda fixa e mercado.
+2. **Fase 2 — Mercado e notícias (versão atual):** indicadores do Banco Central, lista de ativos
+   editável com comparativo em base 100 contra o CDI, manchetes por RSS e resumo do dia com
+   números conferidos pelo código, com coleta agendada no *worker*.
 3. **Fase 3 — Mensagens e resumos matinais:** envio automático de resumos diários no celular.
 4. **Fase 4 — Assistente conversacional:** perguntas em linguagem natural sobre os seus gastos
    respondidas pela IA ancorada nas funções determinísticas do domínio.

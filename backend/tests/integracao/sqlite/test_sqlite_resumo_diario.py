@@ -120,7 +120,7 @@ def test_backfill_em_banco_da_fase_anterior(tmp_path, monkeypatch):
             (dia, valor, f"u{i}"),
         )
     monkeypatch.undo()
-    assert cx.aplicar_migracoes(conn) == [4, 5]
+    assert cx.aplicar_migracoes(conn) == [4, 5, 6]
     assert cx.aplicar_migracoes(conn) == []
     _confere(conn)
     assert sorted(tuple(r) for r in conn.execute(CONSULTA_RESUMO)) == [

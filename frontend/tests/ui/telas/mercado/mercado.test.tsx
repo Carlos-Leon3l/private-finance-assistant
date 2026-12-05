@@ -204,6 +204,7 @@ interface Contadores {
   atualizar: number;
   criarAtivo: unknown[];
   criarFonte: unknown[];
+  consultasTarefas: string[];
 }
 let c: Contadores;
 
@@ -233,7 +234,10 @@ function api(o: OpcoesApi = {}) {
     ),
     http.get("*/api/v1/meses", () => HttpResponse.json([])),
     http.get("*/api/v1/importacoes", () => HttpResponse.json([])),
-    http.get("*/api/v1/tarefas", () => HttpResponse.json(o.tarefas ? o.tarefas() : [])),
+    http.get("*/api/v1/tarefas", ({ request }) => {
+      c.consultasTarefas.push(new URL(request.url).search);
+      return HttpResponse.json(o.tarefas ? o.tarefas() : []);
+    }),
     http.get("*/api/v1/mercado", () => {
       c.mercado += 1;
       return o.mercado ? o.mercado() : HttpResponse.json(MERCADO);
@@ -267,7 +271,7 @@ function api(o: OpcoesApi = {}) {
 
 beforeAll(() => servidor.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => {
-  c = { mercado: 0, serie: [], atualizar: 0, criarAtivo: [], criarFonte: [] };
+  c = { mercado: 0, serie: [], atualizar: 0, criarAtivo: [], criarFonte: [], consultasTarefas: [] };
   document.documentElement.lang = "pt-BR";
   document.title = "Mercado";
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -499,7 +503,17 @@ describe("tela Mercado: Atualizar agora", () => {
       tarefas: () =>
         status === null
           ? []
-          : [{ id: 77, tipo: "coletar_mercado", status, itens: 0, tentativas: 0, erro: null }],
+          : [
+              {
+                id: 77,
+                tipo: "coletar_mercado",
+                status,
+                itens: 0,
+                tentativas: 0,
+                erro: null,
+                criada_em: new Date().toISOString(),
+              },
+            ],
     });
     abrir();
     await esperarPopulado();
@@ -514,27 +528,37 @@ describe("tela Mercado: Atualizar agora", () => {
     status = "concluida";
     await screen.findByText("Mercado atualizado.", {}, { timeout: 6000 });
     await waitFor(() => expect(c.mercado).toBeGreaterThan(antes));
+    // So a fila da coleta e consultada (classificacao pendente nao prende o polling).
+    expect(new Set(c.consultasTarefas)).toEqual(new Set(["?tipo=coletar_mercado"]));
   }, 15_000);
 
+  const pendente = (criadaEm: string): Tarefa => ({
+    id: 77,
+    tipo: "coletar_mercado",
+    status: "pendente",
+    itens: 0,
+    tentativas: 0,
+    erro: null,
+    criada_em: criadaEm,
+  });
+
   it("worker parado: coleta pendente demais vira aviso", async () => {
-    api({
-      tarefas: () => [
-        {
-          id: 77,
-          tipo: "coletar_mercado",
-          status: "pendente",
-          itens: 0,
-          tentativas: 0,
-          erro: null,
-        },
-      ],
-    });
+    const criada = new Date(2026, 11, 4, 20, 0, 0).toISOString();
+    api({ tarefas: () => [pendente(criada)] });
     abrir();
     await screen.findByText(/aguardando o processador de tarefas/);
     expect(screen.queryByText(/parece parado/)).toBeNull();
     vi.setSystemTime(new Date(2026, 11, 4, 20, 1, 0));
     await screen.findByText(/parece parado/, {}, { timeout: 6000 });
   }, 15_000);
+
+  it("worker parado conta da criacao da tarefa (API), nao da abertura da tela", async () => {
+    // Pedida 5 min antes de abrir a tela: o aviso aparece ja na primeira leitura.
+    const criada = new Date(2026, 11, 4, 19, 55, 0).toISOString();
+    api({ tarefas: () => [pendente(criada)] });
+    abrir();
+    await screen.findByText(/parece parado/);
+  });
 
   it("assistente fora do ar (mesmo sinal /saude da casca)", async () => {
     api();

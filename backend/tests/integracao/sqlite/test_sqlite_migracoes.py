@@ -296,7 +296,7 @@ def test_migra_banco_da_fase_1_para_0004(tmp_path, monkeypatch):
             (nome, norm, tipo, padrao),
         )
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [3, 4, 5]
+    assert aplicar_migracoes(conn) == [3, 4, 5, 6]
     assert aplicar_migracoes(conn) == []
     marcadas = [
         r[0] for r in conn.execute("SELECT nome_normalizado FROM categorias WHERE investimento = 1")
@@ -340,7 +340,7 @@ def test_0005_aplica_sobre_banco_0004_sem_tocar_no_existente(tmp_path, monkeypat
         for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
     }
     monkeypatch.undo()
-    assert aplicar_migracoes(conn) == [5]
+    assert aplicar_migracoes(conn) == [5, 6]
     depois = {
         r[0]: r[1]
         for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
@@ -354,6 +354,45 @@ def test_0005_aplica_sobre_banco_0004_sem_tocar_no_existente(tmp_path, monkeypat
         assert "STRICT" in depois[tabela]
     assert "STRICT" in depois["briefings"]
     conn.close()
+
+
+def test_0006_acentua_o_seed_do_dolar_sem_tocar_no_que_o_usuario_mudou(tmp_path, monkeypatch):
+    import assistente.adaptadores.sqlite.conexao as conexao
+
+    todas = conexao.migracoes_disponiveis()
+    monkeypatch.setattr(conexao, "migracoes_disponiveis", lambda: [m for m in todas if m[0] <= 5])
+    conn = conectar(tmp_path / "t.db")
+    assert aplicar_migracoes(conn) == [1, 2, 3, 4, 5]
+    nome = "SELECT nome FROM ativos_acompanhados WHERE codigo = ?"
+    assert conn.execute(nome, ("USDBRL=X",)).fetchone()[0] == "Dolar"
+    conn.execute("UPDATE ativos_acompanhados SET nome = 'Meu Dolar' WHERE codigo = '^GSPC'")
+    monkeypatch.undo()
+    assert aplicar_migracoes(conn) == [6]
+    assert conn.execute(nome, ("USDBRL=X",)).fetchone()[0] == "Dólar"
+    assert conn.execute(nome, ("^GSPC",)).fetchone()[0] == "Meu Dolar"
+    assert conn.execute(nome, ("^BVSP",)).fetchone()[0] == "Ibovespa"
+    # idempotente: reaplicar o UPDATE nao muda nada; nome trocado pelo usuario fica como esta
+    sql = dict(todas)[6]
+    conn.execute(
+        "UPDATE ativos_acompanhados SET nome = 'Dolar comercial' WHERE codigo = 'USDBRL=X'"
+    )
+    conn.executescript(re.sub(r"--[^\n]*", "", sql))
+    assert conn.execute(nome, ("USDBRL=X",)).fetchone()[0] == "Dolar comercial"
+    conn.close()
+
+
+def test_0006_documenta_rollback_e_so_atualiza():
+    sql = dict(migracoes_disponiveis())[6]
+    assert "--   UPDATE ativos_acompanhados SET nome = 'Dolar'" in sql
+    sem_comentarios = re.sub(r"--[^\n]*", "", sql)
+    verbos = {c.split()[0].upper() for c in _comandos(sem_comentarios) if c.strip()}
+    assert verbos == {"UPDATE"}
+
+
+def test_banco_novo_ja_tem_o_dolar_acentuado(tmp_path):
+    with abrir_banco(tmp_path / "t.db") as banco:
+        nomes = {a.codigo: a.nome for a in banco.mercado.listar_ativos()}
+    assert nomes["USDBRL=X"] == "Dólar"
 
 
 def test_0005_documenta_rollback():
