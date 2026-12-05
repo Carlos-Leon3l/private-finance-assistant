@@ -3,6 +3,40 @@
  */
 
 export interface paths {
+    "/api/v1/acesso/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Se a instalacao ja tem admin (publico) */
+        get: operations["estado_api_v1_acesso_estado_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acesso/primeiro-admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Configura o primeiro admin (so pelo proprio PC) e ja abre a sessao */
+        post: operations["primeiro_admin_api_v1_acesso_primeiro_admin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analise": {
         parameters: {
             query?: never;
@@ -101,6 +135,58 @@ export interface paths {
         get: operations["listar_contas_api_v1_contas_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usuario atual */
+        get: operations["eu_api_v1_eu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera o proprio nome */
+        patch: operations["atualizar_eu_api_v1_eu_patch"];
+        trace?: never;
+    };
+    "/api/v1/eu/sair-de-todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerra todas as sessoes do usuario, inclusive a atual */
+        post: operations["sair_de_todas_api_v1_eu_sair_de_todos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eu/senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca a propria senha (encerra as outras sessoes) */
+        post: operations["trocar_minha_senha_api_v1_eu_senha_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -420,6 +506,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Entra (login e senha) e abre a sessao em cookie HttpOnly */
+        post: operations["abrir_sessao_api_v1_sessao_post"];
+        /** Sai (encerra a sessao atual) */
+        delete: operations["encerrar_sessao_api_v1_sessao_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tarefas": {
         parameters: {
             query?: never;
@@ -570,6 +674,11 @@ export interface components {
             /** Nome */
             nome?: string | null;
         };
+        /** AtualizarEuEntrada */
+        AtualizarEuEntrada: {
+            /** Nome */
+            nome: string;
+        };
         /** AtualizarFonteEntrada */
         AtualizarFonteEntrada: {
             /** Ativa */
@@ -703,6 +812,14 @@ export interface components {
          * @enum {string}
          */
         Estado: "sem_categoria" | "na_fila" | "classificada" | "pendente_revisao";
+        /** EstadoAcessoDto */
+        EstadoAcessoDto: {
+            /**
+             * Configurado
+             * @description False enquanto o primeiro admin nao foi criado
+             */
+            configurado: boolean;
+        };
         /** FonteNoticiaDto */
         FonteNoticiaDto: {
             /** Ativa */
@@ -838,6 +955,13 @@ export interface components {
             loc: (string | number)[];
             /** Type */
             type: string;
+        };
+        /** LoginEntrada */
+        LoginEntrada: {
+            /** Login */
+            login: string;
+            /** Senha */
+            senha: string;
         };
         /** MercadoDto */
         MercadoDto: {
@@ -1009,6 +1133,15 @@ export interface components {
             data: string;
             /** Valor E4 */
             valor_e4: number;
+        };
+        /** PrimeiroAdminEntrada */
+        PrimeiroAdminEntrada: {
+            /** Login */
+            login: string;
+            /** Nome */
+            nome: string;
+            /** Senha */
+            senha: string;
         };
         /**
          * Problema
@@ -1292,6 +1425,27 @@ export interface components {
             /** Valor Centavos */
             valor_centavos: number;
         };
+        /** TrocarSenhaEntrada */
+        TrocarSenhaEntrada: {
+            /** Nova Senha */
+            nova_senha: string;
+            /** Senha Atual */
+            senha_atual: string;
+        };
+        /** UsuarioAtualDto */
+        UsuarioAtualDto: {
+            /** Id */
+            id: number;
+            /** Login */
+            login: string;
+            /** Nome */
+            nome: string | null;
+            /**
+             * Papel
+             * @enum {string}
+             */
+            papel: "admin" | "membro";
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1314,6 +1468,75 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    estado_api_v1_acesso_estado_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoAcessoDto"];
+                };
+            };
+        };
+    };
+    primeiro_admin_api_v1_acesso_primeiro_admin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrimeiroAdminEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     analise_api_v1_analise_get: {
         parameters: {
             query: {
@@ -1599,6 +1822,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContaDto"][];
+                };
+            };
+        };
+    };
+    eu_api_v1_eu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAtualDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atualizar_eu_api_v1_eu_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarEuEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsuarioAtualDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    sair_de_todas_api_v1_eu_sair_de_todos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    trocar_minha_senha_api_v1_eu_senha_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrocarSenhaEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
                 };
             };
         };
@@ -2423,6 +2802,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaudeDto"];
+                };
+            };
+        };
+    };
+    abrir_sessao_api_v1_sessao_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    encerrar_sessao_api_v1_sessao_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
                 };
             };
         };

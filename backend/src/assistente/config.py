@@ -12,10 +12,16 @@ que servicos na nuvem podem rejeitar.
 Senhas: `ASSISTENTE_ARGON2_TEMPO` e o `time_cost` do Argon2id (padrao 5, de 2 a 10;
 calibrar com `scripts/calibrar_argon2.py`). Hashes antigos sao regravados no login.
 
+Tailscale (RF-11): `ASSISTENTE_HOSTS_EXTRAS` lista nomes DNS extras aceitos no `Host` e no
+`Origin` (ex.: `maquina.tail1234.ts.net`), separados por virgula. Cada item precisa ser um
+hostname: sem IP, sem curinga, sem porta e sem esquema. Item invalido aborta a configuracao.
+
 Valor invalido levanta `ErroConfig` (subclasse de `ValueError`) com um `codigo` fixo.
 """
 
+import ipaddress
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +40,9 @@ MAXIMO_IA_TIMEOUT = 3600
 PADRAO_ARGON2_TEMPO = 5
 MINIMO_ARGON2_TEMPO = 2
 MAXIMO_ARGON2_TEMPO = 10
+MAXIMO_HOSTS_EXTRAS = 16
+
+_ROTULO_DNS = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 
 
 class ErroConfig(ValueError):
@@ -59,6 +68,7 @@ class Config:
     ia_timeout: int = PADRAO_IA_TIMEOUT
     ia_lote: int = PADRAO_IA_LOTE
     argon2_tempo: int = PADRAO_ARGON2_TEMPO
+    hosts_extras: tuple[str, ...] = ()
 
 
 def _ler(env: Mapping[str, str], nome: str, padrao: str) -> str:
@@ -96,6 +106,44 @@ def _ler_bool(env: Mapping[str, str], nome: str, padrao: bool) -> bool:
     return bruto not in _FALSOS
 
 
+def _hostname_valido(nome: str) -> bool:
+    """Nome DNS puro: rotulos `[a-z0-9-]` separados por ponto (sem IP, curinga, porta,
+    esquema nem caminho). Um nome so de digitos e pontos e recusado (parece IP)."""
+    if not nome or len(nome) > 253 or nome.endswith("."):
+        return False
+    try:
+        ipaddress.ip_address(nome)
+        return False
+    except ValueError:
+        pass
+    rotulos = nome.split(".")
+    if not all(_ROTULO_DNS.fullmatch(r) for r in rotulos):
+        return False
+    return not rotulos[-1].isdigit()
+
+
+def _ler_hosts_extras(env: Mapping[str, str]) -> tuple[str, ...]:
+    nome = "ASSISTENTE_HOSTS_EXTRAS"
+    bruto = env.get(nome, "").strip()
+    if not bruto:
+        return ()
+    itens = [i.strip().lower() for i in bruto.split(",")]
+    itens = [i for i in itens if i]
+    if len(itens) > MAXIMO_HOSTS_EXTRAS:
+        raise ErroConfig(
+            f"{nome} aceita no maximo {MAXIMO_HOSTS_EXTRAS} nomes", "hosts_extras_invalido"
+        )
+    for posicao, item in enumerate(itens, start=1):
+        if not _hostname_valido(item):
+            # Sem ecoar o valor: so a posicao do item e o formato esperado.
+            raise ErroConfig(
+                f"{nome}: o item {posicao} nao e um nome DNS valido (use so o nome, como"
+                " maquina.tail1234.ts.net: sem esquema, porta, IP ou curinga)",
+                "hosts_extras_invalido",
+            )
+    return tuple(dict.fromkeys(itens))
+
+
 def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
     """Monta a `Config` a partir de `env` (por padrao, `os.environ`).
 
@@ -127,4 +175,5 @@ def carregar_config(env: Mapping[str, str] = os.environ) -> Config:
             MAXIMO_ARGON2_TEMPO,
             codigo="argon2_tempo_invalido",
         ),
+        hosts_extras=_ler_hosts_extras(env),
     )

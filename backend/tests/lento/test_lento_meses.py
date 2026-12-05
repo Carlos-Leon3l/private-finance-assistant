@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 
 from assistente.adaptadores.api import criar_app
 from assistente.adaptadores.ia import ClassificadorFalso
@@ -37,7 +37,7 @@ def config(tmp_path):
 
 def _popular(config, n: int) -> None:
     """n transacoes falsas em 24 meses; ~2/3 classificadas (saida, entrada e neutra)."""
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         with banco.transacao():
             categorias = banco.categorias.listar()
@@ -70,8 +70,8 @@ def _popular(config, n: int) -> None:
 
 
 def test_meses_p95_abaixo_de_100ms_com_10000_transacoes(config):
-    app = criar_app(config, ia=ClassificadorFalso())
-    with TestClient(app, base_url="http://127.0.0.1") as c:
+    app = criar_app(config, ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         _popular(config, 10_000)
         c.get(f"{V1}/meses")  # aquecimento
         tempos = []

@@ -150,7 +150,7 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
     modelo = (EXEMPLOS / "perfis_csv" / "exemplo.toml").read_bytes()
     (perfis / f"{PERFIL_CSV}.toml").write_bytes(modelo)
     monkeypatch.setenv("ASSISTENTE_PERFIS_DIR", str(perfis))
-    banco = abrir_banco(tmp_path / "rede.db", segredo="segredo-de-teste")
+    banco = abrir_banco(tmp_path / "rede.db", segredo="segredo-de-teste", usuario_id=1)
     ia = IALocalFalsa()
     redator = RedatorLMStudio(
         IA_URL, "modelo-falso", cliente=httpx.Client(transport=httpx.MockTransport(ia))

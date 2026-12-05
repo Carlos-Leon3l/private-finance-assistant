@@ -28,7 +28,7 @@ APELIDO = "Conta Exemplo"
 
 @pytest.fixture
 def banco(tmp_path):
-    b = abrir_banco(tmp_path / "t.db", segredo="segredo-de-teste")
+    b = abrir_banco(tmp_path / "t.db", segredo="segredo-de-teste", usuario_id=1)
     yield b
     b.fechar()
 
@@ -317,7 +317,7 @@ def test_ofx_sem_numero_de_conta_exige_apelido(banco):
 
 
 def test_fila_precisa_ser_da_mesma_unidade_de_trabalho(banco, tmp_path):
-    outro = abrir_banco(tmp_path / "outro.db", segredo="segredo-de-teste")
+    outro = abrir_banco(tmp_path / "outro.db", segredo="segredo-de-teste", usuario_id=1)
     try:
         with pytest.raises(ValueError):
             importar_extrato(banco, outro.fila, OFX, "ofx", leitores_extrato(), None)

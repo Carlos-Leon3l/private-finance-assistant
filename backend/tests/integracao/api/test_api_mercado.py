@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from apoio_acesso import cliente_autenticado
 from apoio_api import BASE, V1, assert_problema
 from fastapi.testclient import TestClient
 
@@ -27,13 +28,13 @@ HOJE = date(2026, 12, 4)  # sexta-feira
 @pytest.fixture
 def cliente(app):
     app.dependency_overrides[obter_hoje] = lambda: HOJE
-    with TestClient(app, base_url=BASE) as c:
+    with cliente_autenticado(app) as c:
         yield c
 
 
 @pytest.fixture
 def banco(cliente, config):
-    b = abrir_banco(config.db_path, segredo=config.segredo)
+    b = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     yield b
     b.fechar()
 
@@ -221,7 +222,9 @@ def test_serie_limite_proprio_422_e_value_error_interno_500(cliente, monkeypatch
     corpo = assert_problema(cliente.get(f"{V1}/mercado/serie"), 422)
     assert corpo["type"].endswith("codigos_invalidos")
     monkeypatch.setattr(rotas_mercado, "consultar_serie", interno)
-    with TestClient(cliente.app, base_url=BASE, raise_server_exceptions=False) as c:
+    with TestClient(
+        cliente.app, base_url=BASE, raise_server_exceptions=False, cookies=cliente.cookies
+    ) as c:
         r = c.get(f"{V1}/mercado/serie")
     assert_problema(r, 500)
     assert "SEGREDO-INTERNO" not in r.text

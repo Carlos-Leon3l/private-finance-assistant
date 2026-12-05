@@ -18,7 +18,7 @@ from assistente.adaptadores.api.dtos import (
     TransacaoDto,
 )
 from assistente.adaptadores.api.erros import ErroApi, Problema
-from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
+from assistente.adaptadores.api.rotas import EXIGE_SESSAO, PREFIXO, RepoDep
 from assistente.aplicacao.analise import analisar
 from assistente.aplicacao.corrigir_categoria import corrigir_categoria
 from assistente.aplicacao.meses import listar_meses
@@ -29,7 +29,7 @@ from assistente.portas.repositorio import MAX_POR_PAGINA, FiltroTransacoes
 
 __all__ = ["router"]
 
-router = APIRouter(prefix=PREFIXO)
+router = APIRouter(prefix=PREFIXO, dependencies=EXIGE_SESSAO)
 
 TAMANHO_MAXIMO_BUSCA = 100
 _ERROS = {404: {"model": Problema}, 422: {"model": Problema}}

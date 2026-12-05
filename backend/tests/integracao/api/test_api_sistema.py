@@ -4,7 +4,8 @@ import logging
 import sqlite3
 
 import pytest
-from apoio_api import BASE, V1, assert_problema, enviar_ofx
+from apoio_acesso import cliente_autenticado, senhas_rapidas
+from apoio_api import V1, assert_problema, enviar_ofx
 from fastapi.testclient import TestClient
 
 from assistente.adaptadores.api import criar_app
@@ -55,8 +56,8 @@ def test_saude_online(cliente):
 
 
 def test_saude_ia_offline(config):
-    app = criar_app(config, ia=ClassificadorFalso("offline"))
-    with TestClient(app, base_url=BASE) as c:
+    app = criar_app(config, ia=ClassificadorFalso("offline"), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         assert c.get(f"{V1}/saude").json()["ia"] == "offline"
 
 
@@ -64,8 +65,8 @@ def test_saude_banco_com_erro(config):
     def quebrada(_usuario_id):
         raise RuntimeError("banco fora")
 
-    app = criar_app(config, repo_factory=quebrada, ia=ClassificadorFalso())
-    with TestClient(app, base_url=BASE) as c:
+    app = criar_app(config, repo_factory=quebrada, ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         r = c.get(f"{V1}/saude")
         assert r.status_code == 200
         assert r.json()["banco"] == "erro"
@@ -79,8 +80,8 @@ def test_repo_factory_injetada_e_fechada_por_requisicao(config):
         abertos.append(banco)
         return banco
 
-    app = criar_app(config, repo_factory=fabrica, ia=ClassificadorFalso())
-    with TestClient(app, base_url=BASE) as c:
+    app = criar_app(config, repo_factory=fabrica, ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         assert c.get(f"{V1}/categorias").status_code == 200
         assert c.get(f"{V1}/contas").status_code == 200
     assert len(abertos) == 2
@@ -112,7 +113,7 @@ def test_tarefas_e_reprocessar(cliente, config):
     assert r.status_code == 202 and r.json() == {"enfileiradas": 0}
 
     # tarefas que falham devolvem os itens a `sem_categoria`; reprocessar os enfileira de novo
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         ids = [t["id"] for t in tarefas]
         banco.conexao.execute(
@@ -181,9 +182,9 @@ def test_excecao_inesperada_500_generico(config, caplog):
         def __getattr__(self, nome):
             raise RuntimeError(segredo)
 
-    app = criar_app(config, repo_factory=Quebrado, ia=ClassificadorFalso())
+    app = criar_app(config, repo_factory=Quebrado, ia=ClassificadorFalso(), senhas=senhas_rapidas())
     caplog.set_level(logging.DEBUG)
-    with TestClient(app, base_url=BASE) as c:
+    with cliente_autenticado(app) as c:
         r = c.get(f"{V1}/contas")
     corpo = assert_problema(r, 500)
     assert segredo not in r.text and corpo["detail"] == "erro interno"

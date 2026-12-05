@@ -11,7 +11,7 @@ NUMERO_B = "11112-4321"  # mesmo final de A
 
 @pytest.fixture
 def banco(tmp_path):
-    b = abrir_banco(tmp_path / "t.db")
+    b = abrir_banco(tmp_path / "t.db", usuario_id=1)
     yield b
     b.fechar()
 
@@ -61,7 +61,7 @@ def test_apelido_de_outra_conta_e_recusado(banco):
 
 def test_numero_completo_nunca_gravado(tmp_path):
     caminho = tmp_path / "t.db"
-    with abrir_banco(caminho) as banco:
+    with abrir_banco(caminho, usuario_id=1) as banco:
         banco.contas.obter_ou_criar_conta("0341", NUMERO_A, None)
         banco.contas.obter_ou_criar_conta("0341", NUMERO_B, None)
         colunas = {r["name"] for r in banco.conexao.execute("PRAGMA table_info(contas)")}
@@ -76,10 +76,10 @@ def test_numero_completo_nunca_gravado(tmp_path):
 
 
 def test_chave_depende_do_segredo(tmp_path):
-    with abrir_banco(tmp_path / "a.db", segredo="segredo-um") as a:
+    with abrir_banco(tmp_path / "a.db", segredo="segredo-um", usuario_id=1) as a:
         a.contas.obter_ou_criar_conta("0341", NUMERO_A, None)
         chave_a = a.conexao.execute("SELECT chave FROM contas").fetchone()[0]
-    with abrir_banco(tmp_path / "b.db", segredo="segredo-dois") as b:
+    with abrir_banco(tmp_path / "b.db", segredo="segredo-dois", usuario_id=1) as b:
         b.contas.obter_ou_criar_conta("0341", NUMERO_A, None)
         chave_b = b.conexao.execute("SELECT chave FROM contas").fetchone()[0]
     assert chave_a != chave_b

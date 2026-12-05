@@ -25,7 +25,7 @@ def caminho(tmp_path):
 
 @pytest.fixture
 def banco(caminho):
-    b = abrir_banco(caminho, segredo="segredo-de-teste")
+    b = abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1)
     yield b
     b.fechar()
 
@@ -70,7 +70,7 @@ def test_seed_cria_categorias_padrao(banco):
 def test_seed_idempotente(caminho, banco):
     assert banco.categorias.semear_padrao() == 0
     banco.fechar()
-    with abrir_banco(caminho, segredo="segredo-de-teste") as outro:
+    with abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1) as outro:
         assert len(outro.categorias.listar(incluir_inativas=True)) == len(CATEGORIAS_PADRAO)
 
 
@@ -79,7 +79,7 @@ def test_seed_nao_recria_renomeada_nem_excluida(caminho, banco):
     banco.categorias.excluir(_id(banco, "Lazer"))
     banco.fechar()
 
-    with abrir_banco(caminho, segredo="segredo-de-teste") as reaberto:
+    with abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1) as reaberto:
         nomes = {c.nome for c in reaberto.categorias.listar(incluir_inativas=True)}
         assert "Supermercado" in nomes
         assert "Mercado" not in nomes

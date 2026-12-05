@@ -18,7 +18,16 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from assistente.adaptadores.leitores import PerfilInvalido
+from assistente.aplicacao.acesso import (
+    CredenciaisInvalidas,
+    ErroAcesso,
+    JaConfigurado,
+    NaoAutenticado,
+    SenhaAtualIncorreta,
+    SessaoExpirada,
+)
 from assistente.aplicacao.importar_extrato import ImportacaoInvalida
+from assistente.dominio.acesso import ErroValidacaoAcesso
 from assistente.portas.leitor_extrato import (
     ErroLeituraExtrato,
     ExtratoInvalido,
@@ -47,6 +56,7 @@ _PREFIXO_TIPO = "urn:assistente:problema:"
 
 _TITULOS = {
     400: "Requisicao invalida",
+    401: "Nao autenticado",
     403: "Proibido",
     404: "Nao encontrado",
     405: "Metodo nao permitido",
@@ -54,6 +64,7 @@ _TITULOS = {
     413: "Arquivo grande demais",
     415: "Tipo de arquivo nao suportado",
     422: "Entrada invalida",
+    429: "Muitas tentativas",
     500: "Erro interno",
 }
 
@@ -80,15 +91,26 @@ class Problema(BaseModel):
 class ErroApi(Exception):
     """Erro HTTP da propria camada de API (ex.: 413, 415), com detalhe fixo e seguro."""
 
-    def __init__(self, status: int, codigo: str, detail: str) -> None:
+    def __init__(
+        self,
+        status: int,
+        codigo: str,
+        detail: str,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
         super().__init__(codigo)
         self.status = status
         self.codigo = codigo
         self.detail = detail
+        self.headers = dict(headers or {})
 
 
 def resposta_problema(
-    status: int, codigo: str, detail: str, extras: Mapping[str, Any] | None = None
+    status: int,
+    codigo: str,
+    detail: str,
+    extras: Mapping[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     corpo: dict[str, Any] = {
         "type": f"{_PREFIXO_TIPO}{codigo}",
@@ -98,7 +120,9 @@ def resposta_problema(
     }
     if extras:
         corpo.update({k: v for k, v in extras.items() if v is not None})
-    return JSONResponse(corpo, status_code=status, media_type=MEDIA_TYPE_PROBLEMA)
+    return JSONResponse(
+        corpo, status_code=status, media_type=MEDIA_TYPE_PROBLEMA, headers=dict(headers or {})
+    )
 
 
 def _validacao(_: Request, erro: Exception) -> JSONResponse:
@@ -123,7 +147,31 @@ def _http(_: Request, erro: Exception) -> JSONResponse:
 
 def _api(_: Request, erro: Exception) -> JSONResponse:
     assert isinstance(erro, ErroApi)
-    return resposta_problema(erro.status, erro.codigo, erro.detail)
+    return resposta_problema(erro.status, erro.codigo, erro.detail, headers=erro.headers)
+
+
+# Status e texto fixo de cada falha de acesso (a mensagem da excecao nunca e usada).
+_ACESSO: dict[type[ErroAcesso], tuple[int, str]] = {
+    NaoAutenticado: (401, "sessao ausente ou invalida"),
+    SessaoExpirada: (401, "sessao expirada; entre de novo"),
+    CredenciaisInvalidas: (401, "Usuário ou senha incorretos."),
+    JaConfigurado: (409, "a instalacao ja foi configurada"),
+    SenhaAtualIncorreta: (400, "a senha atual nao confere"),
+}
+
+
+def _acesso(_: Request, erro: Exception) -> JSONResponse:
+    assert isinstance(erro, ErroAcesso)
+    status, detalhe = _ACESSO.get(type(erro), (400, "falha de acesso"))
+    return resposta_problema(status, erro.codigo, detalhe)
+
+
+def _validacao_acesso(_: Request, erro: Exception) -> JSONResponse:
+    # So o codigo fixo (ex.: `senha_curta`): nunca o valor recebido.
+    assert isinstance(erro, ErroValidacaoAcesso)
+    if erro.codigo == "codigo_invalido":
+        return resposta_problema(400, erro.codigo, "codigo invalido ou expirado")
+    return resposta_problema(422, erro.codigo, "entrada de acesso invalida")
 
 
 def _extrato(_: Request, erro: Exception) -> JSONResponse:
@@ -173,6 +221,8 @@ def registrar_tratadores(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validacao)
     app.add_exception_handler(StarletteHTTPException, _http)
     app.add_exception_handler(ErroApi, _api)
+    app.add_exception_handler(ErroAcesso, _acesso)
+    app.add_exception_handler(ErroValidacaoAcesso, _validacao_acesso)
     # ImportacaoInvalida herda de Invalido (repositorio) e de ValueError: tratador proprio.
     app.add_exception_handler(ImportacaoInvalida, _importacao)
     app.add_exception_handler(ErroLeituraExtrato, _extrato)

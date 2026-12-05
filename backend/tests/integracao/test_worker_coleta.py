@@ -51,7 +51,7 @@ def relogio():
 
 @pytest.fixture
 def banco(tmp_path, relogio):
-    b = abrir_banco(tmp_path / "wc.db", segredo="segredo-de-teste", relogio=relogio)
+    b = abrir_banco(tmp_path / "wc.db", segredo="segredo-de-teste", relogio=relogio, usuario_id=1)
     yield b
     b.fechar()
 
@@ -185,7 +185,7 @@ def test_agendador_no_laco_enfileira_uma_vez_e_coleta(banco, relogio):
 
 def test_main_liga_coleta_e_gera_briefing_apos_coleta(tmp_path, relogio, monkeypatch):
     caminho = tmp_path / "main.db"
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         b.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
     monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
     monkeypatch.setenv("ASSISTENTE_SEGREDO", "segredo-de-teste")
@@ -211,7 +211,7 @@ def test_main_liga_coleta_e_gera_briefing_apos_coleta(tmp_path, relogio, monkeyp
     assert falsas.chamadas == 7  # 4 BCB (com PTAX) + 3 ativos do seed
     assert redator.chamadas == 1
     assert len(configs) == 1
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         (tarefa,) = b.fila.listar_tarefas()
         assert tarefa.status is StatusTarefa.CONCLUIDA
         briefing = b.mercado.ultimo_briefing()
@@ -232,7 +232,7 @@ def test_main_uma_vez_nao_liga_o_agendador(tmp_path, relogio, monkeypatch):
         relogio=relogio,
     )
     assert falsas.chamadas == 0
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         assert b.fila.listar_tarefas() == []
 
 
@@ -257,7 +257,7 @@ def test_main_continuo_liga_o_agendador_e_o_briefing(tmp_path, relogio, monkeypa
     )
 
     assert falsas.chamadas == 7  # coleta do inicio (nunca houve sucesso)
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         briefing = b.mercado.ultimo_briefing()
     assert briefing is not None and briefing.origem is OrigemBriefing.DETERMINISTICO
 

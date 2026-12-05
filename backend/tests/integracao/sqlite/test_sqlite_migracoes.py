@@ -63,14 +63,14 @@ def test_migracoes_idempotentes(tmp_path):
 
 def test_abrir_duas_vezes_nao_reaplica(tmp_path):
     caminho = tmp_path / "t.db"
-    abrir_banco(caminho).fechar()
-    with abrir_banco(caminho) as banco:
+    abrir_banco(caminho, usuario_id=1).fechar()
+    with abrir_banco(caminho, usuario_id=1) as banco:
         versoes = [r[0] for r in banco.conexao.execute("SELECT versao FROM schema_versao")]
         assert versoes == [v for v, _ in migracoes_disponiveis()]
 
 
 def test_wal_foreign_keys_e_busy_timeout(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         conn = banco.conexao
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
@@ -83,7 +83,7 @@ def test_wal_foreign_keys_e_busy_timeout(tmp_path):
 
 
 def test_schema_conforme_spec(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         conn = banco.conexao
         tabelas = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert TABELAS <= tabelas
@@ -159,7 +159,7 @@ def test_migracao_com_erro_e_desfeita(tmp_path, monkeypatch):
 
 def test_banco_mais_novo_que_codigo_e_recusado(tmp_path):
     caminho = tmp_path / "t.db"
-    abrir_banco(caminho).fechar()
+    abrir_banco(caminho, usuario_id=1).fechar()
     conn = conectar(caminho)
     conn.execute("INSERT INTO schema_versao (versao, aplicada_em) VALUES (9999, 'x')")
     with pytest.raises(RuntimeError):
@@ -178,7 +178,7 @@ def test_divisao_de_comandos_respeita_gatilhos():
 
 
 def test_transacao_atomica_desfaz_tudo(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         antes = len(banco.categorias.listar())
         with pytest.raises(RuntimeError), banco.transacao():
             banco.categorias.criar("Pets", "saida")
@@ -190,7 +190,7 @@ def test_transacao_atomica_desfaz_tudo(tmp_path):
 
 
 def test_savepoint_interno_desfaz_so_o_bloco(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         antes = len(banco.categorias.listar())
         with banco.transacao():
             banco.categorias.criar("Pets", "saida")
@@ -307,7 +307,7 @@ def test_migra_banco_da_fase_1_para_0004(tmp_path, monkeypatch):
 
 
 def test_orcamentos_restricoes_e_cascade(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         conn = banco.conexao
         mercado = banco.categorias.obter_por_nome("Mercado").id
         with pytest.raises(sqlite3.IntegrityError):
@@ -390,7 +390,7 @@ def test_0006_documenta_rollback_e_so_atualiza():
 
 
 def test_banco_novo_ja_tem_o_dolar_acentuado(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         nomes = {a.codigo: a.nome for a in banco.mercado.listar_ativos()}
     assert nomes["USDBRL=X"] == "Dólar"
 
@@ -414,7 +414,7 @@ def test_0005_documenta_rollback():
 
 
 def test_0005_restricoes(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         conn = banco.conexao
         for ruim in ("^bvsp", "PETR4 ", "A" * 16, "PE/TR"):
             with pytest.raises(sqlite3.IntegrityError):
@@ -448,7 +448,7 @@ def test_0005_restricoes(tmp_path):
 
 
 def test_0005_indice_parcial_uma_coleta_ativa(tmp_path):
-    with abrir_banco(tmp_path / "t.db") as banco:
+    with abrir_banco(tmp_path / "t.db", usuario_id=1) as banco:
         conn = banco.conexao
         sql = (
             "INSERT INTO tarefas (tipo, status, proxima_tentativa_em, criada_em, atualizada_em)"

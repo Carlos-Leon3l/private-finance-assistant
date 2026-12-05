@@ -12,14 +12,14 @@ from fastapi import APIRouter, File, Form, Response, UploadFile
 from assistente.adaptadores.api.dtos import ImportacaoDto, ResumoImportacaoDto
 from assistente.adaptadores.api.erros import ErroApi, Problema
 from assistente.adaptadores.api.log import LIMITE_UPLOAD
-from assistente.adaptadores.api.rotas import PREFIXO, ConfigDep, RepoDep
+from assistente.adaptadores.api.rotas import EXIGE_SESSAO, PREFIXO, ConfigDep, RepoDep
 from assistente.adaptadores.leitores import carregar_perfil, leitores_extrato
 from assistente.aplicacao.importar_extrato import importar_extrato
 from assistente.aplicacao.resumo import desfazer_importacao
 
 __all__ = ["router"]
 
-router = APIRouter(prefix=PREFIXO, tags=["importacoes"])
+router = APIRouter(prefix=PREFIXO, tags=["importacoes"], dependencies=EXIGE_SESSAO)
 
 _EXTENSOES = ("ofx", "csv")
 _BLOCO = 64 * 1024
