@@ -8,12 +8,13 @@ from fastapi import APIRouter, Query
 
 from assistente.adaptadores.api.dtos import PerfisDto, ReprocessarDto, SaudeDto, TarefaDto
 from assistente.adaptadores.api.rotas import (
+    EXIGE_SESSAO,
     PREFIXO,
-    USUARIO_PROVISORIO,
     ConfigDep,
     ContextoDep,
     IaDep,
     RepoDep,
+    UsuarioAtualDep,
 )
 from assistente.adaptadores.leitores import listar_perfis
 from assistente.aplicacao.classificar import reprocessar
@@ -23,7 +24,7 @@ __all__ = ["router"]
 
 _log = logging.getLogger("assistente.api")
 
-router = APIRouter(prefix=PREFIXO)
+router = APIRouter(prefix=PREFIXO, dependencies=EXIGE_SESSAO)
 
 PADRAO_TIPO_TAREFA = r"^[a-z0-9_]{1,40}$"
 
@@ -61,10 +62,10 @@ def listar_tarefas(
 
 
 @router.get("/saude", response_model=SaudeDto, tags=["saude"], summary="Saude do banco e da IA")
-def saude(contexto: ContextoDep, ia: IaDep) -> SaudeDto:
+def saude(contexto: ContextoDep, ia: IaDep, usuario: UsuarioAtualDep) -> SaudeDto:
     # Sem RepoDep: banco indisponivel vira "erro" no corpo, nao 500.
     try:
-        repo = contexto.abrir(USUARIO_PROVISORIO)  # TODO(#38): usuario da sessao
+        repo = contexto.abrir(usuario.id)
         try:
             pendentes = repo.fila.contar_tarefas(StatusTarefa.PENDENTE)
         finally:

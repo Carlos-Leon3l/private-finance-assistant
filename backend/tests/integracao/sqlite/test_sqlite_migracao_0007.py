@@ -135,7 +135,7 @@ def test_copia_antes_0007_e_unica(fase2):
     instante = copia.stat().st_mtime_ns
     assert cx.aplicar_migracoes(conn) == []
     conn.close()
-    abrir_banco(caminho, segredo="segredo-de-teste").fechar()  # reabrir: ja migrado
+    abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1).fechar()  # reabrir: ja migrado
     assert copia.stat().st_mtime_ns == instante
     assert sorted(p.name for p in caminho.parent.glob("*.bak")) == [copia.name]
 
@@ -184,7 +184,7 @@ def test_falha_no_meio_da_0007_desfaz_tudo(fase2, monkeypatch):
 
 
 def test_banco_novo_tem_um_admin_pendente_dono_das_categorias_padrao(tmp_path):
-    with abrir_banco(tmp_path / "novo.db", segredo="segredo-de-teste") as banco:
+    with abrir_banco(tmp_path / "novo.db", segredo="segredo-de-teste", usuario_id=1) as banco:
         conn = banco.conexao
         usuarios = conn.execute("SELECT id, papel, estado FROM usuarios").fetchall()
         assert [tuple(r) for r in usuarios] == [(1, "admin", "pendente")]
@@ -200,7 +200,7 @@ def test_banco_novo_tem_um_admin_pendente_dono_das_categorias_padrao(tmp_path):
 
 @pytest.fixture
 def conn(tmp_path):
-    with abrir_banco(tmp_path / "u.db", segredo="segredo-de-teste") as banco:
+    with abrir_banco(tmp_path / "u.db", segredo="segredo-de-teste", usuario_id=1) as banco:
         _usuario(banco.conexao, 2, "bia")
         banco.com_usuario(2).categorias.semear_padrao()
         yield banco.conexao

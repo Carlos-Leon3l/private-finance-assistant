@@ -29,7 +29,7 @@ CHAVES_RAIZ = {
 
 def _semear(config, lancamentos):
     """lancamentos: (data, descricao, valor, nome_categoria|None); insere direto no banco."""
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         with banco.transacao():
             conta = banco.contas.obter_ou_criar_conta("", None, "Falsa")

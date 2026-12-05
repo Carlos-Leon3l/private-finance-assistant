@@ -133,8 +133,8 @@ class RepositorioSessoes(Protocol):
 
     def remover(self, token_hash: str) -> bool: ...
 
-    def remover_do_usuario(self, usuario_id: int) -> int:
-        """Encerra todas as sessoes do usuario; devolve quantas."""
+    def remover_do_usuario(self, usuario_id: int, exceto: str | None = None) -> int:
+        """Encerra as sessoes do usuario (menos a de hash `exceto`, se dado); devolve quantas."""
         ...
 
     def remover_sem_uso_desde(self, limite: datetime) -> int:

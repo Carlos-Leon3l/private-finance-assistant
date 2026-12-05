@@ -36,7 +36,7 @@ def relogio():
 
 @pytest.fixture
 def banco(tmp_path, relogio):
-    b = abrir_banco(tmp_path / "b.db", segredo="segredo-de-teste", relogio=relogio)
+    b = abrir_banco(tmp_path / "b.db", segredo="segredo-de-teste", relogio=relogio, usuario_id=1)
     yield b
     b.fechar()
 

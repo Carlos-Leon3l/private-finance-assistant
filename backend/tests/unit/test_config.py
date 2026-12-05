@@ -134,3 +134,42 @@ def test_erro_de_config_generico_tem_codigo():
     with pytest.raises(ErroConfig) as exc:
         carregar_config({"ASSISTENTE_PORTA": "0"})
     assert exc.value.codigo == "config_invalida"
+
+
+# ----------------------------------------------------- ASSISTENTE_HOSTS_EXTRAS (RF-11)
+
+
+def test_hosts_extras_padrao_vazio():
+    assert carregar_config({}).hosts_extras == ()
+
+
+def test_hosts_extras_tailscale_aceito_e_normalizado():
+    c = carregar_config(
+        {"ASSISTENTE_HOSTS_EXTRAS": " Maquina.Tail1234.ts.net , outra.tail1234.ts.net,,"}
+    )
+    assert c.hosts_extras == ("maquina.tail1234.ts.net", "outra.tail1234.ts.net")
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        "*.ts.net",
+        "1.2.3.4",
+        "https://x",
+        "maquina.ts.net:443",
+        "::1",
+        "[::1]",
+        "maquina.ts.net/caminho",
+        "-maquina.ts.net",
+        "maquina..ts.net",
+        "maquina.ts.net.",
+        "10.0.0.300",
+        "a" * 64 + ".ts.net",
+        "bom.ts.net, *",
+    ],
+)
+def test_hosts_extras_invalidos_abortam(valor):
+    with pytest.raises(ErroConfig) as erro:
+        carregar_config({"ASSISTENTE_HOSTS_EXTRAS": valor})
+    assert erro.value.codigo == "hosts_extras_invalido"
+    assert "ASSISTENTE_HOSTS_EXTRAS" in str(erro.value)

@@ -53,7 +53,7 @@ def _criar_usuario(banco: BancoSqlite, login: str) -> BancoSqlite:
 @pytest.fixture
 def a_e_b(tmp_path):
     """A = usuario 1 (dono atual) com extratos e personalizacoes; B = usuario novo."""
-    with abrir_banco(tmp_path / "e.db", segredo=SEGREDO) as a:
+    with abrir_banco(tmp_path / "e.db", segredo=SEGREDO, usuario_id=1) as a:
         b = _criar_usuario(a, "bia")
         _importar_ofx(a)
         _importar_csv(a)
@@ -213,11 +213,11 @@ def test_excluir_importacao_nao_apaga_tarefa_de_mercado(a_e_b):
 
 def test_totais_de_b_iguais_aos_de_um_banco_so_com_b(tmp_path):
     """B no banco compartilhado (com A cheio de dados) == B sozinho num banco proprio."""
-    with abrir_banco(tmp_path / "so_b.db", segredo=SEGREDO) as so_b:
+    with abrir_banco(tmp_path / "so_b.db", segredo=SEGREDO, usuario_id=1) as so_b:
         _importar_ofx(so_b)
         esperado = _fotografia(so_b)
 
-    with abrir_banco(tmp_path / "junto.db", segredo=SEGREDO) as b:
+    with abrir_banco(tmp_path / "junto.db", segredo=SEGREDO, usuario_id=1) as b:
         _importar_ofx(b)  # B e o usuario 1 aqui: mesmos ids que no banco sozinho
         a = _criar_usuario(b, "ana")
         _importar_ofx(a)
@@ -261,7 +261,7 @@ def test_inserir_transacao_com_conta_de_outro_usuario_falha(a_e_b):
 
 
 def test_usuario_id_invalido_e_recusado(tmp_path):
-    with abrir_banco(tmp_path / "v.db", segredo=SEGREDO) as banco:
+    with abrir_banco(tmp_path / "v.db", segredo=SEGREDO, usuario_id=1) as banco:
         for invalido in (0, -1, True, "1", None):
             with pytest.raises(ValueError):
                 banco.com_usuario(invalido)

@@ -4,12 +4,12 @@ from fastapi import APIRouter, Response
 
 from assistente.adaptadores.api.dtos import OrcamentoDto, OrcamentoEntrada
 from assistente.adaptadores.api.erros import Problema
-from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
+from assistente.adaptadores.api.rotas import EXIGE_SESSAO, PREFIXO, RepoDep
 from assistente.aplicacao import orcamentos as casos
 
 __all__ = ["router"]
 
-router = APIRouter(prefix=PREFIXO)
+router = APIRouter(prefix=PREFIXO, dependencies=EXIGE_SESSAO)
 
 _P = {"model": Problema}
 

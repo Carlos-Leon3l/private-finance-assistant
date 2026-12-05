@@ -12,7 +12,7 @@ TRANSACOES = ESPERADO["arquivos"]["extrato_exemplo.ofx"]["transacoes"]
 
 def _classificar_tudo(config, ia) -> int:
     """Faz o papel do worker: processa tarefas ate a fila esvaziar."""
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         n = 0
         while processar_proxima_tarefa(banco, banco.fila, ia):

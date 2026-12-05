@@ -1257,10 +1257,10 @@ def abrir_banco(
     segredo: str | None = None,
     relogio: Relogio = agora_utc,
     semear: bool = True,
-    usuario_id: int = USUARIO_INICIAL,
+    usuario_id: int,
 ) -> BancoSqlite:
     """Conecta, aplica migracoes pendentes, carrega o segredo e (por padrao) semeia as
-    categorias do usuario do escopo (`usuario_id`, padrao o usuario 1 criado pela 0007)."""
+    categorias do usuario do escopo. `usuario_id` e obrigatorio: nao ha escopo implicito."""
     conn = conectar(caminho)
     try:
         aplicar_migracoes(conn, relogio)
@@ -1277,4 +1277,8 @@ def abrir_banco(
 
 
 def abrir_banco_da_config(config: Config, relogio: Relogio = agora_utc) -> BancoSqlite:
-    return abrir_banco(config.db_path, segredo=config.segredo, relogio=relogio)
+    """Abre o banco da config com o escopo do dono inicial (usuario 1 da 0007): usado na
+    subida da API e do worker para migrar e semear. Requisicoes usam o usuario da sessao."""
+    return abrir_banco(
+        config.db_path, segredo=config.segredo, relogio=relogio, usuario_id=USUARIO_INICIAL
+    )

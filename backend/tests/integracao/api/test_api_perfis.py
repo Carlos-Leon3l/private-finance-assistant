@@ -3,8 +3,8 @@
 import os
 
 import pytest
-from apoio_api import BASE, EXEMPLOS, V1
-from fastapi.testclient import TestClient
+from apoio_acesso import cliente_autenticado, senhas_rapidas
+from apoio_api import EXEMPLOS, V1
 
 from assistente.adaptadores.api import criar_app
 from assistente.adaptadores.ia import ClassificadorFalso
@@ -22,7 +22,7 @@ def _cliente(tmp_path, pasta_perfis):
             "ASSISTENTE_PERFIS_DIR": str(pasta_perfis),
         }
     )
-    return TestClient(criar_app(config, ia=ClassificadorFalso()), base_url=BASE)
+    return cliente_autenticado(criar_app(config, ia=ClassificadorFalso(), senhas=senhas_rapidas()))
 
 
 def test_exemplos(cliente):

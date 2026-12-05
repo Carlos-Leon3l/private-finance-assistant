@@ -334,6 +334,21 @@
         "title": "AtualizarCategoriaEntrada",
         "type": "object"
       },
+      "AtualizarEuEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "nome": {
+            "maxLength": 256,
+            "title": "Nome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome"
+        ],
+        "title": "AtualizarEuEntrada",
+        "type": "object"
+      },
       "AtualizarFonteEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -675,6 +690,20 @@
         ],
         "title": "Estado",
         "type": "string"
+      },
+      "EstadoAcessoDto": {
+        "properties": {
+          "configurado": {
+            "description": "False enquanto o primeiro admin nao foi criado",
+            "title": "Configurado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configurado"
+        ],
+        "title": "EstadoAcessoDto",
+        "type": "object"
       },
       "FonteNoticiaDto": {
         "properties": {
@@ -1070,6 +1099,27 @@
           "type"
         ],
         "title": "ItemValidacao",
+        "type": "object"
+      },
+      "LoginEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "maxLength": 256,
+            "title": "Login",
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 1024,
+            "title": "Senha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "senha"
+        ],
+        "title": "LoginEntrada",
         "type": "object"
       },
       "MercadoDto": {
@@ -1499,6 +1549,33 @@
           "valor_e4"
         ],
         "title": "PontoDto",
+        "type": "object"
+      },
+      "PrimeiroAdminEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "maxLength": 256,
+            "title": "Login",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 256,
+            "title": "Nome",
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 1024,
+            "title": "Senha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "nome",
+          "senha"
+        ],
+        "title": "PrimeiroAdminEntrada",
         "type": "object"
       },
       "Problema": {
@@ -2262,6 +2339,66 @@
         "title": "TransacaoDto",
         "type": "object"
       },
+      "TrocarSenhaEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "nova_senha": {
+            "maxLength": 1024,
+            "title": "Nova Senha",
+            "type": "string"
+          },
+          "senha_atual": {
+            "maxLength": 1024,
+            "title": "Senha Atual",
+            "type": "string"
+          }
+        },
+        "required": [
+          "senha_atual",
+          "nova_senha"
+        ],
+        "title": "TrocarSenhaEntrada",
+        "type": "object"
+      },
+      "UsuarioAtualDto": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "login": {
+            "title": "Login",
+            "type": "string"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "papel": {
+            "enum": [
+              "admin",
+              "membro"
+            ],
+            "title": "Papel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "login",
+          "nome",
+          "papel"
+        ],
+        "title": "UsuarioAtualDto",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2311,6 +2448,81 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/acesso/estado": {
+      "get": {
+        "operationId": "estado_api_v1_acesso_estado_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoAcessoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Se a instalacao ja tem admin (publico)",
+        "tags": [
+          "acesso"
+        ]
+      }
+    },
+    "/api/v1/acesso/primeiro-admin": {
+      "post": {
+        "operationId": "primeiro_admin_api_v1_acesso_primeiro_admin_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrimeiroAdminEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Configura o primeiro admin (so pelo proprio PC) e ja abre a sessao",
+        "tags": [
+          "acesso"
+        ]
+      }
+    },
     "/api/v1/analise": {
       "get": {
         "operationId": "analise_api_v1_analise_get",
@@ -2702,6 +2914,174 @@
         "summary": "Lista as contas",
         "tags": [
           "contas"
+        ]
+      }
+    },
+    "/api/v1/eu": {
+      "get": {
+        "operationId": "eu_api_v1_eu_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioAtualDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Usuario atual",
+        "tags": [
+          "acesso"
+        ]
+      },
+      "patch": {
+        "operationId": "atualizar_eu_api_v1_eu_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtualizarEuEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioAtualDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Altera o proprio nome",
+        "tags": [
+          "acesso"
+        ]
+      }
+    },
+    "/api/v1/eu/sair-de-todos": {
+      "post": {
+        "operationId": "sair_de_todas_api_v1_eu_sair_de_todos_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Encerra todas as sessoes do usuario, inclusive a atual",
+        "tags": [
+          "acesso"
+        ]
+      }
+    },
+    "/api/v1/eu/senha": {
+      "post": {
+        "operationId": "trocar_minha_senha_api_v1_eu_senha_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrocarSenhaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Troca a propria senha (encerra as outras sessoes)",
+        "tags": [
+          "acesso"
         ]
       }
     },
@@ -3754,6 +4134,82 @@
         "summary": "Saude do banco e da IA",
         "tags": [
           "saude"
+        ]
+      }
+    },
+    "/api/v1/sessao": {
+      "delete": {
+        "operationId": "encerrar_sessao_api_v1_sessao_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Sai (encerra a sessao atual)",
+        "tags": [
+          "acesso"
+        ]
+      },
+      "post": {
+        "operationId": "abrir_sessao_api_v1_sessao_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Entra (login e senha) e abre a sessao em cookie HttpOnly",
+        "tags": [
+          "acesso"
         ]
       }
     },

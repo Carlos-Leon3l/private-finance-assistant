@@ -13,7 +13,7 @@ from assistente.portas.repositorio import (
 
 @pytest.fixture
 def banco(tmp_path):
-    b = abrir_banco(tmp_path / "t.db", segredo="segredo-de-teste")
+    b = abrir_banco(tmp_path / "t.db", segredo="segredo-de-teste", usuario_id=1)
     yield b
     b.fechar()
 

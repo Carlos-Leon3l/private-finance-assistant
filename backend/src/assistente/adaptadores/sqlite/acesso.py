@@ -235,9 +235,11 @@ class SessoesSqlite:
         cursor = self._s.conn.execute("DELETE FROM sessoes WHERE token_hash = ?", (token_hash,))
         return cursor.rowcount == 1
 
-    def remover_do_usuario(self, usuario_id: int) -> int:
+    def remover_do_usuario(self, usuario_id: int, exceto: str | None = None) -> int:
         return self._s.conn.execute(
-            "DELETE FROM sessoes WHERE usuario_id = ?", (usuario_id,)
+            "DELETE FROM sessoes"
+            " WHERE usuario_id = :u AND (:exceto IS NULL OR token_hash <> :exceto)",
+            {"u": usuario_id, "exceto": exceto},
         ).rowcount
 
     def remover_sem_uso_desde(self, limite: datetime) -> int:

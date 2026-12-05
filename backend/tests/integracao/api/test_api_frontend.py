@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 from apoio_api import BASE, EXEMPLOS, V1, assert_problema
 from fastapi.testclient import TestClient
 
@@ -45,8 +46,8 @@ def dist(tmp_path):
 
 @pytest.fixture
 def site(tmp_path, dist):
-    app = criar_app(_config(tmp_path, dist), ia=ClassificadorFalso())
-    with TestClient(app, base_url=BASE) as c:
+    app = criar_app(_config(tmp_path, dist), ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         yield c
 
 
@@ -59,8 +60,8 @@ def test_sem_site_comportamento_igual(tmp_path, com_pasta_sem_index):
     if com_pasta_sem_index:
         pasta = tmp_path / "vazia"
         pasta.mkdir()
-    app = criar_app(_config(tmp_path, pasta), ia=ClassificadorFalso())
-    with TestClient(app, base_url=BASE) as c:
+    app = criar_app(_config(tmp_path, pasta), ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         assert_problema(c.get("/"), 404)
         assert_problema(c.get("/transacoes"), 404)
         assert c.get(f"{V1}/saude").status_code == 200

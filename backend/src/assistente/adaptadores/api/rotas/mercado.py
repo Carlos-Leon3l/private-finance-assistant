@@ -25,7 +25,7 @@ from assistente.adaptadores.api.dtos import (
     TarefaEnfileiradaDto,
 )
 from assistente.adaptadores.api.erros import ErroApi, Problema
-from assistente.adaptadores.api.rotas import PREFIXO, RepoDep
+from assistente.adaptadores.api.rotas import EXIGE_SESSAO, PREFIXO, RepoDep
 from assistente.aplicacao.mercado import (
     LimiteCodigos,
     Periodo,
@@ -38,7 +38,7 @@ from assistente.portas.fila import TIPO_COLETAR_MERCADO
 
 __all__ = ["obter_hoje", "router"]
 
-router = APIRouter(prefix=PREFIXO)
+router = APIRouter(prefix=PREFIXO, dependencies=EXIGE_SESSAO)
 
 LIMITE_NOTICIAS = 100
 TAMANHO_MAXIMO_TICKER = 15

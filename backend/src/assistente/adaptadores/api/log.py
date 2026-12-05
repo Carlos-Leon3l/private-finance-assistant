@@ -9,7 +9,11 @@ Tambem:
   com 413 pelo `Content-Length` ou, sem ele, assim que o limite e ultrapassado - sem
   continuar lendo o corpo;
 - aceita so `Host` local/configurado (protecao contra DNS rebinding) e, em metodos que
-  alteram estado, recusa `Origin` de outro host (CSRF de paginas da web);
+  alteram estado, recusa `Origin` de outro host (CSRF de paginas da web) e, quando a
+  requisicao traz o cookie de sessao, tambem a falta de `Origin` (403 `origem_ausente`);
+  sem cookie (rotas publicas, curl) a falta de `Origin` continua aceita;
+- anexa o `Set-Cookie` agendado pela dependencia de sessao em `scope["state"]`
+  (reemissao com `Max-Age` renovado ou remocao de cookie invalido);
 - transforma excecoes nao tratadas em 500 generico (o texto da excecao nunca sai nem e
   registrado: so a classe);
 - adiciona `X-Content-Type-Options: nosniff` e `Cache-Control: no-store` (este so
@@ -42,6 +46,7 @@ LIMITE_CORPO_PADRAO = 256 * 1024  # corpos JSON sao pequenos
 ROTA_UPLOAD = "/api/v1/importacoes"
 _METODOS_SEGUROS = frozenset({"GET", "HEAD", "OPTIONS"})
 _SEM_ROTA = "<sem_rota>"
+ESTADO_COOKIE = "assistente_set_cookie"  # mesma chave de `rotas.ESTADO_COOKIE`
 _ROTAS_FIXAS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 
 
@@ -81,8 +86,10 @@ class MiddlewareBorda:
         *,
         limite_upload: int = LIMITE_UPLOAD,
         limite_corpo: int = LIMITE_CORPO_PADRAO,
+        cookie_sessao: str | None = None,
     ) -> None:
         self.app = app
+        self._cookie_sessao = cookie_sessao
         hosts = {h.strip().lower() for h in hosts_permitidos if h.strip()}
         self._qualquer_host = "*" in hosts
         self._hosts = hosts - {"*"}
@@ -95,12 +102,31 @@ class MiddlewareBorda:
         host = _cabecalho(scope, b"host")
         return host is not None and _host_sem_porta(host) in self._hosts
 
+    def _tem_cookie_sessao(self, scope: Scope) -> bool:
+        if self._cookie_sessao is None:
+            return False
+        for chave, valor in scope.get("headers", ()):
+            if chave.lower() != b"cookie":
+                continue
+            for parte in valor.decode("latin-1").split(";"):
+                if parte.split("=", 1)[0].strip() == self._cookie_sessao:
+                    return True
+        return False
+
+    def _origem_ausente(self, scope: Scope) -> bool:
+        """Metodo que altera estado, com cookie de sessao e sem `Origin` (RNF-01)."""
+        return (
+            scope["method"] not in _METODOS_SEGUROS
+            and _cabecalho(scope, b"origin") is None
+            and self._tem_cookie_sessao(scope)
+        )
+
     def _origem_ok(self, scope: Scope) -> bool:
         if scope["method"] in _METODOS_SEGUROS:
             return True
         origem = _cabecalho(scope, b"origin")
         if origem is None:
-            return True  # clientes que nao sao navegador (curl, scripts) nao enviam Origin
+            return True  # sem cookie: clientes que nao sao navegador (curl) nao enviam Origin
         host = (urlsplit(origem).hostname or "").lower()
         if self._qualquer_host:
             meu_host = _cabecalho(scope, b"host")
@@ -119,6 +145,7 @@ class MiddlewareBorda:
 
         inicio = time.perf_counter()
         estado: dict[str, Any] = {"status": 500, "iniciada": False}
+        estado_req = scope.setdefault("state", {})  # compartilhado com `request.state`
 
         async def enviar(mensagem: Message) -> None:
             if mensagem["type"] == "http.response.start":
@@ -128,6 +155,11 @@ class MiddlewareBorda:
                 estado["iniciada"] = True
                 cabecalhos = list(mensagem.get("headers", []))
                 cabecalhos.append((b"x-content-type-options", b"nosniff"))
+                agendado = estado_req.get(ESTADO_COOKIE) if isinstance(estado_req, dict) else None
+                if isinstance(agendado, str) and not any(
+                    chave.lower() == b"set-cookie" for chave, _ in cabecalhos
+                ):
+                    cabecalhos.append((b"set-cookie", agendado.encode("latin-1")))
                 if not any(chave.lower() == b"cache-control" for chave, _ in cabecalhos):
                     cabecalhos.append((b"cache-control", b"no-store"))
                 mensagem = {**mensagem, "headers": cabecalhos}
@@ -145,6 +177,9 @@ class MiddlewareBorda:
                 return
             if not self._origem_ok(scope):
                 await responder(403, "origem_invalida", "origem nao permitida")
+                return
+            if self._origem_ausente(scope):
+                await responder(403, "origem_ausente", "requisicao com sessao sem cabecalho origin")
                 return
 
             limite = self._limite(scope)

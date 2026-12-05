@@ -41,7 +41,7 @@ def _nova(imp, conta, i, dia, valor):
 
 @pytest.fixture
 def banco(tmp_path):
-    with abrir_banco(tmp_path / "rd.db", segredo="segredo-de-teste") as b:
+    with abrir_banco(tmp_path / "rd.db", segredo="segredo-de-teste", usuario_id=1) as b:
         yield b
 
 
@@ -157,11 +157,11 @@ def test_reconstruir_resumo_diario_repara_e_e_idempotente(banco):
 
 def test_startup_reconstroi_resumo_inconsistente_com_aviso_generico(tmp_path, caplog):
     caminho = tmp_path / "s.db"
-    with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+    with abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1) as banco:
         _semear_simples(banco)
         banco.conexao.execute("UPDATE resumo_diario SET quantidade = quantidade + 5")
     with caplog.at_level("WARNING"):
-        with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+        with abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1) as banco:
             _confere(banco.conexao)
             assert banco.transacoes.resumo_diario_consistente()
     avisos = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
@@ -171,8 +171,8 @@ def test_startup_reconstroi_resumo_inconsistente_com_aviso_generico(tmp_path, ca
 
 def test_startup_consistente_nao_loga(tmp_path, caplog):
     caminho = tmp_path / "s.db"
-    with abrir_banco(caminho, segredo="segredo-de-teste") as banco:
+    with abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1) as banco:
         _semear_simples(banco)
     with caplog.at_level("WARNING"):
-        abrir_banco(caminho, segredo="segredo-de-teste").fechar()
+        abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1).fechar()
     assert not caplog.records

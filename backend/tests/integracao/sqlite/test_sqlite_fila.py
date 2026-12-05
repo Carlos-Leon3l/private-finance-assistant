@@ -48,7 +48,7 @@ def caminho(tmp_path):
 
 @pytest.fixture
 def banco(caminho, relogio):
-    b = abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio)
+    b = abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1)
     yield b
     b.fechar()
 
@@ -323,7 +323,9 @@ def test_duas_threads_nunca_reivindicam_a_mesma_tarefa(caminho, banco):
 
     def trabalhar(indice: int) -> None:
         try:
-            with abrir_banco(caminho, segredo="segredo-de-teste", semear=False) as proprio:
+            with abrir_banco(
+                caminho, segredo="segredo-de-teste", semear=False, usuario_id=1
+            ) as proprio:
                 barreira.wait()
                 while (tarefa := proprio.fila.reivindicar()) is not None:
                     obtidas[indice].append(tarefa.id)
@@ -347,7 +349,7 @@ import os, sys, time
 from pathlib import Path
 from assistente.adaptadores.sqlite import abrir_banco
 caminho, sinal = sys.argv[1], Path(sys.argv[2])
-banco = abrir_banco(caminho, segredo="segredo-de-teste", semear=False)
+banco = abrir_banco(caminho, segredo="segredo-de-teste", semear=False, usuario_id=1)
 (sinal.parent / f"pronto-{os.getpid()}").write_text("ok")
 while not sinal.exists():
     time.sleep(0.01)
@@ -441,12 +443,12 @@ def test_enfileirar_tarefa_nao_mexe_em_classificar(banco):
 
 
 def test_enfileirar_tarefa_concorrente_cria_uma_so(caminho, relogio):
-    abrir_banco(caminho, segredo="segredo-de-teste").fechar()
+    abrir_banco(caminho, segredo="segredo-de-teste", usuario_id=1).fechar()
     barreira = threading.Barrier(6)
     resultados: list[int] = []
 
     def pedir() -> None:
-        with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
             barreira.wait()
             resultados.append(b.fila.enfileirar_tarefa("coletar_mercado"))
 

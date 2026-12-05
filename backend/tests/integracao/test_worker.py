@@ -41,7 +41,7 @@ def caminho(tmp_path):
 
 @pytest.fixture
 def banco(caminho, relogio):
-    b = abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio)
+    b = abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1)
     yield b
     b.fechar()
 
@@ -149,7 +149,7 @@ def test_erro_inesperado_no_laco_nao_derruba_o_worker(banco, caplog, monkeypatch
 
 
 def test_main_uma_vez_com_config_do_ambiente(caminho, relogio, monkeypatch, caplog):
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         ids = _transacoes(b, 12)
         b.fila.enfileirar(ids)
     monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
@@ -166,7 +166,7 @@ def test_main_uma_vez_com_config_do_ambiente(caminho, relogio, monkeypatch, capl
     assert (signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)) == anterior
     assert len(recebidos) == 1
 
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         assert b.fila.contar_tarefas(StatusTarefa.CONCLUIDA) == 2
         estados = [r.estado for r in b.transacoes.por_ids(ids)]
     assert estados.count(Estado.CLASSIFICADA) == 7  # 5 do 1o lote + 2 do 2o
@@ -181,7 +181,7 @@ def test_intervalo_invalido(monkeypatch):
 
 
 def test_main_ctrl_c_pede_parada_cooperativa(caminho, relogio, monkeypatch):
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         ids = _transacoes(b, 3)
         b.fila.enfileirar_lote(ids)
     monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
@@ -201,7 +201,7 @@ def test_main_ctrl_c_pede_parada_cooperativa(caminho, relogio, monkeypatch):
         == 0
     )
     assert dormidas == []  # saiu sem esperar a proxima iteracao
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         assert {r.estado for r in b.transacoes.por_ids(ids)} == {Estado.CLASSIFICADA}
 
 
@@ -326,7 +326,7 @@ def test_tarefa_criada_antes_da_0007_e_processada_como_do_usuario_1(tmp_path, re
     caminho = tmp_path / "fase2.db"
     resumo = criar_banco_fase2(caminho)
     relogio.agora = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
-    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio, usuario_id=1) as b:
         tarefa = b.fila.obter_tarefa(resumo["tarefa_classificar"])
         assert (tarefa.usuario_id, tarefa.status) == (1, StatusTarefa.PENDENTE)
         ia = IaGravadora()

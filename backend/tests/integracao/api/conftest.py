@@ -1,6 +1,11 @@
-"""Fixtures da API: banco SQLite temporario + IA falsa. Somente dados falsos de `exemplos/`."""
+"""Fixtures da API: banco SQLite temporario + IA falsa. Somente dados falsos de `exemplos/`.
+
+`cliente` ja vem autenticado como o primeiro admin (dono inicial, usuario 1): as suites
+existentes continuam valendo sob "negar por padrao". `cliente_anonimo` nao tem sessao.
+"""
 
 import pytest
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 from apoio_api import BASE, EXEMPLOS
 from fastapi.testclient import TestClient
 
@@ -27,10 +32,16 @@ def ia():
 
 @pytest.fixture
 def app(config, ia):
-    return criar_app(config, ia=ia)
+    return criar_app(config, ia=ia, senhas=senhas_rapidas())
 
 
 @pytest.fixture
 def cliente(app):
+    with cliente_autenticado(app) as c:
+        yield c
+
+
+@pytest.fixture
+def cliente_anonimo(app):
     with TestClient(app, base_url=BASE) as c:
         yield c

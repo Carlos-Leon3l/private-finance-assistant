@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 
 from assistente.adaptadores.api import criar_app
 from assistente.adaptadores.api.rotas.mercado import obter_hoje
@@ -42,11 +42,11 @@ def test_get_mercado_p95_abaixo_de_50ms(tmp_path):
             "ASSISTENTE_PERFIS_DIR": str(EXEMPLOS / "perfis_csv"),
         }
     )
-    app = criar_app(config, ia=ClassificadorFalso())
+    app = criar_app(config, ia=ClassificadorFalso(), senhas=senhas_rapidas())
     app.dependency_overrides[obter_hoje] = lambda: HOJE
     datas = _uteis(5)
-    with TestClient(app, base_url="http://127.0.0.1") as c:
-        banco = abrir_banco(config.db_path, segredo=config.segredo)
+    with cliente_autenticado(app) as c:
+        banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
         try:
             existentes = len(banco.mercado.listar_ativos())
             for i in range(LIMITE_ATIVOS - existentes):

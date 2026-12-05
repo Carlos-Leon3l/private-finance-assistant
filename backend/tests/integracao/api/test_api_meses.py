@@ -10,7 +10,7 @@ CAMPOS_TOTAIS = ("entradas", "saidas", "saldo_mes", "no_vermelho")
 
 
 def _classificar_tudo(config, ia) -> None:
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         while processar_proxima_tarefa(banco, banco.fila, ia):
             pass

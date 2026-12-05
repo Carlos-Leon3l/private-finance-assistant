@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 
 from assistente.adaptadores.api import criar_app
 from assistente.adaptadores.ia import ClassificadorFalso
@@ -74,7 +74,7 @@ def config(tmp_path):
 
 
 def _processar(config, ia, vezes: int) -> None:
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         for _ in range(vezes):
             processar_proxima_tarefa(banco, banco.fila, ia)
@@ -92,8 +92,8 @@ def test_nada_financeiro_em_logs_e_erros(config, caplog):
             respostas_erro.append(r)
         return r
 
-    app = criar_app(config, ia=ClassificadorFalso("offline"))
-    with TestClient(app, base_url="http://127.0.0.1") as c:
+    app = criar_app(config, ia=ClassificadorFalso("offline"), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         up = f"{V1}/importacoes"
         assert c.post(up, files={"arquivo": ("e.ofx", OFX)}).status_code == 201
         csv = {"perfil": "exemplo", "conta_apelido": "Conta CSV"}

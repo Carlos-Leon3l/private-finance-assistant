@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from apoio_acesso import cliente_autenticado, senhas_rapidas
 
 from assistente.adaptadores.api import criar_app
 from assistente.adaptadores.ia import ClassificadorFalso
@@ -52,8 +52,8 @@ def _csv_gerado(n: int) -> bytes:
 
 def test_importar_1000_transacoes_em_menos_de_2s(config):
     conteudo = _csv_gerado(1000)
-    app = criar_app(config, ia=ClassificadorFalso())
-    with TestClient(app, base_url="http://127.0.0.1") as c:
+    app = criar_app(config, ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         inicio = time.perf_counter()
         r = c.post(
             f"{V1}/importacoes",
@@ -68,7 +68,7 @@ def test_importar_1000_transacoes_em_menos_de_2s(config):
 
 
 def _popular(config, n: int) -> None:
-    banco = abrir_banco(config.db_path, segredo=config.segredo)
+    banco = abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1)
     try:
         with banco.transacao():
             conta = banco.contas.obter_ou_criar_conta("", None, "Gerada")
@@ -94,8 +94,8 @@ def _popular(config, n: int) -> None:
 
 
 def test_resumo_p95_abaixo_de_100ms_com_10000_transacoes(config):
-    app = criar_app(config, ia=ClassificadorFalso())
-    with TestClient(app, base_url="http://127.0.0.1") as c:
+    app = criar_app(config, ia=ClassificadorFalso(), senhas=senhas_rapidas())
+    with cliente_autenticado(app) as c:
         _popular(config, 10_000)
         assert c.get(f"{V1}/transacoes").json()["total"] == 10_000
         c.get(f"{V1}/resumo", params={"mes": "2026-05"})  # aquecimento
