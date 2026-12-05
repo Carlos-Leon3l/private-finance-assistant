@@ -14,14 +14,29 @@ from pydantic import BaseModel, ConfigDict, Field
 from assistente.aplicacao.analise import Comparativo, ResultadoAnalise
 from assistente.aplicacao.corrigir_categoria import ResultadoCorrecao
 from assistente.aplicacao.importar_extrato import ResumoImportacao
+from assistente.aplicacao.mercado import (
+    AtivoMercado,
+    IndicadorMercado,
+    ResumoMercado,
+    SerieMercado,
+)
 from assistente.aplicacao.meses import MesComTransacoes
 from assistente.aplicacao.resumo import ResumoDoMes
 from assistente.dominio.analise import TotaisAnalise
 from assistente.dominio.categoria import Categoria, TipoCategoria
+from assistente.dominio.mercado import (
+    Grandeza,
+    OrigemBriefing,
+    Periodicidade,
+    Ponto,
+    SituacaoAtivo,
+    TipoAtivo,
+)
 from assistente.dominio.orcamento import LIMITE_MAXIMO_CENTAVOS, Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal
 from assistente.portas.fila import StatusTarefa, Tarefa
+from assistente.portas.mercado import AtivoAcompanhado, Briefing, FonteNoticia, Noticia
 from assistente.portas.repositorio import MAX_POR_PAGINA, Conta, Importacao, TransacaoRegistro
 
 __all__ = [
@@ -47,6 +62,21 @@ __all__ = [
     "TarefaDto",
     "TransacaoDto",
     "AtualizarCategoriaEntrada",
+    "AtivoDto",
+    "AtivoMercadoDto",
+    "AtualizarAtivoEntrada",
+    "AtualizarFonteEntrada",
+    "BriefingDto",
+    "FonteNoticiaDto",
+    "IndicadorDto",
+    "MercadoDto",
+    "NoticiaDto",
+    "NovaFonteEntrada",
+    "NovoAtivoEntrada",
+    "PontoDto",
+    "SerieAtivoDto",
+    "SerieMercadoDto",
+    "TarefaEnfileiradaDto",
 ]
 
 # AAAA-MM com ano >= 0001 e mes 01..12 (sem lookahead: o regex do Pydantic e o do Rust).
@@ -573,3 +603,223 @@ class AnaliseDto(BaseModel):
             ],
             recorrentes=RecorrentesDto(**asdict(r.recorrentes)),
         )
+
+
+# ----------------------------------------------------------------------- mercado
+# Valores sempre inteiros: precos em `valor_e4` (x 10^4) e taxas/variacoes em `taxa_e4`
+# (pontos percentuais x 10^4). Nunca float.
+
+TAMANHO_MAXIMO_NOME_MERCADO = 80
+TAMANHO_MAXIMO_URL_FEED = 500
+
+NomeMercado = Annotated[str, Field(min_length=1, max_length=TAMANHO_MAXIMO_NOME_MERCADO)]
+# O formato do ticker e validado no dominio (`validar_ticker`), apos normalizar.
+CodigoAtivo = Annotated[str, Field(min_length=1, max_length=20)]
+UrlFeed = Annotated[str, Field(min_length=1, max_length=TAMANHO_MAXIMO_URL_FEED)]
+
+
+class IndicadorDto(BaseModel):
+    """Indicador do BCB. `grandeza=taxa`: `taxa_e4` e o ultimo publicado (Selic/CDI em % a.a.;
+    IPCA em % no mes) e `valor_e4` e null. `grandeza=valor` (PTAX, R$ por US$): o contrario.
+    `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (demais: null)."""
+
+    codigo: str
+    nome: str
+    periodicidade: Periodicidade
+    grandeza: Grandeza
+    taxa_e4: int | None
+    valor_e4: int | None
+    acumulado_12m_e4: int | None
+    data_referencia: date | None
+    estado: Literal["ok", "desatualizado", "sem_dados"]
+
+    @classmethod
+    def de(cls, i: IndicadorMercado) -> "IndicadorDto":
+        return cls(
+            codigo=i.codigo,
+            nome=i.nome,
+            periodicidade=i.periodicidade,
+            grandeza=i.grandeza,
+            taxa_e4=i.taxa_e4,
+            valor_e4=i.valor_e4,
+            acumulado_12m_e4=i.acumulado_12m_e4,
+            data_referencia=i.data_referencia,
+            estado=i.estado.value,
+        )
+
+
+class AtivoMercadoDto(BaseModel):
+    """Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`)."""
+
+    id: int
+    codigo: str
+    nome: str
+    tipo: TipoAtivo
+    situacao: SituacaoAtivo
+    ultimo_valor_e4: int | None
+    data_referencia: date | None
+    variacao_dia_e4: int | None
+    variacao_12m_e4: int | None
+    sparkline_e4: list[int]
+    estado: Literal["ok", "desatualizado", "sem_dados"]
+
+    @classmethod
+    def de(cls, a: AtivoMercado) -> "AtivoMercadoDto":
+        return cls(
+            id=a.id,
+            codigo=a.codigo,
+            nome=a.nome,
+            tipo=a.tipo,
+            situacao=a.situacao,
+            ultimo_valor_e4=a.ultimo_valor_e4,
+            data_referencia=a.data_referencia,
+            variacao_dia_e4=a.variacao_dia_e4,
+            variacao_12m_e4=a.variacao_12m_e4,
+            sparkline_e4=list(a.sparkline_e4),
+            estado=a.estado.value,
+        )
+
+
+class MercadoDto(BaseModel):
+    indicadores: list[IndicadorDto]
+    ativos: list[AtivoMercadoDto]
+    ultima_coleta: datetime | None
+
+    @classmethod
+    def de(cls, r: ResumoMercado) -> "MercadoDto":
+        return cls(
+            indicadores=[IndicadorDto.de(i) for i in r.indicadores],
+            ativos=[AtivoMercadoDto.de(a) for a in r.ativos],
+            ultima_coleta=r.ultima_coleta,
+        )
+
+
+class PontoDto(BaseModel):
+    data: date
+    valor_e4: int
+
+
+def _pontos(pontos: list[Ponto]) -> list[PontoDto]:
+    return [PontoDto(data=p.data, valor_e4=p.valor_e4) for p in pontos if p.valor_e4 is not None]
+
+
+class SerieAtivoDto(BaseModel):
+    """Pontos em base 100 (`valor_e4`: 1000000 = 100). Lista vazia = sem dados."""
+
+    codigo: str
+    nome: str | None
+    pontos: list[PontoDto]
+
+
+class SerieMercadoDto(BaseModel):
+    periodo: Literal["1m", "6m", "1a", "5a"]
+    inicio: date
+    series: list[SerieAtivoDto]
+    cdi: list[PontoDto]
+
+    @classmethod
+    def de(cls, s: SerieMercado) -> "SerieMercadoDto":
+        return cls(
+            periodo=s.periodo,
+            inicio=s.inicio,
+            series=[
+                SerieAtivoDto(codigo=a.codigo, nome=a.nome, pontos=_pontos(a.pontos))
+                for a in s.series
+            ],
+            cdi=_pontos(s.cdi),
+        )
+
+
+class AtivoDto(BaseModel):
+    id: int
+    codigo: str
+    nome: str
+    tipo: TipoAtivo
+    ordem: int
+    ativo: bool
+    situacao: SituacaoAtivo
+
+    @classmethod
+    def de(cls, a: AtivoAcompanhado) -> "AtivoDto":
+        return cls(
+            id=a.id,
+            codigo=a.codigo,
+            nome=a.nome,
+            tipo=a.tipo,
+            ordem=a.ordem,
+            ativo=a.ativo,
+            situacao=a.situacao,
+        )
+
+
+class NovoAtivoEntrada(_Entrada):
+    codigo: CodigoAtivo
+    nome: NomeMercado
+    tipo: TipoAtivo
+
+
+class AtualizarAtivoEntrada(_Entrada):
+    codigo: CodigoAtivo | None = None
+    nome: NomeMercado | None = None
+    tipo: TipoAtivo | None = None
+    ordem: Annotated[int, Field(ge=0, le=1000)] | None = None
+    ativo: bool | None = None
+
+
+class FonteNoticiaDto(BaseModel):
+    id: int
+    nome: str
+    url: str
+    ativa: bool
+
+    @classmethod
+    def de(cls, f: FonteNoticia) -> "FonteNoticiaDto":
+        return cls(id=f.id, nome=f.nome, url=f.url, ativa=f.ativa)
+
+
+class NovaFonteEntrada(_Entrada):
+    nome: NomeMercado
+    url: UrlFeed
+
+
+class AtualizarFonteEntrada(_Entrada):
+    nome: NomeMercado | None = None
+    url: UrlFeed | None = None
+    ativa: bool | None = None
+
+
+class NoticiaDto(BaseModel):
+    id: int
+    fonte_id: int
+    fonte_nome: str
+    titulo: str
+    link: str
+    publicada_em: datetime
+
+    @classmethod
+    def de(cls, n: Noticia) -> "NoticiaDto":
+        return cls(
+            id=n.id,
+            fonte_id=n.fonte_id,
+            fonte_nome=n.fonte_nome,
+            titulo=n.titulo,
+            link=n.link,
+            publicada_em=n.publicada_em,
+        )
+
+
+class TarefaEnfileiradaDto(BaseModel):
+    tarefa_id: int
+
+
+class BriefingDto(BaseModel):
+    """Resumo do dia. Os fatos usados ficam guardados no banco (auditoria), fora da API."""
+
+    id: int
+    gerado_em: datetime
+    origem: OrigemBriefing
+    texto: str
+
+    @classmethod
+    def de(cls, b: Briefing) -> "BriefingDto":
+        return cls(id=b.id, gerado_em=b.gerado_em, origem=b.origem, texto=b.texto)

@@ -94,7 +94,7 @@ def test_despacha_coleta_e_classificacao_por_tipo(banco, relogio):
     assert n == 2
     assert banco.fila.obter_tarefa(coleta).status is StatusTarefa.CONCLUIDA
     assert banco.fila.obter_tarefa(classif).status is StatusTarefa.CONCLUIDA
-    assert falsas.chamadas == 6  # 3 BCB + 3 ativos do seed
+    assert falsas.chamadas == 7  # 4 BCB (com PTAX) + 3 ativos do seed
     assert len(ganchos) == 1
     assert banco.mercado.ultimo_sucesso() is not None
 

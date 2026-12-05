@@ -13,7 +13,7 @@ nunca viram zero. Calculos sem base suficiente devolvem `None` ("sem dados").
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Context, Decimal, InvalidOperation, localcontext
@@ -29,6 +29,7 @@ __all__ = [
     "RETENCAO_COTACOES_ANOS",
     "RETENCAO_NOTICIAS_DIAS",
     "TAMANHO_MAXIMO_URL",
+    "Grandeza",
     "Indicador",
     "LinkInvalido",
     "OrigemBriefing",
@@ -41,6 +42,7 @@ __all__ = [
     "anos_antes",
     "base_100",
     "cdi_acumulado_12m",
+    "cdi_base_100",
     "drawdown_maximo",
     "ipca_12m",
     "limpar_serie",
@@ -106,14 +108,26 @@ class Periodicidade(StrEnum):
     MENSAL = "mensal"
 
 
+class Grandeza(StrEnum):
+    """O que a serie mede: `taxa` em taxa_e4 (% x 10^4) ou `valor` em valor_e4 (x 10^4)."""
+
+    TAXA = "taxa"
+    VALOR = "valor"
+
+
 @dataclass(frozen=True, slots=True)
 class Indicador:
-    """Serie fixa do BCB SGS (nao fica em `ativos_acompanhados`). Valores em taxa_e4."""
+    """Serie fixa do BCB SGS (nao fica em `ativos_acompanhados`).
+
+    `grandeza=TAXA`: pontos em taxa_e4 (Selic, CDI, IPCA); `VALOR`: em valor_e4 (PTAX,
+    R$ por US$). A conversao do texto e a mesma (`para_e4`); muda so o significado.
+    """
 
     codigo: str
     nome: str
     sgs: int
     periodicidade: Periodicidade
+    grandeza: Grandeza = Grandeza.TAXA
 
     @property
     def serie(self) -> str:
@@ -121,10 +135,12 @@ class Indicador:
 
 
 # CDI: SGS 4389 (anualizada base 252), que e a entrada de `cdi_acumulado_12m`.
+# PTAX: SGS 1 (venda, R$ por US$), um VALOR (valor_e4), nao uma taxa.
 INDICADORES_BCB: tuple[Indicador, ...] = (
     Indicador("selic", "Selic meta", 432, Periodicidade.DIARIA),
     Indicador("cdi", "CDI", 4389, Periodicidade.DIARIA),
     Indicador("ipca", "IPCA", 433, Periodicidade.MENSAL),
+    Indicador("ptax", "Dolar PTAX", 1, Periodicidade.DIARIA, Grandeza.VALOR),
 )
 
 
@@ -264,6 +280,24 @@ def _fator(taxa_e4: int) -> Decimal:
     return 1 + Decimal(taxa_e4) / (100 * ESCALA)
 
 
+def _fatores_diarios() -> Callable[[int], Decimal]:
+    """`(1 + taxa_aa)^(1/252)` memorizado por taxa (o CDI repete a taxa por semanas).
+
+    Mesmo valor que calcular a potencia a cada dia: so evita repetir a conta cara.
+    Chamar e usar dentro de `localcontext(_CONTEXTO)`.
+    """
+    expoente = Decimal(1) / DIAS_UTEIS_ANO
+    cache: dict[int, Decimal] = {}
+
+    def diario(taxa_e4: int) -> Decimal:
+        fator = cache.get(taxa_e4)
+        if fator is None:
+            fator = cache[taxa_e4] = _fator(taxa_e4) ** expoente
+        return fator
+
+    return diario
+
+
 def _mes_seguinte(mes: tuple[int, int]) -> tuple[int, int]:
     ano, numero = mes
     return (ano + 1, 1) if numero == 12 else (ano, numero + 1)
@@ -303,8 +337,29 @@ def cdi_acumulado_12m(diarios: Iterable[Ponto]) -> int | None:
     if serie[0][0] > inicio:
         return None
     with localcontext(_CONTEXTO):
-        expoente = Decimal(1) / DIAS_UTEIS_ANO
-        return _acumulado(_fator(v) ** expoente for d, v in serie if d > inicio)
+        diario = _fatores_diarios()
+        return _acumulado(diario(v) for d, v in serie if d > inicio)
+
+
+def cdi_base_100(diarios: Iterable[Ponto], inicio: date | None = None) -> list[Ponto]:
+    """Indice do CDI em base 100 (`CEM_E4`) a partir do primeiro ponto em ou depois de `inicio`.
+
+    Mesma regra de `cdi_acumulado_12m`: cada dia posterior ao primeiro multiplica o indice
+    pelo fator diario `(1 + taxa_aa)^(1/252)` da propria data. O produto fica em `Decimal`
+    e so cada ponto de saida e arredondado (sem acumular arredondamento).
+    Lista vazia = "sem dados" (menos de 2 pontos).
+    """
+    serie = [(d, v) for d, v in _pares(diarios) if inicio is None or d >= inicio]
+    if len(serie) < 2:
+        return []
+    with localcontext(_CONTEXTO):
+        diario = _fatores_diarios()
+        produto = Decimal(1)
+        saida = [Ponto(serie[0][0], CEM_E4)]
+        for d, v in serie[1:]:
+            produto *= diario(v)
+            saida.append(Ponto(d, _inteiro(produto * CEM_E4)))
+        return saida
 
 
 def drawdown_maximo(pontos: Iterable[Ponto]) -> int | None:

@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ultimo resumo do dia (404 se ainda nao houver) */
+        get: operations["briefing_api_v1_briefing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categorias": {
         parameters: {
             query?: never;
@@ -125,6 +142,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mercado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Indicadores do BCB, ativos acompanhados (variacoes) e a ultima coleta */
+        get: operations["mercado_api_v1_mercado_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mercado/ativos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ativos acompanhados (inclusive os desligados), na ordem do usuario */
+        get: operations["listar_ativos_api_v1_mercado_ativos_get"];
+        put?: never;
+        /** Acompanha um ticker (no maximo 30) */
+        post: operations["criar_ativo_api_v1_mercado_ativos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mercado/ativos/{ativo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deixa de acompanhar o ativo */
+        delete: operations["remover_ativo_api_v1_mercado_ativos__ativo_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edita ticker, nome, tipo, ordem ou se esta ligado (volta a situacao a ok) */
+        patch: operations["atualizar_ativo_api_v1_mercado_ativos__ativo_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/mercado/atualizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enfileira a coleta de mercado no worker (idempotente) */
+        post: operations["atualizar_api_v1_mercado_atualizar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mercado/serie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Series em base 100 no periodo, com o CDI acumulado como referencia */
+        get: operations["serie_api_v1_mercado_serie_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meses": {
         parameters: {
             query?: never;
@@ -140,6 +244,59 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/noticias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manchetes mais recentes (sem duplicatas entre feeds) */
+        get: operations["noticias_api_v1_noticias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/noticias/fontes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fontes de noticias (feeds RSS/Atom) */
+        get: operations["listar_fontes_api_v1_noticias_fontes_get"];
+        put?: never;
+        /** Cadastra um feed (so https) */
+        post: operations["criar_fonte_api_v1_noticias_fontes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/noticias/fontes/{fonte_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a fonte e as manchetes dela */
+        delete: operations["remover_fonte_api_v1_noticias_fontes__fonte_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edita nome, URL ou se a fonte esta ativa */
+        patch: operations["atualizar_fonte_api_v1_noticias_fontes__fonte_id__patch"];
         trace?: never;
     };
     "/api/v1/orcamentos": {
@@ -348,6 +505,62 @@ export interface components {
             sem_categoria: components["schemas"]["SemCategoriaDto"];
             totais: components["schemas"]["TotaisAnaliseDto"];
         };
+        /** AtivoDto */
+        AtivoDto: {
+            /** Ativo */
+            ativo: boolean;
+            /** Codigo */
+            codigo: string;
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+            /** Ordem */
+            ordem: number;
+            situacao: components["schemas"]["SituacaoAtivo"];
+            tipo: components["schemas"]["TipoAtivo"];
+        };
+        /**
+         * AtivoMercadoDto
+         * @description Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`).
+         */
+        AtivoMercadoDto: {
+            /** Codigo */
+            codigo: string;
+            /** Data Referencia */
+            data_referencia: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ok" | "desatualizado" | "sem_dados";
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+            situacao: components["schemas"]["SituacaoAtivo"];
+            /** Sparkline E4 */
+            sparkline_e4: number[];
+            tipo: components["schemas"]["TipoAtivo"];
+            /** Ultimo Valor E4 */
+            ultimo_valor_e4: number | null;
+            /** Variacao 12M E4 */
+            variacao_12m_e4: number | null;
+            /** Variacao Dia E4 */
+            variacao_dia_e4: number | null;
+        };
+        /** AtualizarAtivoEntrada */
+        AtualizarAtivoEntrada: {
+            /** Ativo */
+            ativo?: boolean | null;
+            /** Codigo */
+            codigo?: string | null;
+            /** Nome */
+            nome?: string | null;
+            /** Ordem */
+            ordem?: number | null;
+            tipo?: components["schemas"]["TipoAtivo"] | null;
+        };
         /** AtualizarCategoriaEntrada */
         AtualizarCategoriaEntrada: {
             /** Ativa */
@@ -356,6 +569,15 @@ export interface components {
             investimento?: boolean | null;
             /** Nome */
             nome?: string | null;
+        };
+        /** AtualizarFonteEntrada */
+        AtualizarFonteEntrada: {
+            /** Ativa */
+            ativa?: boolean | null;
+            /** Nome */
+            nome?: string | null;
+            /** Url */
+            url?: string | null;
         };
         /** Body_importar_api_v1_importacoes_post */
         Body_importar_api_v1_importacoes_post: {
@@ -374,6 +596,22 @@ export interface components {
              * @description nome do perfil CSV (obrigatorio p/ CSV)
              */
             perfil?: string | null;
+        };
+        /**
+         * BriefingDto
+         * @description Resumo do dia. Os fatos usados ficam guardados no banco (auditoria), fora da API.
+         */
+        BriefingDto: {
+            /**
+             * Gerado Em
+             * Format: date-time
+             */
+            gerado_em: string;
+            /** Id */
+            id: number;
+            origem: components["schemas"]["OrigemBriefing"];
+            /** Texto */
+            texto: string;
         };
         /** CategoriaDto */
         CategoriaDto: {
@@ -465,6 +703,23 @@ export interface components {
          * @enum {string}
          */
         Estado: "sem_categoria" | "na_fila" | "classificada" | "pendente_revisao";
+        /** FonteNoticiaDto */
+        FonteNoticiaDto: {
+            /** Ativa */
+            ativa: boolean;
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * Grandeza
+         * @description O que a serie mede: `taxa` em taxa_e4 (% x 10^4) ou `valor` em valor_e4 (x 10^4).
+         * @enum {string}
+         */
+        Grandeza: "taxa" | "valor";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -498,6 +753,33 @@ export interface components {
             possiveis_duplicatas: number;
             /** Total */
             total: number;
+        };
+        /**
+         * IndicadorDto
+         * @description Indicador do BCB. `grandeza=taxa`: `taxa_e4` e o ultimo publicado (Selic/CDI em % a.a.;
+         *     IPCA em % no mes) e `valor_e4` e null. `grandeza=valor` (PTAX, R$ por US$): o contrario.
+         *     `acumulado_12m_e4`: CDI e IPCA acumulados em 12 meses (demais: null).
+         */
+        IndicadorDto: {
+            /** Acumulado 12M E4 */
+            acumulado_12m_e4: number | null;
+            /** Codigo */
+            codigo: string;
+            /** Data Referencia */
+            data_referencia: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ok" | "desatualizado" | "sem_dados";
+            grandeza: components["schemas"]["Grandeza"];
+            /** Nome */
+            nome: string;
+            periodicidade: components["schemas"]["Periodicidade"];
+            /** Taxa E4 */
+            taxa_e4: number | null;
+            /** Valor E4 */
+            valor_e4: number | null;
         };
         /**
          * InsightDto
@@ -557,6 +839,15 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** MercadoDto */
+        MercadoDto: {
+            /** Ativos */
+            ativos: components["schemas"]["AtivoMercadoDto"][];
+            /** Indicadores */
+            indicadores: components["schemas"]["IndicadorDto"][];
+            /** Ultima Coleta */
+            ultima_coleta: string | null;
+        };
         /** MesAnaliseDto */
         MesAnaliseDto: {
             /** Entradas */
@@ -606,11 +897,44 @@ export interface components {
              */
             ultima_data: string;
         };
+        /** NoticiaDto */
+        NoticiaDto: {
+            /** Fonte Id */
+            fonte_id: number;
+            /** Fonte Nome */
+            fonte_nome: string;
+            /** Id */
+            id: number;
+            /** Link */
+            link: string;
+            /**
+             * Publicada Em
+             * Format: date-time
+             */
+            publicada_em: string;
+            /** Titulo */
+            titulo: string;
+        };
         /** NovaCategoriaEntrada */
         NovaCategoriaEntrada: {
             /** Nome */
             nome: string;
             tipo: components["schemas"]["TipoCategoria"];
+        };
+        /** NovaFonteEntrada */
+        NovaFonteEntrada: {
+            /** Nome */
+            nome: string;
+            /** Url */
+            url: string;
+        };
+        /** NovoAtivoEntrada */
+        NovoAtivoEntrada: {
+            /** Codigo */
+            codigo: string;
+            /** Nome */
+            nome: string;
+            tipo: components["schemas"]["TipoAtivo"];
         };
         /** OrcamentoAnaliseDto */
         OrcamentoAnaliseDto: {
@@ -647,6 +971,11 @@ export interface components {
          * @enum {string}
          */
         Origem: "regra" | "ia" | "usuario";
+        /**
+         * OrigemBriefing
+         * @enum {string}
+         */
+        OrigemBriefing: "ia" | "deterministico";
         /** PaginaTransacoesDto */
         PaginaTransacoesDto: {
             /** Itens */
@@ -665,6 +994,21 @@ export interface components {
         PerfisDto: {
             /** Nomes */
             nomes: string[];
+        };
+        /**
+         * Periodicidade
+         * @enum {string}
+         */
+        Periodicidade: "diaria" | "mensal";
+        /** PontoDto */
+        PontoDto: {
+            /**
+             * Data
+             * Format: date
+             */
+            data: string;
+            /** Valor E4 */
+            valor_e4: number;
         };
         /**
          * Problema
@@ -823,10 +1167,44 @@ export interface components {
             saidas: number;
         };
         /**
+         * SerieAtivoDto
+         * @description Pontos em base 100 (`valor_e4`: 1000000 = 100). Lista vazia = sem dados.
+         */
+        SerieAtivoDto: {
+            /** Codigo */
+            codigo: string;
+            /** Nome */
+            nome: string | null;
+            /** Pontos */
+            pontos: components["schemas"]["PontoDto"][];
+        };
+        /** SerieMercadoDto */
+        SerieMercadoDto: {
+            /** Cdi */
+            cdi: components["schemas"]["PontoDto"][];
+            /**
+             * Inicio
+             * Format: date
+             */
+            inicio: string;
+            /**
+             * Periodo
+             * @enum {string}
+             */
+            periodo: "1m" | "6m" | "1a" | "5a";
+            /** Series */
+            series: components["schemas"]["SerieAtivoDto"][];
+        };
+        /**
          * Sinal
          * @enum {string}
          */
         Sinal: "debito" | "credito";
+        /**
+         * SituacaoAtivo
+         * @enum {string}
+         */
+        SituacaoAtivo: "ok" | "indisponivel" | "nao_encontrado";
         /**
          * StatusTarefa
          * @enum {string}
@@ -849,6 +1227,16 @@ export interface components {
             /** Tipo */
             tipo: string;
         };
+        /** TarefaEnfileiradaDto */
+        TarefaEnfileiradaDto: {
+            /** Tarefa Id */
+            tarefa_id: number;
+        };
+        /**
+         * TipoAtivo
+         * @enum {string}
+         */
+        TipoAtivo: "indice" | "acao" | "fii" | "etf" | "moeda" | "commodity";
         /**
          * TipoCategoria
          * @enum {string}
@@ -945,6 +1333,35 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    briefing_api_v1_briefing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefingDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1298,6 +1715,232 @@ export interface operations {
             };
         };
     };
+    mercado_api_v1_mercado_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MercadoDto"];
+                };
+            };
+        };
+    };
+    listar_ativos_api_v1_mercado_ativos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtivoDto"][];
+                };
+            };
+        };
+    };
+    criar_ativo_api_v1_mercado_ativos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoAtivoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtivoDto"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    remover_ativo_api_v1_mercado_ativos__ativo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ativo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    atualizar_ativo_api_v1_mercado_ativos__ativo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ativo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarAtivoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtivoDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atualizar_api_v1_mercado_atualizar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TarefaEnfileiradaDto"];
+                };
+            };
+        };
+    };
+    serie_api_v1_mercado_serie_get: {
+        parameters: {
+            query?: {
+                /** @description tickers (repetir o parametro); sem nenhum: os ativos acompanhados */
+                codigos?: string[] | null;
+                periodo?: "1m" | "6m" | "1a" | "5a";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieMercadoDto"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     meses_api_v1_meses_get: {
         parameters: {
             query?: never;
@@ -1314,6 +1957,190 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MesDto"][];
+                };
+            };
+        };
+    };
+    noticias_api_v1_noticias_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticiaDto"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listar_fontes_api_v1_noticias_fontes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FonteNoticiaDto"][];
+                };
+            };
+        };
+    };
+    criar_fonte_api_v1_noticias_fontes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaFonteEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FonteNoticiaDto"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    remover_fonte_api_v1_noticias_fontes__fonte_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fonte_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    atualizar_fonte_api_v1_noticias_fontes__fonte_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fonte_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarFonteEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FonteNoticiaDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
                 };
             };
         };
