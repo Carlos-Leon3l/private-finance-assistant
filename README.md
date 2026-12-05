@@ -583,7 +583,8 @@ backend/
 │               ├── 0002_indice_duplicatas.sql # índice parcial de possíveis duplicatas
 │               ├── 0003_orcamentos_investimento.sql # metas por categoria e flag de investimento
 │               ├── 0004_resumo_diario.sql    # agregados diários para a análise por período
-│               └── 0005_mercado.sql      # ativos, fontes de notícias, cotações, notícias, coletas e resumos
+│               ├── 0005_mercado.sql      # ativos, fontes de notícias, cotações, notícias, coletas e resumos
+│               └── 0006_nome_dolar.sql   # acento no nome do ativo Dólar semeado pela 0005
 └── tests/                                # suíte automatizada (unitários, integração, fumaça e desempenho)
     ├── conftest.py
     ├── apoio/
@@ -985,7 +986,7 @@ npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de
 backend/.venv/Scripts/pre-commit run --all-files
 ```
 
-Ao fim da Fase 2, a suíte tem **1.254 testes no backend** (fora os de desempenho e os de fumaça
+Ao fim da Fase 2, a suíte tem **1.257 testes no backend** (fora os de desempenho e os de fumaça
 com a IA real), **687 no frontend** (Vitest) e **10 cenários ponta a ponta** (Playwright, com axe
 nos três temas). Nenhum deles acessa a internet: o E2E e as capturas sobem a API com um servidor
 de teste (`backend/tests/apoio/servidor_e2e.py`) cuja coleta de mercado usa uma rede simulada,

@@ -15,6 +15,7 @@ import json
 import re
 import socket
 from datetime import UTC, date, datetime
+from pathlib import Path
 from urllib.parse import unquote
 
 import httpx
@@ -47,7 +48,17 @@ APELIDO_CONTA = "PerfilMarcadorGama"
 NUMERO_CONTA = "0098765-4"
 VALOR_CENTAVOS = -9_876_543
 META_CENTAVOS = 7_654_321
-TEXTOS_PROIBIDOS = (DESCRICAO, "MARCADORSIGILOALFA", CATEGORIA, APELIDO_CONTA, "00987654")
+PERFIL_CSV = "PerfilCsvMarcadorDelta"
+TEXTOS_PROIBIDOS = (
+    DESCRICAO,
+    "MARCADORSIGILOALFA",
+    CATEGORIA,
+    APELIDO_CONTA,
+    PERFIL_CSV,
+    NUMERO_CONTA,
+    "0098765",
+    "00987654",
+)
 NUMEROS_PROIBIDOS = (
     "9876543",
     "98765,43",
@@ -59,6 +70,7 @@ NUMEROS_PROIBIDOS = (
     "76543.21",
 )
 
+EXEMPLOS = Path(__file__).resolve().parents[2] / "exemplos"
 IA_URL = "http://127.0.0.1:1235/v1"
 SERIES_SGS = {ind.sgs for ind in INDICADORES_BCB}
 PARAMETROS_BCB = {"formato", "dataInicial", "dataFinal"}
@@ -130,8 +142,14 @@ def _sem_marcadores(texto: str, onde: str) -> None:
         assert proibido.lower() not in texto.lower(), f"{proibido!r} vazou em {onde}"
 
 
-def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path):
+def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypatch):
     hoje = date.today()
+    # Um perfil CSV com nome marcador na pasta de perfis configurada.
+    perfis = tmp_path / "perfis_csv"
+    perfis.mkdir()
+    modelo = (EXEMPLOS / "perfis_csv" / "exemplo.toml").read_bytes()
+    (perfis / f"{PERFIL_CSV}.toml").write_bytes(modelo)
+    monkeypatch.setenv("ASSISTENTE_PERFIS_DIR", str(perfis))
     banco = abrir_banco(tmp_path / "rede.db", segredo="segredo-de-teste")
     ia = IALocalFalsa()
     redator = RedatorLMStudio(

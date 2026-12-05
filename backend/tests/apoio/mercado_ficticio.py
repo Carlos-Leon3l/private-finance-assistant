@@ -72,15 +72,25 @@ def _ptax(dia: date) -> str:
     return f"{5.10 + 0.25 * math.sin(n / 45) + 0.03 * math.sin(n / 7):.4f}"
 
 
+# Nivel em 2026 dos tickers do seed, em escala plausivel (os valores continuam inventados).
+_NIVEL_FICTICIO = {"^BVSP": 128_000.0, "^GSPC": 5_600.0}
+_REFERENCIA = date(2026, 1, 1)
+
+
 def _fechamento(ticker: str, dia: date) -> float:
-    """Serie inventada por ticker: tendencia suave + ondas, fase pelo hash do ticker."""
+    """Serie inventada por ticker: tendencia suave + ondas, fase pelo hash do ticker.
+
+    `USDBRL=X` acompanha a PTAX ficticia (cerca de 5,1); indices do seed ficam na casa
+    real (Ibovespa ~128 mil pts, S&P 500 ~5,6 mil); outros tickers, entre 10 e 90."""
+    if ticker == "USDBRL=X":
+        return round(float(_ptax(dia)) + 0.0021, 4)
     semente = zlib.crc32(ticker.encode())
-    base = 50 + semente % 400
+    base = _NIVEL_FICTICIO.get(ticker, 10 + semente % 80)
     fase = (semente % 628) / 100
-    deriva = ((semente >> 8) % 7 - 2) / 10_000
-    n = dia.toordinal() - date(2020, 1, 1).toordinal()
-    fator = 1 + deriva * n + 0.08 * math.sin(n / 60 + fase) + 0.02 * math.sin(n / 9 + fase)
-    return round(base * max(fator, 0.2), 4)
+    deriva = ((semente >> 8) % 5 - 1) / 20_000  # -5% a +15% ao ano
+    n = dia.toordinal() - _REFERENCIA.toordinal()
+    fator = 1 + deriva * n + 0.04 * math.sin(n / 60 + fase) + 0.01 * math.sin(n / 9 + fase)
+    return round(base * max(fator, 0.3), 4)
 
 
 class RedeFicticia:
