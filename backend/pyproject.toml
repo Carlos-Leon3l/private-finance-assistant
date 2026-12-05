@@ -15,6 +15,7 @@ dependencies = [
     "ofxtools",
     "defusedxml",
     "python-multipart",
+    "argon2-cffi>=25.1",
 ]
 
 [project.optional-dependencies]

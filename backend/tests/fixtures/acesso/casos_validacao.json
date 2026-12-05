@@ -1,0 +1,254 @@
+{
+  "_descricao": "Casos de validacao de acesso (Fase 3a, RF-04/RF-07). Fonte unica para backend (tests/unit/dominio/test_acesso.py) e frontend (nucleo/acesso.ts). Tamanhos contam code points apos NFC. 'esperado' = valor normalizado; 'erro' = codigo 422/400.",
+  "casos": [
+    {
+      "id": "login_minimo_3",
+      "campo": "login",
+      "entrada": "ana",
+      "esperado": "ana"
+    },
+    {
+      "id": "login_maximo_32",
+      "campo": "login",
+      "entrada": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "esperado": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "login_curto_2",
+      "campo": "login",
+      "entrada": "an",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_longo_33",
+      "campo": "login",
+      "entrada": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_maiusculas_viram_minusculas",
+      "campo": "login",
+      "entrada": "Ana.Silva",
+      "esperado": "ana.silva"
+    },
+    {
+      "id": "login_espacos_nas_pontas",
+      "campo": "login",
+      "entrada": "  bia_2 ",
+      "esperado": "bia_2"
+    },
+    {
+      "id": "login_pontuacao_permitida",
+      "campo": "login",
+      "entrada": "j.p-s_9",
+      "esperado": "j.p-s_9"
+    },
+    {
+      "id": "login_espaco_no_meio",
+      "campo": "login",
+      "entrada": "ana silva",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_arroba",
+      "campo": "login",
+      "entrada": "ana@casa",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_acento",
+      "campo": "login",
+      "entrada": "jo\u00e3o",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_emoji",
+      "campo": "login",
+      "entrada": "ana\ud83d\ude00",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_vazio",
+      "campo": "login",
+      "entrada": "",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "login_quebra_de_linha_no_fim",
+      "campo": "login",
+      "entrada": "ana\nx",
+      "erro": "login_invalido"
+    },
+    {
+      "id": "nome_1",
+      "campo": "nome",
+      "entrada": "A",
+      "esperado": "A"
+    },
+    {
+      "id": "nome_60",
+      "campo": "nome",
+      "entrada": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+      "esperado": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+    },
+    {
+      "id": "nome_61",
+      "campo": "nome",
+      "entrada": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+      "erro": "nome_invalido"
+    },
+    {
+      "id": "nome_so_espacos",
+      "campo": "nome",
+      "entrada": "   ",
+      "erro": "nome_invalido"
+    },
+    {
+      "id": "nome_acentos_nfc",
+      "campo": "nome",
+      "entrada": "Jose\u0301 Conceic\u0327a\u0303o",
+      "esperado": "Jos\u00e9 Concei\u00e7\u00e3o"
+    },
+    {
+      "id": "senha_9",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "aaaaaaaaa",
+      "erro": "senha_curta"
+    },
+    {
+      "id": "senha_10",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "aaaaaaaaaa",
+      "esperado": "aaaaaaaaaa"
+    },
+    {
+      "id": "senha_128",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "esperado": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "senha_129",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "erro": "senha_longa"
+    },
+    {
+      "id": "senha_vazia",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "",
+      "erro": "senha_curta"
+    },
+    {
+      "id": "senha_igual_login",
+      "campo": "senha",
+      "login": "ana.silva.1",
+      "entrada": "ana.silva.1",
+      "erro": "senha_igual_login"
+    },
+    {
+      "id": "senha_igual_login_maiusculas",
+      "campo": "senha",
+      "login": "ana.silva.1",
+      "entrada": "ANA.Silva.1",
+      "erro": "senha_igual_login"
+    },
+    {
+      "id": "senha_contem_login_ok",
+      "campo": "senha",
+      "login": "ana.silva.1",
+      "entrada": "ana.silva.12",
+      "esperado": "ana.silva.12"
+    },
+    {
+      "id": "senha_espacos_contam",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": " frase com espacos ",
+      "esperado": " frase com espacos "
+    },
+    {
+      "id": "senha_nfd_vira_nfc_10",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "esperado": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    },
+    {
+      "id": "senha_nfd_9_apos_nfc",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "erro": "senha_curta"
+    },
+    {
+      "id": "senha_emoji_128_code_points",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "esperado": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+      "id": "senha_emoji_129_code_points",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "erro": "senha_longa"
+    },
+    {
+      "id": "senha_emoji_10_code_points",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "esperado": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+      "id": "senha_emoji_9_code_points",
+      "campo": "senha",
+      "login": "ana",
+      "entrada": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "erro": "senha_curta"
+    },
+    {
+      "id": "codigo_formatado",
+      "campo": "codigo",
+      "entrada": "ABCD-EFGH-JKMN",
+      "esperado": "ABCDEFGHJKMN"
+    },
+    {
+      "id": "codigo_minusculas_e_espacos",
+      "campo": "codigo",
+      "entrada": " abcd efgh jkmn ",
+      "esperado": "ABCDEFGHJKMN"
+    },
+    {
+      "id": "codigo_i_l_o_crockford",
+      "campo": "codigo",
+      "entrada": "ILO0-1234-5678",
+      "esperado": "110012345678"
+    },
+    {
+      "id": "codigo_com_u",
+      "campo": "codigo",
+      "entrada": "UUUU-1234-5678",
+      "erro": "codigo_invalido"
+    },
+    {
+      "id": "codigo_11",
+      "campo": "codigo",
+      "entrada": "ABCD-EFGH-JKM",
+      "erro": "codigo_invalido"
+    },
+    {
+      "id": "codigo_13",
+      "campo": "codigo",
+      "entrada": "ABCD-EFGH-JKMNP",
+      "erro": "codigo_invalido"
+    }
+  ]
+}

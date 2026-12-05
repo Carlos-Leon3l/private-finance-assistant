@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 import assistente
-from assistente.config import carregar_config
+from assistente.config import ErroConfig, carregar_config
 
 
 def test_padroes_seguros():
@@ -21,6 +21,7 @@ def test_padroes_seguros():
     assert c.ia_prefill is True
     assert c.ia_timeout == 180
     assert c.ia_lote == 5
+    assert c.argon2_tempo == 5
     assert not c.db_path.is_absolute() and not c.perfis_dir.is_absolute()
 
 
@@ -113,3 +114,23 @@ def test_timeout_invalido(timeout):
 def test_lote_invalido(lote):
     with pytest.raises(ValueError):
         carregar_config({"ASSISTENTE_IA_LOTE": lote})
+
+
+def test_tempo_do_argon2():
+    assert carregar_config({"ASSISTENTE_ARGON2_TEMPO": "2"}).argon2_tempo == 2
+    assert carregar_config({"ASSISTENTE_ARGON2_TEMPO": " 10 "}).argon2_tempo == 10
+    assert carregar_config({"ASSISTENTE_ARGON2_TEMPO": ""}).argon2_tempo == 5
+
+
+@pytest.mark.parametrize("tempo", ["abc", "1", "0", "-3", "11", "3.5"])
+def test_tempo_do_argon2_invalido(tempo):
+    with pytest.raises(ErroConfig) as exc:
+        carregar_config({"ASSISTENTE_ARGON2_TEMPO": tempo})
+    assert exc.value.codigo == "argon2_tempo_invalido"
+    assert isinstance(exc.value, ValueError)
+
+
+def test_erro_de_config_generico_tem_codigo():
+    with pytest.raises(ErroConfig) as exc:
+        carregar_config({"ASSISTENTE_PORTA": "0"})
+    assert exc.value.codigo == "config_invalida"
