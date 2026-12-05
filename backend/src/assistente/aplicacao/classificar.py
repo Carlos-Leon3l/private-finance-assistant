@@ -1,5 +1,8 @@
 """Classificacao por IA local em lotes via fila (RF-05.2..RF-05.5, RF-07, RNF-01, RNF-04).
 
+Escopo (Fase 3a, RF-10): cada tarefa e processada com o repositorio do DONO dela
+(`Tarefa.usuario_id`): as transacoes, as categorias permitidas e a gravacao sao so dele.
+
 Privacidade (RNF-01): os logs trazem so ids, contagens, codigos e duracoes; nunca
 descricoes, valores nem nomes de categoria vindos da IA.
 """
@@ -24,6 +27,7 @@ from assistente.portas.repositorio import TransacaoRegistro, UnidadeDeTrabalho
 
 __all__ = [
     "CODIGOS_JSON_INVALIDO",
+    "CODIGO_SEM_DONO",
     "CODIGO_TIPO_DESCONHECIDO",
     "CONFIANCA_MINIMA",
     "ProcessadorTarefa",
@@ -37,6 +41,7 @@ _log = logging.getLogger(__name__)
 
 CONFIANCA_MINIMA = 0.6
 CODIGO_TIPO_DESCONHECIDO = "tipo_desconhecido"
+CODIGO_SEM_DONO = "sem_dono"
 # Resposta sem JSON utilizavel: 1 nova tentativa e depois revisao (RF-05.5).
 CODIGOS_JSON_INVALIDO = frozenset({"json_invalido", "resposta_vazia"})
 
@@ -141,13 +146,12 @@ def _registrar_erro(fila: Fila, tarefa: Tarefa, erro: Exception) -> None:
     )
 
 
-def _falhar_tipo_desconhecido(fila: Fila, tarefa: Tarefa) -> None:
-    """Tipo sem processador: falha definitiva (nunca conclui em silencio). Nunca propaga."""
+def _falhar_definitivo(fila: Fila, tarefa: Tarefa, codigo: str) -> None:
+    """Tipo sem processador ou classificacao sem dono: falha definitiva (nunca conclui em
+    silencio). Nunca propaga."""
     try:
-        fila.registrar_falha(tarefa, CODIGO_TIPO_DESCONHECIDO, definitiva=True)
-        _log.warning(
-            "worker: tarefa=%d codigo=%s status=falhou", tarefa.id, CODIGO_TIPO_DESCONHECIDO
-        )
+        fila.registrar_falha(tarefa, codigo, definitiva=True)
+        _log.warning("worker: tarefa=%d codigo=%s status=falhou", tarefa.id, codigo)
     except TarefaObsoleta:
         _log.warning("worker: tarefa=%d obsoleta; falha descartada", tarefa.id)
     except Exception as erro:
@@ -184,7 +188,8 @@ def processar_proxima_tarefa(
     """Reivindica e processa UMA tarefa. Devolve False se nao havia tarefa disponivel.
 
     `fila` deve compartilhar a conexao de `repo` (normalmente `repo.fila`): a gravacao dos
-    itens e a conclusao da tarefa acontecem na mesma transacao.
+    itens e a conclusao da tarefa acontecem na mesma transacao. A reivindicacao e global;
+    a classificacao usa `repo.com_usuario(tarefa.usuario_id)` (escopo do dono da tarefa).
 
     `processadores` despacha por `tarefa.tipo` (ex.: `coletar_mercado`): o processador
     recebe a tarefa ja reivindicada, conclui ou registra a falha dela e devolve False se
@@ -200,8 +205,12 @@ def processar_proxima_tarefa(
             ao_falhar()
         return True
     if tarefa.tipo != TIPO_CLASSIFICACAO:
-        _falhar_tipo_desconhecido(fila, tarefa)
+        _falhar_definitivo(fila, tarefa, CODIGO_TIPO_DESCONHECIDO)
         return True
+    if tarefa.usuario_id is None:  # a 0007 deu dono a todas; so por bug ou edicao manual
+        _falhar_definitivo(fila, tarefa, CODIGO_SEM_DONO)
+        return True
+    repo = repo.com_usuario(tarefa.usuario_id)
     inicio = cronometro()
     try:
         transacoes = repo.transacoes.por_ids(tarefa.itens)

@@ -7,7 +7,14 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from assistente.adaptadores.api.dtos import PerfisDto, ReprocessarDto, SaudeDto, TarefaDto
-from assistente.adaptadores.api.rotas import PREFIXO, ConfigDep, ContextoDep, IaDep, RepoDep
+from assistente.adaptadores.api.rotas import (
+    PREFIXO,
+    USUARIO_PROVISORIO,
+    ConfigDep,
+    ContextoDep,
+    IaDep,
+    RepoDep,
+)
 from assistente.adaptadores.leitores import listar_perfis
 from assistente.aplicacao.classificar import reprocessar
 from assistente.portas.fila import StatusTarefa
@@ -57,7 +64,7 @@ def listar_tarefas(
 def saude(contexto: ContextoDep, ia: IaDep) -> SaudeDto:
     # Sem RepoDep: banco indisponivel vira "erro" no corpo, nao 500.
     try:
-        repo = contexto.abrir()
+        repo = contexto.abrir(USUARIO_PROVISORIO)  # TODO(#38): usuario da sessao
         try:
             pendentes = repo.fila.contar_tarefas(StatusTarefa.PENDENTE)
         finally:

@@ -61,7 +61,7 @@ def test_saude_ia_offline(config):
 
 
 def test_saude_banco_com_erro(config):
-    def quebrada():
+    def quebrada(_usuario_id):
         raise RuntimeError("banco fora")
 
     app = criar_app(config, repo_factory=quebrada, ia=ClassificadorFalso())
@@ -74,8 +74,8 @@ def test_saude_banco_com_erro(config):
 def test_repo_factory_injetada_e_fechada_por_requisicao(config):
     abertos = []
 
-    def fabrica():
-        banco = abrir_banco(config.db_path, segredo="s")
+    def fabrica(usuario_id):
+        banco = abrir_banco(config.db_path, segredo="s", usuario_id=usuario_id)
         abertos.append(banco)
         return banco
 
@@ -175,6 +175,9 @@ def test_excecao_inesperada_500_generico(config, caplog):
     segredo = "TEXTO-DA-EXCECAO-SECRETO"
 
     class Quebrado:
+        def __init__(self, _usuario_id):
+            pass
+
         def __getattr__(self, nome):
             raise RuntimeError(segredo)
 
