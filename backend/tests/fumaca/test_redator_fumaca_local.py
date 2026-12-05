@@ -15,10 +15,10 @@ from assistente.dominio.briefing import (
     LIMITE_TOKENS_PROMPT,
     AtivoAtual,
     IndicadorAtual,
+    conferir_texto,
     escolher_texto,
     montar_fatos,
     montar_prompt,
-    numeros_conferem,
 )
 from assistente.dominio.mercado import OrigemBriefing, Periodicidade
 from assistente.portas.ia import ErroIA
@@ -60,4 +60,4 @@ def test_redator_real_com_fatos_ficticios():
     resultado = escolher_texto(fatos, resposta)
     print(f"\norigem={resultado.origem.value} motivo={resultado.motivo}\n{resultado.texto}")
     if resultado.origem is OrigemBriefing.IA:
-        assert numeros_conferem(resultado.texto, fatos.texto())
+        assert conferir_texto(resultado.texto, fatos) is None

@@ -208,7 +208,7 @@ def test_main_liga_coleta_e_gera_briefing_apos_coleta(tmp_path, relogio, monkeyp
         == 0
     )
 
-    assert falsas.chamadas == 6
+    assert falsas.chamadas == 7  # 4 BCB (com PTAX) + 3 ativos do seed
     assert redator.chamadas == 1
     assert len(configs) == 1
     with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
@@ -256,7 +256,7 @@ def test_main_continuo_liga_o_agendador_e_o_briefing(tmp_path, relogio, monkeypa
         relogio=relogio,
     )
 
-    assert falsas.chamadas == 6  # coleta do inicio (nunca houve sucesso)
+    assert falsas.chamadas == 7  # coleta do inicio (nunca houve sucesso)
     with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
         briefing = b.mercado.ultimo_briefing()
     assert briefing is not None and briefing.origem is OrigemBriefing.DETERMINISTICO

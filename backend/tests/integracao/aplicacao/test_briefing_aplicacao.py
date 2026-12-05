@@ -9,8 +9,9 @@ import pytest
 from assistente.adaptadores.ia.falsa import NUMERO_INVENTADO, RedatorFalso
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.briefing import gancho_briefing, gerar_briefing, ler_fatos
+from assistente.dominio.briefing import MAX_ATIVOS
 from assistente.dominio.categoria import TipoCategoria
-from assistente.dominio.mercado import OrigemBriefing, Ponto, SituacaoAtivo
+from assistente.dominio.mercado import OrigemBriefing, Ponto, SituacaoAtivo, TipoAtivo
 from assistente.portas.mercado import NovaNoticia
 from assistente.portas.repositorio import NovaTransacao
 
@@ -44,6 +45,7 @@ def _mercado(banco) -> None:
     m = banco.mercado
     m.gravar_cotacoes("bcb:432", [Ponto(date(2026, 12, 3), 150000)])
     m.gravar_cotacoes("bcb:4389", [Ponto(date(2026, 12, 3), 149000)])
+    m.gravar_cotacoes("bcb:1", [Ponto(date(2026, 12, 3), 54321)])  # PTAX (valor)
     ipca = [Ponto(date(2025, 12, 1), 4000)] + [
         Ponto(date(2026, mes, 1), 4000) for mes in range(1, 12)
     ]
@@ -165,3 +167,37 @@ def test_gancho_apos_coleta_gera_briefing(banco, relogio):
     relogio.agora += timedelta(hours=1)
     gancho(object())
     assert banco.mercado.ultimo_briefing().origem is OrigemBriefing.IA
+
+
+def test_ptax_vai_como_valor_em_reais(banco, relogio):
+    _mercado(banco)
+    fatos = ler_fatos(banco.mercado, relogio())
+    ptax = next(i for i in fatos.indicadores if i["codigo"] == "ptax")
+    assert ptax["valor"] == "R$ 5,4321"
+    assert "acumulado_12m" not in ptax
+
+
+def test_ativos_ordenados_por_variacao_no_dia_e_cortados_em_12(banco, relogio):
+    m = banco.mercado
+    for a in m.listar_ativos():
+        m.remover_ativo(a.id)
+    variacoes = {}  # ticker -> fechamento do dia (base 100,0000)
+    for i in range(15):
+        codigo = f"T{i:02d}"
+        m.adicionar_ativo(codigo, f"Ativo {i}", TipoAtivo.ACAO)
+        fechamento = 1_000_000 + (i - 7) * 1_000 * (1 if i % 2 else -1)
+        m.gravar_cotacoes(
+            f"yahoo:{codigo}",
+            [Ponto(date(2026, 12, 2), 1_000_000), Ponto(date(2026, 12, 3), fechamento)],
+        )
+        variacoes[codigo] = abs(fechamento - 1_000_000)
+    m.adicionar_ativo("SEMVAR", "Sem variacao", TipoAtivo.ACAO)
+    m.gravar_cotacoes("yahoo:SEMVAR", [Ponto(date(2026, 12, 3), 1_000_000)])
+
+    fatos = ler_fatos(m, relogio())
+
+    codigos = [a["codigo"] for a in fatos.ativos]
+    assert len(codigos) == MAX_ATIVOS
+    esperado = sorted(variacoes, key=lambda c: -variacoes[c])[:MAX_ATIVOS]
+    assert codigos == esperado
+    assert "SEMVAR" not in codigos  # sem variacao no dia vai por ultimo

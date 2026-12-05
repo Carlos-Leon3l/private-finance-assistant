@@ -5,6 +5,11 @@ acompanhados e as manchetes; o dominio monta os fatos e valida a resposta da IA.
 IA desligada, com erro, JSON invalido ou numero fora dos fatos -> texto deterministico.
 O briefing gravado traz `fatos_json` (auditoria e Fase 3).
 
+Ativos: entram no maximo `MAX_ATIVOS` (12), os MAIS RELEVANTES do dia: ordenados por
+|variacao no dia| decrescente (sem variacao vao por ultimo; empate mantem a ordem da
+lista do usuario). Indicadores do BCB: taxas (Selic, CDI, IPCA) e o dolar PTAX como
+valor em R$ (`grandeza=valor`).
+
 Privacidade (RNF-01): so le dados publicos de mercado (nunca transacoes, categorias
 ou perfis); os logs trazem so a origem, o motivo e codigos de erro.
 """
@@ -25,6 +30,7 @@ from assistente.dominio.briefing import (
 )
 from assistente.dominio.mercado import (
     INDICADORES_BCB,
+    Grandeza,
     Periodicidade,
     SituacaoAtivo,
     anos_antes,
@@ -58,7 +64,7 @@ def _desde(hoje: date, meses_extra: int = 0) -> date:
 def _indicadores(repo: RepositorioMercado, hoje: date) -> list[IndicadorAtual]:
     atuais = []
     for ind in INDICADORES_BCB:
-        mensal = ind.periodicidade is Periodicidade.MENSAL
+        mensal = ind.periodicidade is Periodicidade.MENSAL and ind.grandeza is Grandeza.TAXA
         pontos = limpar_serie(repo.serie(ind.serie, desde=_desde(hoje, 2 if mensal else 0)))
         if not pontos:
             continue
@@ -69,9 +75,10 @@ def _indicadores(repo: RepositorioMercado, hoje: date) -> list[IndicadorAtual]:
                 codigo=ind.codigo,
                 nome=ind.nome,
                 periodicidade=ind.periodicidade,
-                taxa_e4=ultimo.valor_e4,
+                ultimo_e4=ultimo.valor_e4,
                 data=ultimo.data,
                 acumulado_12m_e4=ipca_12m(pontos) if mensal else None,
+                grandeza=ind.grandeza,
             )
         )
     return atuais
@@ -97,9 +104,9 @@ def _ativos(repo: RepositorioMercado, hoje: date) -> list[AtivoAtual]:
                 variacao_12m_e4=variacao_12m(pontos),
             )
         )
-        if len(atuais) >= MAX_ATIVOS:
-            break
-    return atuais
+    # sorted e estavel: empates mantem a ordem do usuario.
+    atuais.sort(key=lambda a: -abs(a.variacao_dia_e4) if a.variacao_dia_e4 is not None else 1)
+    return atuais[:MAX_ATIVOS]
 
 
 def ler_fatos(repo: RepositorioMercado, agora: datetime) -> Fatos:

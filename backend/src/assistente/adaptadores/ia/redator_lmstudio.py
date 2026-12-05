@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx
 
-from assistente.adaptadores.ia.lmstudio import PREFILL_SEM_PENSAMENTO, _extrair_conteudo
+from assistente.adaptadores.ia.openai_comum import PREFILL_SEM_PENSAMENTO, extrair_conteudo
 from assistente.portas.ia import ErroIA
 
 __all__ = ["RedatorLMStudio", "montar_corpo_redacao", "remover_pensamento"]
@@ -102,7 +102,7 @@ class RedatorLMStudio:
             dados = resposta.json()
         except ValueError:
             raise ErroIA("json_invalido") from None
-        return _extrair_conteudo(dados)
+        return extrair_conteudo(dados)
 
 
 def montar_corpo_redacao(
