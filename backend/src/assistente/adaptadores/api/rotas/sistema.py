@@ -2,8 +2,9 @@
 e `/perfis` (so os nomes dos perfis CSV)."""
 
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from assistente.adaptadores.api.dtos import PerfisDto, ReprocessarDto, SaudeDto, TarefaDto
 from assistente.adaptadores.api.rotas import PREFIXO, ConfigDep, ContextoDep, IaDep, RepoDep
@@ -16,6 +17,8 @@ __all__ = ["router"]
 _log = logging.getLogger("assistente.api")
 
 router = APIRouter(prefix=PREFIXO)
+
+PADRAO_TIPO_TAREFA = r"^[a-z0-9_]{1,40}$"
 
 
 @router.post(
@@ -39,8 +42,15 @@ def reprocessar_classificacao(
 
 
 @router.get("/tarefas", response_model=list[TarefaDto], tags=["tarefas"], summary="Lista tarefas")
-def listar_tarefas(repo: RepoDep, status: StatusTarefa | None = None) -> list[TarefaDto]:
-    return [TarefaDto.de(t) for t in repo.fila.listar_tarefas(status)]
+def listar_tarefas(
+    repo: RepoDep,
+    status: StatusTarefa | None = None,
+    tipo: Annotated[
+        str | None,
+        Query(pattern=PADRAO_TIPO_TAREFA, description="Filtra pelo tipo (ex.: coletar_mercado)"),
+    ] = None,
+) -> list[TarefaDto]:
+    return [TarefaDto.de(t) for t in repo.fila.listar_tarefas(status, tipo)]
 
 
 @router.get("/saude", response_model=SaudeDto, tags=["saude"], summary="Saude do banco e da IA")

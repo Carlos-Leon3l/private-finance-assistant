@@ -111,6 +111,12 @@ describe("regras de invalidacao", () => {
     expect(conjunto("reprocessar").has("analise")).toBe(true);
   });
 
+  it("mudar fontes de noticias invalida fontes, manchetes e o resumo do dia", () => {
+    for (const m of ["criar_fonte", "atualizar_fonte", "remover_fonte"] as const) {
+      expect(conjunto(m)).toEqual(new Set(["fontesnoticias", "noticias", "briefing"]));
+    }
+  });
+
   it("toda raiz invalidada existe e cada chave e um prefixo de 1 elemento", () => {
     for (const mutacao of Object.keys(INVALIDACOES) as Gatilho[]) {
       for (const chave of chavesInvalidadas(mutacao)) {

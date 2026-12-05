@@ -393,7 +393,8 @@ class ReprocessarDto(BaseModel):
 
 
 class TarefaDto(BaseModel):
-    """Sem dados financeiros: `itens` e so a quantidade de transacoes do lote."""
+    """Sem dados financeiros: `itens` e so a quantidade de transacoes do lote.
+    `criada_em` (UTC) permite medir ha quanto tempo a tarefa espera na fila."""
 
     id: int
     tipo: str
@@ -401,6 +402,7 @@ class TarefaDto(BaseModel):
     tentativas: int
     erro: str | None
     itens: int
+    criada_em: datetime
 
     @classmethod
     def de(cls, t: Tarefa) -> "TarefaDto":
@@ -411,6 +413,7 @@ class TarefaDto(BaseModel):
             tentativas=t.tentativas,
             erro=t.erro,
             itens=len(t.itens),
+            criada_em=t.criada_em,
         )
 
 

@@ -147,7 +147,7 @@ class FilaSqlite:
 
     # ------------------------------------------------------------- reivindicar
 
-    def reivindicar(self) -> Tarefa | None:
+    def reivindicar(self, tipo: str | None = None) -> Tarefa | None:
         with self._s.transacao():  # BEGIN IMMEDIATE: le e escreve sob o mesmo lock
             agora = self._s.agora_texto()
             linha = self._conn.execute(
@@ -155,9 +155,10 @@ class FilaSqlite:
                 " reivindicada_em = :agora, atualizada_em = :agora"
                 " WHERE id = (SELECT id FROM tarefas WHERE status = 'pendente'"
                 "   AND proxima_tentativa_em <= :agora AND tentativas < max_tentativas"
+                "   AND (:tipo IS NULL OR tipo = :tipo)"
                 "   ORDER BY id LIMIT 1)"
                 f" RETURNING {_COLUNAS}",
-                {"agora": agora},
+                {"agora": agora, "tipo": tipo},
             ).fetchone()
             if linha is None:
                 return None
@@ -329,14 +330,15 @@ class FilaSqlite:
             return None
         return self._montar(linha, self._itens([tarefa_id])[tarefa_id])
 
-    def listar_tarefas(self, status: StatusTarefa | None = None) -> list[Tarefa]:
-        if status is None:
-            linhas = self._conn.execute(f"SELECT {_COLUNAS} FROM tarefas ORDER BY id").fetchall()
-        else:
-            linhas = self._conn.execute(
-                f"SELECT {_COLUNAS} FROM tarefas WHERE status = ? ORDER BY id",
-                (StatusTarefa(status).value,),
-            ).fetchall()
+    def listar_tarefas(
+        self, status: StatusTarefa | None = None, tipo: str | None = None
+    ) -> list[Tarefa]:
+        linhas = self._conn.execute(
+            f"SELECT {_COLUNAS} FROM tarefas"
+            " WHERE (:status IS NULL OR status = :status) AND (:tipo IS NULL OR tipo = :tipo)"
+            " ORDER BY id",
+            {"status": None if status is None else StatusTarefa(status).value, "tipo": tipo},
+        ).fetchall()
         itens = self._itens([r["id"] for r in linhas])
         return [self._montar(r, itens[r["id"]]) for r in linhas]
 

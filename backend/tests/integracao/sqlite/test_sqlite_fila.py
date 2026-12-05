@@ -15,6 +15,7 @@ from assistente.adaptadores.sqlite import abrir_banco
 from assistente.dominio.transacao import Estado, Origem
 from assistente.portas.fila import (
     CODIGO_ERRO_INVALIDO,
+    TIPO_COLETAR_MERCADO,
     StatusTarefa,
     TarefaObsoleta,
     sanitizar_codigo_erro,
@@ -295,6 +296,20 @@ def test_listar_tarefas_por_status(banco):
     assert [t.id for t in banco.fila.listar_tarefas(StatusTarefa.PENDENTE)] == [t2]
     assert [len(t.itens) for t in banco.fila.listar_tarefas()] == [1, 2]
     assert banco.fila.contar_tarefas() == 2
+
+
+def test_listar_e_reivindicar_por_tipo(banco):
+    classif = banco.fila.enfileirar_lote(_transacoes(banco, 1))
+    coleta = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    assert [t.id for t in banco.fila.listar_tarefas(tipo=TIPO_COLETAR_MERCADO)] == [coleta]
+    assert [t.id for t in banco.fila.listar_tarefas(tipo="classificar")] == [classif]
+    assert banco.fila.listar_tarefas(StatusTarefa.PROCESSANDO, TIPO_COLETAR_MERCADO) == []
+    # Com `tipo`, pula a classificacao mais antiga; sem `tipo`, a ordem por id continua.
+    reivindicada = banco.fila.reivindicar(tipo=TIPO_COLETAR_MERCADO)
+    assert reivindicada is not None and reivindicada.id == coleta
+    assert banco.fila.reivindicar(tipo=TIPO_COLETAR_MERCADO) is None
+    seguinte = banco.fila.reivindicar()
+    assert seguinte is not None and seguinte.id == classif
 
 
 def test_duas_threads_nunca_reivindicam_a_mesma_tarefa(caminho, banco):

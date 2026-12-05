@@ -2043,8 +2043,13 @@
         "type": "string"
       },
       "TarefaDto": {
-        "description": "Sem dados financeiros: `itens` e so a quantidade de transacoes do lote.",
+        "description": "Sem dados financeiros: `itens` e so a quantidade de transacoes do lote.\n`criada_em` (UTC) permite medir ha quanto tempo a tarefa espera na fila.",
         "properties": {
+          "criada_em": {
+            "format": "date-time",
+            "title": "Criada Em",
+            "type": "string"
+          },
           "erro": {
             "anyOf": [
               {
@@ -2082,7 +2087,8 @@
           "status",
           "tentativas",
           "erro",
-          "itens"
+          "itens",
+          "criada_em"
         ],
         "title": "TarefaDto",
         "type": "object"
@@ -3769,6 +3775,25 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "description": "Filtra pelo tipo (ex.: coletar_mercado)",
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9_]{1,40}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra pelo tipo (ex.: coletar_mercado)",
+              "title": "Tipo"
             }
           }
         ],

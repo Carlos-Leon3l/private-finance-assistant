@@ -3,9 +3,13 @@
  * `useTarefas` repete a cada 3 s so enquanto houver tarefa ativa. Quando a coleta sai de
  * ativa, aplica o evento `coleta_concluida` (cotacoes, manchetes e resumo recarregam).
  *
+ * So a fila da coleta e consultada (`/tarefas?tipo=coletar_mercado`): tarefas de
+ * classificacao pendentes nao mantem o polling desta tela.
+ *
  * Worker parado: a API nao sabe se o worker esta rodando. O sinal e o mesmo da casca
  * (`/saude`: fora do ar = erro) mais a fila: tarefa que continua `pendente` (ninguem pegou)
- * por mais de `ESPERA_WORKER_MS` = o worker nao esta processando.
+ * por mais de `ESPERA_WORKER_MS` desde `criada_em` (hora da API, nao a da montagem da tela)
+ * = o worker nao esta processando.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +18,7 @@ import { invalidarApos, useAtualizarMercado, useSaude, useTarefas } from "../../
 
 export const TIPO_COLETA = "coletar_mercado";
 export const ESPERA_WORKER_MS = 20_000;
+const CONSULTA_COLETA = { tipo: TIPO_COLETA } as const;
 
 export type FaseColeta = "parada" | "pendente" | "processando";
 
@@ -42,7 +47,7 @@ function coletaAtiva(tarefas: readonly Tarefa[] | undefined): Tarefa | undefined
 
 export function useColeta(): EstadoColeta {
   const qc = useQueryClient();
-  const tarefas = useTarefas();
+  const tarefas = useTarefas(CONSULTA_COLETA);
   const saude = useSaude();
   const pedido = useAtualizarMercado();
   const [acompanhada, setAcompanhada] = useState<number | null>(null);
@@ -50,27 +55,24 @@ export function useColeta(): EstadoColeta {
   const fase: FaseColeta =
     ativa === undefined ? "parada" : ativa.status === "pendente" ? "pendente" : "processando";
 
-  // Desde quando a coleta ativa esta "pendente" (relogio local; zera quando muda).
-  const pendenteDesde = useRef<{ id: number; desde: number } | null>(null);
-  if (fase === "pendente" && ativa !== undefined) {
-    if (pendenteDesde.current?.id !== ativa.id) {
-      pendenteDesde.current = { id: ativa.id, desde: Date.now() };
-    }
-  } else {
-    pendenteDesde.current = null;
-  }
-  // Cada leitura da fila (a cada 3 s) re-renderiza e reavalia o tempo de espera.
+  // Prazo do aviso, contado da `criada_em` da API (sem data valida, sem aviso).
+  const criadaEm = fase === "pendente" ? Date.parse(ativa?.criada_em ?? "") : Number.NaN;
+  const limite = Number.isNaN(criadaEm) ? null : criadaEm + ESPERA_WORKER_MS;
+  // Cada leitura da fila (a cada 3 s) re-renderiza e reavalia; o timer cobre o instante exato.
   void tarefas.dataUpdatedAt;
   const [, forcar] = useState(0);
   useEffect(() => {
-    if (fase !== "pendente") {
+    if (limite === null) {
       return undefined;
     }
-    const t = window.setTimeout(() => forcar((n) => n + 1), ESPERA_WORKER_MS);
+    const falta = limite - Date.now();
+    if (falta <= 0) {
+      return undefined;
+    }
+    const t = window.setTimeout(() => forcar((n) => n + 1), falta);
     return () => window.clearTimeout(t);
-  }, [fase]);
-  const workerParado =
-    pendenteDesde.current !== null && Date.now() - pendenteDesde.current.desde >= ESPERA_WORKER_MS;
+  }, [limite]);
+  const workerParado = limite !== null && Date.now() >= limite;
 
   // Transicao ativa -> inativa: a coleta terminou (bem ou mal). Recarrega o mercado.
   const ativaAntes = useRef<boolean | undefined>(undefined);

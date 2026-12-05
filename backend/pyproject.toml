@@ -24,7 +24,7 @@ dev = ["pytest", "pip-audit"]
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tests/apoio"]
 testpaths = ["tests"]
 markers = [
     "ia_local: fumaca com a IA local real (manual, requer LM Studio)",
