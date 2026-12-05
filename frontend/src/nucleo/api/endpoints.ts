@@ -6,7 +6,7 @@
  * - Toda funcao aceita `AbortSignal` (via `OpcoesEndpoint`).
  * - Nada aqui escreve no console nem guarda payloads.
  */
-import type { ClienteApi } from "./cliente";
+import { type ClienteApi, ehErroApi } from "./cliente";
 import type { components, operations } from "./schema";
 
 type Esquemas = components["schemas"];
@@ -51,6 +51,24 @@ export type Reprocessamento = RespostaJson<
   "reprocessar_classificacao_api_v1_classificacao_reprocessar_post",
   202
 >;
+
+export type Mercado = RespostaJson<"mercado_api_v1_mercado_get", 200>;
+export type IndicadorMercado = Esquemas["IndicadorDto"];
+export type AtivoMercado = Esquemas["AtivoMercadoDto"];
+export type SerieMercado = RespostaJson<"serie_api_v1_mercado_serie_get", 200>;
+export type SerieAtivo = Esquemas["SerieAtivoDto"];
+export type PontoSerie = Esquemas["PontoDto"];
+export type AtivoAcompanhado = Esquemas["AtivoDto"];
+export type NovoAtivo = Esquemas["NovoAtivoEntrada"];
+export type AtualizacaoAtivo = Esquemas["AtualizarAtivoEntrada"];
+export type TipoAtivo = Esquemas["TipoAtivo"];
+export type FonteNoticia = Esquemas["FonteNoticiaDto"];
+export type NovaFonte = Esquemas["NovaFonteEntrada"];
+export type AtualizacaoFonte = Esquemas["AtualizarFonteEntrada"];
+export type Noticia = Esquemas["NoticiaDto"];
+export type Briefing = Esquemas["BriefingDto"];
+export type TarefaEnfileirada = RespostaJson<"atualizar_api_v1_mercado_atualizar_post", 202>;
+export type PeriodoSerie = NonNullable<Consulta<"serie_api_v1_mercado_serie_get">["periodo"]>;
 
 export type ConsultaTransacoes = Consulta<"listar_transacoes_api_v1_transacoes_get">;
 /** Filtros da lista de transacoes (sem paginacao). */
@@ -137,6 +155,32 @@ export interface Endpoints {
   desfazerImportacao(importacaoId: number, o?: OpcoesEndpoint): Promise<void>;
   tarefas(consulta?: ConsultaTarefas, o?: OpcoesEndpoint): Promise<Tarefa[]>;
   reprocessar(incluirRevisao?: boolean, o?: OpcoesEndpoint): Promise<Reprocessamento>;
+  /** Indicadores, ativos (variacoes prontas) e a ultima coleta. */
+  mercado(o?: OpcoesEndpoint): Promise<Mercado>;
+  /** Series base 100 dos ativos acompanhados no periodo, com o CDI de referencia. */
+  serieMercado(periodo: PeriodoSerie, o?: OpcoesEndpoint): Promise<SerieMercado>;
+  /** Enfileira a coleta (idempotente: com outra ativa, devolve a mesma tarefa). */
+  atualizarMercado(o?: OpcoesEndpoint): Promise<TarefaEnfileirada>;
+  ativos(o?: OpcoesEndpoint): Promise<AtivoAcompanhado[]>;
+  criarAtivo(entrada: NovoAtivo, o?: OpcoesEndpoint): Promise<AtivoAcompanhado>;
+  atualizarAtivo(
+    ativoId: number,
+    entrada: AtualizacaoAtivo,
+    o?: OpcoesEndpoint,
+  ): Promise<AtivoAcompanhado>;
+  removerAtivo(ativoId: number, o?: OpcoesEndpoint): Promise<void>;
+  fontesNoticias(o?: OpcoesEndpoint): Promise<FonteNoticia[]>;
+  criarFonte(entrada: NovaFonte, o?: OpcoesEndpoint): Promise<FonteNoticia>;
+  atualizarFonte(
+    fonteId: number,
+    entrada: AtualizacaoFonte,
+    o?: OpcoesEndpoint,
+  ): Promise<FonteNoticia>;
+  removerFonte(fonteId: number, o?: OpcoesEndpoint): Promise<void>;
+  /** Manchetes mais recentes (`limite` 1..100; padrao da API: 20). */
+  noticias(limite?: number, o?: OpcoesEndpoint): Promise<Noticia[]>;
+  /** Ultimo resumo do dia; `null` quando ainda nao ha (404 `briefing_inexistente`). */
+  briefing(o?: OpcoesEndpoint): Promise<Briefing | null>;
 }
 
 export function criarEndpoints(cliente: ClienteApi): Endpoints {
@@ -220,5 +264,35 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
         undefined,
         opcoes(o),
       ),
+    mercado: (o) => cliente.get("/mercado", opcoes(o)),
+    serieMercado: (periodo, o) =>
+      cliente.get(`/mercado/serie${montarConsulta({ periodo })}`, opcoes(o)),
+    atualizarMercado: (o) => cliente.post("/mercado/atualizar", undefined, opcoes(o)),
+    ativos: (o) => cliente.get("/mercado/ativos", opcoes(o)),
+    criarAtivo: (entrada, o) => cliente.post("/mercado/ativos", entrada, opcoes(o)),
+    atualizarAtivo: (ativoId, entrada, o) =>
+      cliente.patch(`/mercado/ativos/${id(ativoId)}`, entrada, opcoes(o)),
+    removerAtivo: (ativoId, o) => cliente.delete(`/mercado/ativos/${id(ativoId)}`, opcoes(o)),
+    fontesNoticias: (o) => cliente.get("/noticias/fontes", opcoes(o)),
+    criarFonte: (entrada, o) => cliente.post("/noticias/fontes", entrada, opcoes(o)),
+    atualizarFonte: (fonteId, entrada, o) =>
+      cliente.patch(`/noticias/fontes/${id(fonteId)}`, entrada, opcoes(o)),
+    removerFonte: (fonteId, o) => cliente.delete(`/noticias/fontes/${id(fonteId)}`, opcoes(o)),
+    noticias: (limite, o) => {
+      if (limite !== undefined && (!Number.isSafeInteger(limite) || limite < 1 || limite > 100)) {
+        throw new RangeError("limite deve ser um inteiro entre 1 e 100");
+      }
+      return cliente.get(`/noticias${montarConsulta({ limite })}`, opcoes(o));
+    },
+    briefing: async (o) => {
+      try {
+        return await cliente.get<Briefing>("/briefing", opcoes(o));
+      } catch (erro) {
+        if (ehErroApi(erro) && erro.status === 404 && erro.codigo === "briefing_inexistente") {
+          return null;
+        }
+        throw erro;
+      }
+    },
   };
 }

@@ -10,6 +10,8 @@ export interface PropsSparkline {
   /** Se informado, vira imagem com esse texto; senao e decorativa (aria-hidden). */
   readonly descricao?: string;
   readonly className?: string | undefined;
+  /** `false`: o eixo vai do menor ao maior valor (cotacoes); padrao inclui o zero. */
+  readonly incluirZero?: boolean;
 }
 
 /**
@@ -23,8 +25,9 @@ export function Sparkline({
   altura = 30,
   descricao,
   className,
+  incluirZero = true,
 }: PropsSparkline) {
-  const pontos = pontosSparkline(valores, largura, altura);
+  const pontos = pontosSparkline(valores, largura, altura, incluirZero);
   const ultimo = pontos[pontos.length - 1];
   if (ultimo === undefined) {
     return null;

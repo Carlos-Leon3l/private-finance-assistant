@@ -1,0 +1,224 @@
+/* Tela Mercado (RF-07). Layout geral, cartoes e grades vem de Painel.module.css; listas e
+ * formularios da folha, de Categorias.module.css. Aqui so o que e proprio do mercado. */
+
+.acoesCabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.coleta {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+/* Seletor de periodo do grafico (botoes com aria-pressed). */
+.periodos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.periodo {
+  min-height: var(--alvo-toque);
+  min-width: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.periodo:hover {
+  background: var(--cor-superficie-2);
+}
+
+.periodo[aria-pressed="true"] {
+  border-color: var(--cor-acento);
+  background: var(--cor-acento);
+  color: var(--cor-acento-texto);
+}
+
+/* Lista de ativos: cada linha e um botao (filtro cruzado com o grafico). */
+.ativos {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ativo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "nome valor"
+    "variacoes tendencia";
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-3);
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: var(--espaco-3) var(--espaco-2);
+  border: var(--borda-fina) solid transparent;
+  border-bottom-color: var(--cor-borda);
+  border-radius: var(--raio-2);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ativo:hover {
+  background: var(--cor-superficie-2);
+}
+
+.ativo[aria-pressed="true"] {
+  border-color: var(--cor-selecao);
+  box-shadow: inset 0 0 0 1px var(--cor-selecao);
+}
+
+.nomeAtivo {
+  grid-area: nome;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-2);
+  min-width: 0;
+  font-weight: var(--peso-forte);
+}
+
+.codigo {
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-normal);
+  color: var(--cor-texto-suave);
+}
+
+.valorAtivo {
+  grid-area: valor;
+  justify-self: end;
+  font-family: var(--fonte-numero);
+  font-variant-numeric: tabular-nums;
+}
+
+.variacoes {
+  grid-area: variacoes;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-3);
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+}
+
+.tendenciaAtivo {
+  grid-area: tendencia;
+  justify-self: end;
+}
+
+.ponto {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+
+/* Resumo do dia */
+.resumo {
+  max-width: var(--largura-leitura);
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-lg);
+  line-height: 1.5;
+}
+
+.origem {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+}
+
+/* Manchetes */
+.manchetes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manchete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding-block: var(--espaco-3);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+}
+
+.manchete:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.manchete a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--espaco-1);
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.manchete a svg {
+  flex: none;
+  align-self: center;
+}
+
+.fonteManchete {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-suave);
+}
+
+/* Folha "Editar lista" */
+.secaoFolha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.secaoFolha + .secaoFolha {
+  padding-top: var(--espaco-4);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+}
+
+.tituloSecao {
+  font-size: var(--texto-lg);
+}
+
+.alternar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  font-size: var(--texto-sm);
+  cursor: pointer;
+}
+
+.alternar input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--cor-acento);
+}
+
+.erroApi {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  font-size: var(--texto-sm);
+  color: var(--cor-saida);
+}

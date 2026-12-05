@@ -61,6 +61,7 @@ describe("casca (RF-02)", () => {
     ["/transacoes", "Transações"],
     ["/importar", "Importar"],
     ["/categorias", "Categorias"],
+    ["/mercado", "Mercado"],
   ])("rota %s abre a tela %s e marca o destino atual", async (caminho, nome) => {
     renderizar(caminho);
     await screen.findByRole("heading", { level: 1, name: nome });
@@ -70,6 +71,7 @@ describe("casca (RF-02)", () => {
     expect(links.map((l) => l.textContent)).toEqual([
       "Painel",
       "Transações",
+      "Mercado",
       "Importar",
       "Categorias",
     ]);
@@ -235,6 +237,7 @@ describe("menu lateral retratil (PC)", () => {
     expect(links.map((l) => l.textContent)).toEqual([
       "Painel",
       "Transações",
+      "Mercado",
       "Importar",
       "Categorias",
     ]);

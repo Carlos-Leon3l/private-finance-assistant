@@ -15,7 +15,14 @@ export type Mutacao =
   | "excluir_regra"
   | "definir_orcamento"
   | "remover_orcamento"
-  | "reprocessar";
+  | "reprocessar"
+  | "atualizar_mercado"
+  | "criar_ativo"
+  | "atualizar_ativo"
+  | "remover_ativo"
+  | "criar_fonte"
+  | "atualizar_fonte"
+  | "remover_fonte";
 
 const APOS_IMPORTACAO: readonly Raiz[] = [
   "resumo",
@@ -37,10 +44,17 @@ const APOS_CATEGORIA_OU_REGRA: readonly Raiz[] = [
   "transacoes",
 ];
 
+/** Mudou a lista de ativos: a lista, os cartoes/variacoes e as series do grafico. */
+const APOS_ATIVO: readonly Raiz[] = ["ativos", "mercado", "seriemercado"];
+/** Mudou a lista de fontes: as fontes e as manchetes (remover apaga as manchetes dela). */
+const APOS_FONTE: readonly Raiz[] = ["fontesnoticias", "noticias"];
+
 /** Eventos que nao sao mutacoes do usuario, mas tambem deixam o cache velho. */
 export type Evento =
   /** A fila de classificacao esvaziou (havia tarefa pendente/processando e nao ha mais). */
-  "fila_concluida";
+  | "fila_concluida"
+  /** A coleta de mercado terminou (com sucesso ou falha): cotacoes e manchetes novas. */
+  | "coleta_concluida";
 
 export type Gatilho = Mutacao | Evento;
 
@@ -62,6 +76,15 @@ export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   remover_orcamento: ["orcamentos", "analise"],
   // Reprocessar enfileira tarefas e devolve transacoes para a fila.
   reprocessar: ["tarefas", "saude", "transacoes", "resumo", "analise", "meses"],
+  coleta_concluida: ["mercado", "seriemercado", "noticias", "briefing", "ativos", "tarefas"],
+  // Pedir a coleta so enfileira: a fila e a saude mudam (as cotacoes, so ao concluir).
+  atualizar_mercado: ["tarefas", "saude"],
+  criar_ativo: APOS_ATIVO,
+  atualizar_ativo: APOS_ATIVO,
+  remover_ativo: APOS_ATIVO,
+  criar_fonte: APOS_FONTE,
+  atualizar_fonte: APOS_FONTE,
+  remover_fonte: APOS_FONTE,
 };
 
 /** Chaves-prefixo a invalidar apos `gatilho` (mutacao ou evento). */

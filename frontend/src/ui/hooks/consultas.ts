@@ -2,7 +2,12 @@
  * Hooks FINOS de leitura: so adaptam o nucleo (endpoints, chaves, polling) ao TanStack Query.
  * Nenhuma regra de negocio mora aqui.
  */
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import {
   type ConsultaTarefas,
@@ -15,6 +20,7 @@ import {
   intervaloSaude,
   intervaloTarefas,
   type PaginaTransacoes,
+  type PeriodoSerie,
 } from "../../nucleo";
 import { deveRetentar } from "../app/consultas";
 import { useClienteApi } from "../app/contexto";
@@ -141,6 +147,67 @@ export function useImportacoes() {
   return useQuery({
     queryKey: chaves.importacoes(),
     queryFn: ({ signal }) => api.importacoes({ signal }),
+    retry: deveRetentar,
+  });
+}
+
+/** Indicadores, ativos e ultima coleta (`/mercado`). */
+export function useMercado() {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.mercado(),
+    queryFn: ({ signal }) => api.mercado({ signal }),
+    retry: deveRetentar,
+  });
+}
+
+/** Series base 100 do periodo (uma chave por periodo; trocar de periodo nao refaz os outros). */
+export function useSerieMercado(periodo: PeriodoSerie, ligada = true) {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.serieMercado(periodo),
+    queryFn: ({ signal }) => api.serieMercado(periodo, { signal }),
+    enabled: ligada,
+    retry: deveRetentar,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAtivos(ligada = true) {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.ativos(),
+    queryFn: ({ signal }) => api.ativos({ signal }),
+    enabled: ligada,
+    retry: deveRetentar,
+  });
+}
+
+export function useFontesNoticias(ligada = true) {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.fontesNoticias(),
+    queryFn: ({ signal }) => api.fontesNoticias({ signal }),
+    enabled: ligada,
+    retry: deveRetentar,
+  });
+}
+
+export function useNoticias(limite = 20) {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.noticias(limite),
+    queryFn: ({ signal }) => api.noticias(limite, { signal }),
+    retry: deveRetentar,
+  });
+}
+
+/** Ultimo resumo do dia; `data === null` = ainda nao ha resumo. */
+export function useBriefing() {
+  const api = useEndpoints();
+  return useQuery({
+    queryKey: chaves.briefing(),
+    queryFn: ({ signal }) => api.briefing({ signal }),
     retry: deveRetentar,
   });
 }

@@ -7,10 +7,14 @@
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
+  AtualizacaoAtivo,
   AtualizacaoCategoria,
+  AtualizacaoFonte,
   CorrecaoEntrada,
   EntradaImportacao,
   NovaCategoria,
+  NovaFonte,
+  NovoAtivo,
 } from "../../nucleo";
 import { useEndpoints } from "./consultas";
 import { comSinal, invalidarApos } from "./invalidar";
@@ -118,6 +122,76 @@ export function useExcluirRegra() {
     mutationFn: (v: { readonly regraId: number } & ComSinal) =>
       api.excluirRegra(v.regraId, comSinal(v.signal)),
     onSuccess: () => invalidarApos(qc, "excluir_regra"),
+  });
+}
+
+/** POST /mercado/atualizar: so enfileira (202). O andamento vem de /tarefas. */
+export function useAtualizarMercado() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: ComSinal = {}) => api.atualizarMercado(comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "atualizar_mercado"),
+  });
+}
+
+export function useCriarAtivo() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly entrada: NovoAtivo } & ComSinal) =>
+      api.criarAtivo(v.entrada, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "criar_ativo"),
+  });
+}
+
+export function useAtualizarAtivo() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly ativoId: number; readonly entrada: AtualizacaoAtivo } & ComSinal) =>
+      api.atualizarAtivo(v.ativoId, v.entrada, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "atualizar_ativo"),
+  });
+}
+
+export function useRemoverAtivo() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly ativoId: number } & ComSinal) =>
+      api.removerAtivo(v.ativoId, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "remover_ativo"),
+  });
+}
+
+export function useCriarFonte() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly entrada: NovaFonte } & ComSinal) =>
+      api.criarFonte(v.entrada, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "criar_fonte"),
+  });
+}
+
+export function useAtualizarFonte() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly fonteId: number; readonly entrada: AtualizacaoFonte } & ComSinal) =>
+      api.atualizarFonte(v.fonteId, v.entrada, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "atualizar_fonte"),
+  });
+}
+
+export function useRemoverFonte() {
+  const api = useEndpoints();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { readonly fonteId: number } & ComSinal) =>
+      api.removerFonte(v.fonteId, comSinal(v.signal)),
+    onSuccess: () => invalidarApos(qc, "remover_fonte"),
   });
 }
 

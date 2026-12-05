@@ -91,13 +91,15 @@ export function pontosSparkline(
   valores: readonly number[],
   largura: number,
   altura: number,
+  incluirZero = true,
 ): Array<{ x: number; y: number }> {
   const finitos = valores.filter((v) => Number.isFinite(v));
   if (finitos.length === 0) {
     return [];
   }
-  const maximo = Math.max(...finitos, 1);
-  const minimo = Math.min(...finitos, 0);
+  // Cotacoes (mercado) usam so a faixa dos proprios valores: com o zero, a linha ficaria reta.
+  const maximo = incluirZero ? Math.max(...finitos, 1) : Math.max(...finitos);
+  const minimo = incluirZero ? Math.min(...finitos, 0) : Math.min(...finitos);
   const faixa = maximo - minimo || 1;
   const n = finitos.length;
   return finitos.map((v, i) => ({
