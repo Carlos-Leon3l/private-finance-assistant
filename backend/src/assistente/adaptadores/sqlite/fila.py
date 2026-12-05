@@ -229,13 +229,15 @@ class FilaSqlite:
                 (self._s.agora_texto(), tarefa.id),
             )
 
-    def registrar_falha(self, tarefa: Tarefa, codigo: str) -> StatusTarefa:
+    def registrar_falha(
+        self, tarefa: Tarefa, codigo: str, *, definitiva: bool = False
+    ) -> StatusTarefa:
         codigo_seguro = sanitizar_codigo_erro(codigo)
         tarefa_id = tarefa.id
         with self._s.transacao():
             atual = self._exigir_reivindicacao(tarefa)
             tentativas = atual["tentativas"]
-            if tentativas >= atual["max_tentativas"]:
+            if definitiva or tentativas >= atual["max_tentativas"]:
                 self._falhar([tarefa_id], codigo_seguro)
                 return StatusTarefa.FALHOU
             indice = min(max(tentativas - 1, 0), len(ESPERAS_ENTRE_TENTATIVAS) - 1)

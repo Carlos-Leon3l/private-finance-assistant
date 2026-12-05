@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom ficticio</title>
+  <entry>
+    <title type="html">Bolsa &lt;i&gt;sobe&lt;/i&gt;</title>
+    <link rel="enclosure" href="https://cdn.exemplo/img.jpg"/>
+    <link rel="alternate" href="https://atom.exemplo/1"/>
+    <updated>2026-12-03T12:30:00+01:00</updated>
+    <summary>resumo descartado</summary>
+  </entry>
+  <entry>
+    <title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Dolar <b>cai</b></div></title>
+    <link href="https://atom.exemplo/2"/>
+    <published>2026-12-02T08:00:00Z</published>
+  </entry>
+</feed>

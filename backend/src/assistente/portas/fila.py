@@ -135,8 +135,13 @@ class Fila(Protocol):
 
     def concluir(self, tarefa: Tarefa) -> None: ...
 
-    def registrar_falha(self, tarefa: Tarefa, codigo: str) -> StatusTarefa:
-        """Falha transitoria (rede/timeout/5xx): agenda nova tentativa ou marca `falhou`."""
+    def registrar_falha(
+        self, tarefa: Tarefa, codigo: str, *, definitiva: bool = False
+    ) -> StatusTarefa:
+        """Falha transitoria (rede/timeout/5xx): agenda nova tentativa ou marca `falhou`.
+
+        `definitiva=True` (ex.: tipo desconhecido, fontes nao configuradas): vai direto a
+        `falhou`, sem novas tentativas."""
         ...
 
     def registrar_json_invalido(self, tarefa: Tarefa) -> StatusTarefa:
