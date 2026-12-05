@@ -290,16 +290,16 @@ class MercadoSqlite:
                 raise ViolacaoIntegridade("violacao de integridade do banco") from None
         return len(linhas)
 
-    def serie(self, serie: str, desde: date | None = None) -> list[Ponto]:
-        if desde is None:
-            linhas = self._conn.execute(
-                "SELECT data, valor_e4 FROM cotacoes WHERE serie = ? ORDER BY data", (serie,)
-            )
-        else:
-            linhas = self._conn.execute(
-                "SELECT data, valor_e4 FROM cotacoes WHERE serie = ? AND data >= ? ORDER BY data",
-                (serie, _exigir_data(desde)),
-            )
+    def serie(self, serie: str, desde: date | None = None, ate: date | None = None) -> list[Ponto]:
+        sql = "SELECT data, valor_e4 FROM cotacoes WHERE serie = ?"
+        parametros: list[object] = [serie]
+        if desde is not None:
+            sql += " AND data >= ?"
+            parametros.append(_exigir_data(desde))
+        if ate is not None:
+            sql += " AND data <= ?"
+            parametros.append(_exigir_data(ate))
+        linhas = self._conn.execute(sql + " ORDER BY data", parametros)
         return [Ponto(date.fromisoformat(r[0]), r[1]) for r in linhas]
 
     def ultima_data(self, serie: str) -> date | None:

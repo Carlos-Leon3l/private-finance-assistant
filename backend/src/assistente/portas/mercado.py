@@ -223,8 +223,8 @@ class RepositorioMercado(Protocol):
         """Upsert idempotente por (serie, data); lacunas ignoradas. Devolve os gravados."""
         ...
 
-    def serie(self, serie: str, desde: date | None = None) -> list[Ponto]:
-        """Pontos em ordem de data (a partir de `desde`, inclusive)."""
+    def serie(self, serie: str, desde: date | None = None, ate: date | None = None) -> list[Ponto]:
+        """Pontos em ordem de data, de `desde` ate `ate` (ambos inclusive; `None` = aberto)."""
         ...
 
     def ultima_data(self, serie: str) -> date | None: ...

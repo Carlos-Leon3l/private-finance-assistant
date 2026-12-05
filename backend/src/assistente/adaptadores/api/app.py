@@ -21,6 +21,7 @@ from assistente.adaptadores.api.rotas import (
     consultas,
     frontend,
     importacoes,
+    mercado,
     orcamentos,
     sistema,
 )
@@ -95,7 +96,7 @@ def criar_app(
     )
     app.state.contexto = contexto
     registrar_tratadores(app)
-    for modulo in (importacoes, consultas, categorias, orcamentos, sistema):
+    for modulo in (importacoes, consultas, categorias, orcamentos, sistema, mercado):
         app.include_router(modulo.router)
     frontend.registrar(app, config.frontend_dir)  # por ultimo: so pega o que sobrou
     app.add_middleware(MiddlewareBorda, hosts_permitidos=hosts_permitidos(config))

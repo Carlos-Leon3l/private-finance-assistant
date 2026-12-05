@@ -71,7 +71,7 @@ def test_para_e4_rejeita(entrada):
 def test_series_e_indicadores():
     assert serie_bcb(432) == "bcb:432"
     assert serie_yahoo("^bvsp") == "yahoo:^BVSP"
-    assert [i.serie for i in INDICADORES_BCB] == ["bcb:432", "bcb:4389", "bcb:433"]
+    assert [i.serie for i in INDICADORES_BCB] == ["bcb:432", "bcb:4389", "bcb:433", "bcb:1"]
     with pytest.raises(ValueError):
         serie_bcb(0)
 
