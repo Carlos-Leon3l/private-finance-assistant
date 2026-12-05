@@ -1,4 +1,4 @@
-"""Worker da fila de classificacao (RF-07): `python -m assistente.worker [--uma-vez]`.
+"""Worker da fila (RF-07, RF-04, RF-06): `python -m assistente.worker [--uma-vez]`.
 
 A cada iteracao devolve tarefas presas (> 10 min em `processando`) e processa a proxima
 tarefa disponivel; sem tarefa, dorme `--intervalo` segundos. Ctrl+C (SIGINT) ou SIGTERM
@@ -7,12 +7,16 @@ pedem a parada: a tarefa em andamento termina antes e o worker sai no fim da ite
 tarefa disponivel agora.
 
 Despacho por `tarefa.tipo` (RF-04): `classificar` segue o caminho de sempre;
-`coletar_mercado` roda `aplicacao.coletar_mercado` com as `fontes` injetadas. Enquanto os
-coletores reais nao forem ligados (#30), `main` nao tem fontes: a tarefa de coleta (pedida
-pela API) vai direto a `falhou` com o codigo `fontes_nao_configuradas` (sem novas
-tentativas nem pausa) e o laco segue; tipo sem processador falha com `tipo_desconhecido`.
-Sem fontes, `main` tambem nao liga o agendador (evita tarefas que so falham).
-Com `agendador`, cada volta do laco verifica as janelas (dias uteis 09:00 e 18:30, UTC-03:00).
+`coletar_mercado` roda `aplicacao.coletar_mercado` com as `fontes` injetadas e, ao fim,
+o gancho `apos_coleta` gera o resumo do dia (`aplicacao.briefing`, RF-06). Sem fontes, a
+tarefa de coleta vai direto a `falhou` com `fontes_nao_configuradas` (sem novas
+tentativas nem pausa); tipo sem processador falha com `tipo_desconhecido`.
+
+`main` liga os coletores reais (BCB, Yahoo e RSS sobre `ClienteSeguro`, com prazo de
+10 s por requisicao, entao nenhuma thread de coleta fica presa por muito tempo) e o
+redator do briefing (mesmo servidor de IA do classificador). O agendador (dias uteis
+09:00 e 18:30, UTC-03:00) so roda no modo continuo: `--uma-vez` processa apenas o que ja
+esta na fila. Testes injetam `fabrica_fontes`/`fabrica_redator` (nunca rede).
 
 Privacidade (RNF-01): os logs trazem so ids, contagens, codigos e duracoes.
 """
@@ -26,9 +30,13 @@ from collections.abc import Callable, Sequence
 from types import FrameType
 
 from assistente.adaptadores.ia.lmstudio import ClassificadorLMStudio
+from assistente.adaptadores.ia.redator_lmstudio import RedatorLMStudio
+from assistente.adaptadores.mercado import ClienteSeguro, FonteBCB, FonteRSS, FonteYahoo
+from assistente.adaptadores.mercado.rede_segura import TIMEOUT_SEGUNDOS
 from assistente.adaptadores.sqlite.conexao import Relogio, agora_utc
 from assistente.adaptadores.sqlite.repositorios import BancoSqlite, abrir_banco_da_config
 from assistente.aplicacao.agendador import Agendador
+from assistente.aplicacao.briefing import gancho_briefing
 from assistente.aplicacao.classificar import ProcessadorTarefa, processar_proxima_tarefa
 from assistente.aplicacao.coletar_mercado import (
     AposColeta,
@@ -36,11 +44,18 @@ from assistente.aplicacao.coletar_mercado import (
     ResultadoColeta,
     processar_tarefa_coleta,
 )
-from assistente.config import PADRAO_IA_TIMEOUT, carregar_config
+from assistente.config import PADRAO_IA_TIMEOUT, Config, carregar_config
 from assistente.portas.fila import TIPO_COLETAR_MERCADO, Tarefa
-from assistente.portas.ia import ClassificadorIA
+from assistente.portas.ia import ClassificadorIA, RedatorIA
 
-__all__ = ["INTERVALO_PADRAO", "PAUSA_APOS_FALHA", "Parada", "executar", "main"]
+__all__ = [
+    "INTERVALO_PADRAO",
+    "PAUSA_APOS_FALHA",
+    "Parada",
+    "criar_fontes_reais",
+    "executar",
+    "main",
+]
 
 _log = logging.getLogger(__name__)
 
@@ -49,6 +64,17 @@ PAUSA_APOS_FALHA = 5.0
 TIMEOUT_IA = float(PADRAO_IA_TIMEOUT)  # RNF-04 (sobrescrito por ASSISTENTE_IA_TIMEOUT)
 
 Dormir = Callable[[float], None]
+FabricaFontes = Callable[[], FontesMercado | None]
+FabricaRedator = Callable[[Config], RedatorIA | None]
+
+
+def criar_fontes_reais(rede: ClienteSeguro) -> FontesMercado:
+    """Coletores reais (#27) sobre um cliente seguro com prazo por requisicao."""
+    return FontesMercado(
+        indicadores=FonteBCB(rede),
+        cotacoes=FonteYahoo(rede),
+        noticias=FonteRSS(rede),
+    )
 
 
 class Parada:
@@ -163,6 +189,8 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     fabrica_ia: Callable[[str, str], ClassificadorIA] | None = None,
+    fabrica_fontes: FabricaFontes | None = None,
+    fabrica_redator: FabricaRedator | None = None,
     dormir: Dormir | None = None,
     relogio: Relogio = agora_utc,
 ) -> int:
@@ -176,6 +204,8 @@ def main(
     anterior_term = signal.signal(signal.SIGTERM, parada.pedir)
     anterior_int = signal.signal(signal.SIGINT, parada.pedir)
     lmstudio: ClassificadorLMStudio | None = None
+    redator_real: RedatorLMStudio | None = None
+    rede: ClienteSeguro | None = None
     try:
         if fabrica_ia is not None:
             ia = fabrica_ia(config.ia_url, config.ia_modelo)
@@ -188,7 +218,35 @@ def main(
                 prefill=config.ia_prefill,
             )
             ia = lmstudio
-        _log.info("worker: iniciado uma_vez=%s intervalo_s=%s", args.uma_vez, args.intervalo)
+        if fabrica_fontes is not None:
+            fontes = fabrica_fontes()
+        else:
+            rede = ClienteSeguro(timeout=TIMEOUT_SEGUNDOS)
+            fontes = criar_fontes_reais(rede)
+        redator: RedatorIA | None
+        if fabrica_redator is not None:
+            redator = fabrica_redator(config)
+        else:
+            redator_real = RedatorLMStudio(
+                config.ia_url,
+                config.ia_modelo,
+                timeout=float(config.ia_timeout),
+                chave=config.ia_chave,
+                prefill=config.ia_prefill,
+            )
+            redator = redator_real
+        agendador = (
+            Agendador(banco.fila, banco.mercado, relogio)
+            if fontes is not None and not args.uma_vez
+            else None
+        )
+        _log.info(
+            "worker: iniciado uma_vez=%s intervalo_s=%s coleta=%s agendador=%s",
+            args.uma_vez,
+            args.intervalo,
+            fontes is not None,
+            agendador is not None,
+        )
         executar(
             banco,
             ia,
@@ -197,10 +255,17 @@ def main(
             dormir=dormir,
             relogio=relogio,
             parar=parada,
+            fontes=fontes,
+            agendador=agendador,
+            apos_coleta=gancho_briefing(banco.mercado, redator, relogio=relogio),
         )
     finally:
         if lmstudio is not None:
             lmstudio.close()
+        if redator_real is not None:
+            redator_real.close()
+        if rede is not None:
+            rede.close()
         banco.fechar()
         signal.signal(signal.SIGTERM, anterior_term)
         signal.signal(signal.SIGINT, anterior_int)

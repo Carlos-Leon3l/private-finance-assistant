@@ -1,16 +1,19 @@
 """Worker: despacho por tipo e agendador da coleta (RF-04). Fontes FALSAS, sem rede."""
 
 import logging
+import signal
 from datetime import UTC, date, datetime
 
 import pytest
 
 from assistente import worker
-from assistente.adaptadores.ia.falsa import ClassificadorFalso
+from assistente.adaptadores.ia.falsa import ClassificadorFalso, RedatorFalso
+from assistente.adaptadores.mercado import ClienteSeguro, FonteBCB, FonteRSS, FonteYahoo
+from assistente.adaptadores.mercado.rede_segura import TIMEOUT_SEGUNDOS
 from assistente.adaptadores.sqlite import abrir_banco
 from assistente.aplicacao.agendador import Agendador
 from assistente.aplicacao.coletar_mercado import FontesMercado
-from assistente.dominio.mercado import Ponto
+from assistente.dominio.mercado import OrigemBriefing, Ponto
 from assistente.portas.fila import TIPO_COLETAR_MERCADO, StatusTarefa
 from assistente.portas.mercado import NovaNoticia
 from assistente.portas.repositorio import NovaTransacao
@@ -178,3 +181,91 @@ def test_agendador_no_laco_enfileira_uma_vez_e_coleta(banco, relogio):
     assert n == 1  # so a coleta do inicio (nunca houve sucesso)
     tarefas = banco.fila.listar_tarefas()
     assert [(t.tipo, t.status) for t in tarefas] == [(TIPO_COLETAR_MERCADO, StatusTarefa.CONCLUIDA)]
+
+
+def test_main_liga_coleta_e_gera_briefing_apos_coleta(tmp_path, relogio, monkeypatch):
+    caminho = tmp_path / "main.db"
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        b.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+    monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
+    monkeypatch.setenv("ASSISTENTE_SEGREDO", "segredo-de-teste")
+    falsas = FontesFalsas()
+    redator = RedatorFalso()
+    configs = []
+
+    def fabrica_redator(config):
+        configs.append(config)
+        return redator
+
+    assert (
+        worker.main(
+            ["--uma-vez"],
+            fabrica_ia=lambda *_: ClassificadorFalso(),
+            fabrica_fontes=lambda: _fontes(falsas),
+            fabrica_redator=fabrica_redator,
+            relogio=relogio,
+        )
+        == 0
+    )
+
+    assert falsas.chamadas == 7  # 4 BCB (com PTAX) + 3 ativos do seed
+    assert redator.chamadas == 1
+    assert len(configs) == 1
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        (tarefa,) = b.fila.listar_tarefas()
+        assert tarefa.status is StatusTarefa.CONCLUIDA
+        briefing = b.mercado.ultimo_briefing()
+    assert briefing is not None and briefing.origem is OrigemBriefing.IA
+    assert briefing.fatos["indicadores"]
+
+
+def test_main_uma_vez_nao_liga_o_agendador(tmp_path, relogio, monkeypatch):
+    caminho = tmp_path / "uma.db"
+    monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
+    monkeypatch.setenv("ASSISTENTE_SEGREDO", "segredo-de-teste")
+    falsas = FontesFalsas()
+    worker.main(
+        ["--uma-vez"],
+        fabrica_ia=lambda *_: ClassificadorFalso(),
+        fabrica_fontes=lambda: _fontes(falsas),
+        fabrica_redator=lambda _c: None,
+        relogio=relogio,
+    )
+    assert falsas.chamadas == 0
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        assert b.fila.listar_tarefas() == []
+
+
+def test_main_continuo_liga_o_agendador_e_o_briefing(tmp_path, relogio, monkeypatch):
+    caminho = tmp_path / "continuo.db"
+    monkeypatch.setenv("ASSISTENTE_DB_PATH", str(caminho))
+    monkeypatch.setenv("ASSISTENTE_SEGREDO", "segredo-de-teste")
+    falsas = FontesFalsas()
+    dormidas: list[float] = []
+
+    def dormir(segundos: float) -> None:
+        dormidas.append(segundos)
+        signal.raise_signal(signal.SIGINT)  # pede a parada cooperativa
+
+    worker.main(
+        [],
+        fabrica_ia=lambda *_: ClassificadorFalso(),
+        fabrica_fontes=lambda: _fontes(falsas),
+        fabrica_redator=lambda _c: RedatorFalso("inventa"),
+        dormir=dormir,
+        relogio=relogio,
+    )
+
+    assert falsas.chamadas == 7  # coleta do inicio (nunca houve sucesso)
+    with abrir_banco(caminho, segredo="segredo-de-teste", relogio=relogio) as b:
+        briefing = b.mercado.ultimo_briefing()
+    assert briefing is not None and briefing.origem is OrigemBriefing.DETERMINISTICO
+
+
+def test_fontes_reais_usam_cliente_seguro_com_prazo():
+    with ClienteSeguro() as rede:
+        fontes = worker.criar_fontes_reais(rede)
+        assert isinstance(fontes.indicadores, FonteBCB)
+        assert isinstance(fontes.cotacoes, FonteYahoo)
+        assert isinstance(fontes.noticias, FonteRSS)
+    assert TIMEOUT_SEGUNDOS <= 10

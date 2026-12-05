@@ -21,16 +21,13 @@ from typing import Any
 
 import httpx
 
+from assistente.adaptadores.ia.openai_comum import PREFILL_SEM_PENSAMENTO, extrair_conteudo
 from assistente.dominio.transacao import Sinal
 from assistente.portas.ia import ErroIA, ItemClassificacao, RespostaItem
 
-__all__ = ["ClassificadorLMStudio", "ClassificadorOpenAICompativel"]
+__all__ = ["PREFILL_SEM_PENSAMENTO", "ClassificadorLMStudio", "ClassificadorOpenAICompativel"]
 
 _log = logging.getLogger(__name__)
-
-# O Qwen3.5 ignora "/no_think" e `chat_template_kwargs`; uma mensagem final do assistente
-# com o bloco de pensamento ja fechado faz o modelo responder direto.
-PREFILL_SEM_PENSAMENTO = "<think>\n\n</think>\n\n"
 
 PROMPT_SISTEMA = (
     "Você classifica transações de conta corrente de bancos brasileiros. "
@@ -137,7 +134,7 @@ class ClassificadorLMStudio:
             dados = resposta.json()
         except ValueError:
             raise ErroIA("json_invalido") from None
-        return _extrair_conteudo(dados)
+        return extrair_conteudo(dados)
 
 
 # Nome generico: o adaptador serve a qualquer servidor OpenAI-compativel.
@@ -175,24 +172,6 @@ def montar_corpo(
         "stream": False,
         "messages": mensagens,
     }
-
-
-def _extrair_conteudo(dados: Any) -> str:
-    if not isinstance(dados, dict):
-        raise ErroIA("json_invalido")
-    escolhas = dados.get("choices")
-    if not isinstance(escolhas, list):
-        raise ErroIA("json_invalido")
-    if not escolhas:
-        raise ErroIA("resposta_vazia")
-    primeira = escolhas[0]
-    mensagem = primeira.get("message") if isinstance(primeira, dict) else None
-    conteudo = mensagem.get("content") if isinstance(mensagem, dict) else None
-    if conteudo is None:
-        raise ErroIA("resposta_vazia")
-    if not isinstance(conteudo, str):
-        raise ErroIA("json_invalido")
-    return conteudo
 
 
 def limpar_texto(conteudo: str) -> str:

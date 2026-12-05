@@ -1,7 +1,9 @@
-"""Porta de classificacao por IA local (RF-05.2, RF-05.5, RNF-04).
+"""Portas de IA local: classificacao (RF-05.2, RF-05.5, RNF-04) e redacao do briefing
+(Fase 2, RF-06).
 
 A aplicacao valida o nome da categoria contra a lista permitida (RF-05.3); o adaptador
-apenas devolve o que a IA respondeu para os ids pedidos.
+apenas devolve o que a IA respondeu para os ids pedidos. No briefing, o adaptador so
+devolve o texto da IA; o dominio interpreta o JSON e confere os numeros.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,6 +17,7 @@ __all__ = [
     "ClassificadorIA",
     "ErroIA",
     "ItemClassificacao",
+    "RedatorIA",
     "RespostaItem",
 ]
 
@@ -73,5 +76,18 @@ class ClassificadorIA(Protocol):
     ) -> list[RespostaItem]:
         """Classifica um lote; levanta `ErroIA` em falha de rede/HTTP/formato."""
         ...
+
+    def esta_online(self) -> bool: ...
+
+
+class RedatorIA(Protocol):
+    """Redige o resumo do dia a partir de FATOS publicos ja formatados (RF-06).
+
+    `sistema` e a instrucao fixa, `fatos` o texto montado pelo codigo (cotacoes,
+    indicadores e manchetes; nunca dado do usuario) e `max_tokens` o limite da saida.
+    Devolve o texto cru da IA (sem o bloco `<think>`); falha -> `ErroIA`.
+    """
+
+    def redigir(self, sistema: str, fatos: str, max_tokens: int) -> str: ...
 
     def esta_online(self) -> bool: ...
