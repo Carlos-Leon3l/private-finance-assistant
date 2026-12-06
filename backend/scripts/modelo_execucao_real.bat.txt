@@ -32,6 +32,10 @@ rem set "ASSISTENTE_IA_TIMEOUT=180"
 rem set "ASSISTENTE_IA_LOTE=5"
 rem set "ASSISTENTE_PORTA=8000"
 
+rem Opcional: acesso pelo celular via Tailscale ("tailscale serve --bg 8000"; veja o README).
+rem Troque pelo endereco .ts.net da SUA maquina. A API continua escutando so em 127.0.0.1.
+rem set "ASSISTENTE_HOSTS_EXTRAS=minha-maquina.tailnet-exemplo.ts.net"
+
 rem Opcional: IA de assinatura (nuvem) no formato da API da OpenAI.
 rem ATENCAO: com IA na nuvem as descricoes das transacoes SAEM DO PC e vao
 rem para o servico escolhido. Nunca versione nem compartilhe este .bat com a chave.
