@@ -46,8 +46,17 @@ export const CampoBusca = memo(function CampoBusca({ busca, alterar }: PropsCamp
   const timer = useRef<number | undefined>(undefined);
   const buscaNaUrl = useRef(busca);
   buscaNaUrl.current = busca;
+  // Ultima busca que ESTE campo mandou para a URL e cujo eco ainda nao chegou (`null` =
+  // nenhum). O eco pode chegar depois de a pessoa ja ter digitado de novo: nao e mudanca
+  // "por fora" e nao pode apagar o texto novo nem cancelar a busca agendada.
+  const ecoPendente = useRef<string | undefined | null>(null);
 
   useEffect(() => {
+    const eco = ecoPendente.current === busca;
+    ecoPendente.current = null;
+    if (eco) {
+      return;
+    }
     if (normalizarBusca(atual.current) !== busca) {
       window.clearTimeout(timer.current);
       setTexto(busca ?? "");
@@ -62,6 +71,9 @@ export const CampoBusca = memo(function CampoBusca({ busca, alterar }: PropsCamp
     // Historico: so a 1a busca (vazia -> preenchida) empilha, para "voltar" desfazer a busca
     // inteira; refinar ou apagar o texto substitui a entrada atual.
     const comecou = buscaNaUrl.current === undefined && normalizada !== undefined;
+    if (normalizada !== buscaNaUrl.current) {
+      ecoPendente.current = normalizada;
+    }
     alterar((f) => (normalizada === undefined ? sem(f, "busca") : { ...f, busca: normalizada }), {
       substituir: !comecou,
     });
