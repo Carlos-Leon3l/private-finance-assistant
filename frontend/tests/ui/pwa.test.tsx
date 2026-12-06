@@ -14,11 +14,11 @@ import {
   urlsExternas,
   versaoDoShell,
 } from "../../pwa/plugin";
-import { criarCliente } from "../../src/nucleo";
 import { App } from "../../src/ui/app/App";
 import { aplicarCorDaBarra, COR_DA_BARRA } from "../../src/ui/app/cor-da-barra";
 import { type ControladorPwa, iniciarServiceWorker } from "../../src/ui/app/pwa";
 import { violacoesAxe } from "./axe";
+import { clienteComSessao } from "./cliente-teste";
 
 const RAIZ_FRONTEND = resolve(__dirname, "../..");
 
@@ -473,7 +473,7 @@ describe("registro do Service Worker e banner de atualizacao na Casca", () => {
 
     const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
-      <App cliente={criarCliente()} consultas={consultas} pwa={pwaFalso} />,
+      <App cliente={clienteComSessao()} consultas={consultas} pwa={pwaFalso} />,
     );
     await screen.findByRole("heading", { level: 1, name: "Painel" });
     expect(screen.queryByText(/Nova versão disponível/)).toBeNull();

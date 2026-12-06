@@ -141,7 +141,36 @@ describe("cliente da API", () => {
     expect(erro.status).toBe(403);
     expect(erro.codigo).toBe("origem_invalida");
     expect(erro.mensagem).toContain("127.0.0.1");
+    expect(erro.mensagem).toContain(".ts.net");
     semVazamento(erro);
+  });
+
+  it("429 traz a espera do Retry-After e a mensagem de acesso, sem ecoar nada", async () => {
+    servidor.use(
+      http.post("*/api/v1/sessao", () => {
+        const r = problema(429, "muitas_tentativas");
+        r.headers.set("Retry-After", "42");
+        return r;
+      }),
+    );
+    const erro = await capturar(cliente.post("/sessao", { login: "ana", senha: SEGREDO }));
+    expect(erro.status).toBe(429);
+    expect(erro.codigo).toBe("muitas_tentativas");
+    expect(erro.esperaSegundos).toBe(42);
+    expect(erro.mensagem).toContain("Muitas tentativas");
+    semVazamento(erro);
+  });
+
+  it("401 credenciais_invalidas usa a mensagem unica; 429 sem Retry-After fica sem espera", async () => {
+    servidor.use(
+      http.post("*/api/v1/sessao", () => problema(401, "credenciais_invalidas")),
+      http.get("*/api/v1/eu", () => problema(429, "muitas_tentativas")),
+    );
+    const e1 = await capturar(cliente.post("/sessao", { login: "ana", senha: SEGREDO }));
+    expect(e1.mensagem).toBe("Usuário ou senha incorretos.");
+    semVazamento(e1);
+    const e2 = await capturar(cliente.get("/eu"));
+    expect(e2.esperaSegundos).toBeUndefined();
   });
 
   it("erro sem corpo problem+json ainda vira ErroApi por status", async () => {

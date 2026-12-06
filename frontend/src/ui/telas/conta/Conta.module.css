@@ -1,0 +1,61 @@
+/* Conta (RF-12). Celular primeiro; so tokens do tema. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.resumo {
+  max-width: var(--largura-leitura);
+  color: var(--cor-texto-suave);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.dados {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--espaco-2) var(--espaco-4);
+  margin: 0 0 var(--espaco-4);
+}
+
+.dados dt {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+.texto {
+  color: var(--cor-texto-suave);
+  margin-bottom: var(--espaco-4);
+}
+
+@media (min-width: 768px) {
+  .formulario > button {
+    align-self: flex-start;
+  }
+}

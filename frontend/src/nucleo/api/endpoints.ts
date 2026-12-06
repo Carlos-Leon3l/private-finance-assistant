@@ -70,6 +70,15 @@ export type Briefing = Esquemas["BriefingDto"];
 export type TarefaEnfileirada = RespostaJson<"atualizar_api_v1_mercado_atualizar_post", 202>;
 export type PeriodoSerie = NonNullable<Consulta<"serie_api_v1_mercado_serie_get">["periodo"]>;
 
+export type EstadoAcesso = RespostaJson<"estado_api_v1_acesso_estado_get", 200>;
+export type UsuarioAtual = Esquemas["UsuarioAtualDto"];
+export type PrimeiroAdmin = Esquemas["PrimeiroAdminEntrada"];
+export type Login = Esquemas["LoginEntrada"];
+export type AtualizacaoEu = Esquemas["AtualizarEuEntrada"];
+export type TrocaSenha = Esquemas["TrocarSenhaEntrada"];
+export type AceiteConvite = Esquemas["AceitarConviteEntrada"];
+export type UsoRedefinicao = Esquemas["UsarRedefinicaoEntrada"];
+
 export type ConsultaTransacoes = Consulta<"listar_transacoes_api_v1_transacoes_get">;
 /** Filtros da lista de transacoes (sem paginacao). */
 export type FiltrosTransacoes = Omit<ConsultaTransacoes, "pagina" | "por_pagina">;
@@ -181,6 +190,26 @@ export interface Endpoints {
   noticias(limite?: number, o?: OpcoesEndpoint): Promise<Noticia[]>;
   /** Ultimo resumo do dia; `null` quando ainda nao ha (404 `briefing_inexistente`). */
   briefing(o?: OpcoesEndpoint): Promise<Briefing | null>;
+
+  // Acesso (Fase 3a). A sessao vive so no cookie HttpOnly: nada e devolvido nem guardado.
+  /** Publico: `configurado = false` enquanto o primeiro admin nao foi criado. */
+  estadoAcesso(o?: OpcoesEndpoint): Promise<EstadoAcesso>;
+  /** Publico, so pelo proprio PC: cria o primeiro admin e ja abre a sessao. */
+  primeiroAdmin(entrada: PrimeiroAdmin, o?: OpcoesEndpoint): Promise<void>;
+  /** Publico: abre a sessao (cookie). */
+  entrar(entrada: Login, o?: OpcoesEndpoint): Promise<void>;
+  /** Encerra a sessao atual. */
+  sair(o?: OpcoesEndpoint): Promise<void>;
+  eu(o?: OpcoesEndpoint): Promise<UsuarioAtual>;
+  atualizarEu(entrada: AtualizacaoEu, o?: OpcoesEndpoint): Promise<UsuarioAtual>;
+  /** Troca a propria senha (as outras sessoes sao encerradas). */
+  trocarSenha(entrada: TrocaSenha, o?: OpcoesEndpoint): Promise<void>;
+  /** Encerra todas as sessoes, inclusive a atual. */
+  sairDeTodos(o?: OpcoesEndpoint): Promise<void>;
+  /** Publico: aceita o convite, cria a conta e abre a sessao. */
+  aceitarConvite(entrada: AceiteConvite, o?: OpcoesEndpoint): Promise<void>;
+  /** Publico: grava a nova senha com o codigo de redefinicao (encerra todas as sessoes). */
+  usarRedefinicao(entrada: UsoRedefinicao, o?: OpcoesEndpoint): Promise<void>;
 }
 
 export function criarEndpoints(cliente: ClienteApi): Endpoints {
@@ -294,5 +323,15 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
         throw erro;
       }
     },
+    estadoAcesso: (o) => cliente.get("/acesso/estado", opcoes(o)),
+    primeiroAdmin: (entrada, o) => cliente.post("/acesso/primeiro-admin", entrada, opcoes(o)),
+    entrar: (entrada, o) => cliente.post("/sessao", entrada, opcoes(o)),
+    sair: (o) => cliente.delete("/sessao", opcoes(o)),
+    eu: (o) => cliente.get("/eu", opcoes(o)),
+    atualizarEu: (entrada, o) => cliente.patch("/eu", entrada, opcoes(o)),
+    trocarSenha: (entrada, o) => cliente.post("/eu/senha", entrada, opcoes(o)),
+    sairDeTodos: (o) => cliente.post("/eu/sair-de-todos", undefined, opcoes(o)),
+    aceitarConvite: (entrada, o) => cliente.post("/convites/aceitar", entrada, opcoes(o)),
+    usarRedefinicao: (entrada, o) => cliente.post("/redefinicoes/usar", entrada, opcoes(o)),
   };
 }

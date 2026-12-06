@@ -252,6 +252,10 @@ export function handlers(estado: EstadoFalso) {
       return new HttpResponse(null, { status: 204 });
     }),
     // Fallbacks para o cabecalho (/saude) e navegacao para outras telas:
+    // Usuario da sessao (ficticio): a casca mostra o nome no menu da conta.
+    http.get("*/api/v1/eu", () =>
+      HttpResponse.json({ id: 1, login: "ana", nome: "Ana", papel: "admin" }),
+    ),
     http.get("*/api/v1/saude", () =>
       HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
     ),
