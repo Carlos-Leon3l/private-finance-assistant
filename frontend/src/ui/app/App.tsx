@@ -24,6 +24,7 @@ import { ContextoCliente } from "./contexto";
 import { ErroDaApp } from "./ErroDaApp";
 import type { PropsIndicadorSaude } from "./IndicadorSaude";
 import { ProvedorMenu } from "./menu";
+import { useOffline } from "./online";
 import { type ControladorPwa, ProvedorPwa } from "./pwa";
 import { ProvedorEncerrar, useCacheLimpoNaTelaPublica, useGuardaSessao } from "./sessao";
 import { ProvedorTema } from "./tema";
@@ -110,9 +111,13 @@ function AreaAutenticada() {
   const eu = useEu();
   const saudeFixa = useContext(ContextoSaudeFixa);
   // Sem sessao, nada da casca aparece: espera `/eu` e a guarda leva a Entrar (ou ao
-  // primeiro acesso). Erro que nao e de sessao (sem rede, servidor fora) mostra a casca,
-  // e cada tela explica o proprio erro.
-  if (eu.isPending || (eu.isError && ehSessaoPerdida(eu.error))) {
+  // primeiro acesso). Erro que nao e de sessao (servidor fora) mostra a casca, e cada tela
+  // explica o proprio erro. Sem rede, o `/eu` fica pausado ou em retentativa (nem sucesso
+  // nem erro): o PWA aberto offline mostra a casca com o aviso "Sem conexao" em vez de
+  // esperar; quando a rede volta, o `/eu` sai e um 401 ainda leva a Entrar.
+  const offline = useOffline();
+  const semRede = eu.isPending && (offline || eu.fetchStatus === "paused");
+  if ((eu.isPending && !semRede) || (eu.isError && ehSessaoPerdida(eu.error))) {
     return <CarregandoPublica />;
   }
   return (
