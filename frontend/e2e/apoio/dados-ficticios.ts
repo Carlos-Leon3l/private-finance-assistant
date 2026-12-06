@@ -3,11 +3,16 @@
  * `backend/exemplos`: importa o OFX, classifica cada lancamento (sem IA, por palavra-chave da
  * descricao) e define algumas metas. Idempotente: pode rodar de novo sobre o mesmo banco.
  * Usado pelo E2E do painel e pelo script de capturas do README.
+ *
+ * Desde a Fase 3a a API exige sessao: antes de semear, cria o primeiro admin ficticio (pelo
+ * loopback, como o dono faria no PC) ou entra com ele. Os dados ficam na conta desse admin.
+ * Use um contexto criado por `novaApi` (manda o `Origin`, exigido na escrita com sessao).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { APIRequestContext } from "@playwright/test";
+import { entrarComoAdmin } from "./sessao";
 
 export const EXTRATO_OFX_FICTICIO = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -75,6 +80,7 @@ export async function semearDadosFicticios(
   api: APIRequestContext,
   opcoes: { readonly comMetas?: boolean } = {},
 ): Promise<void> {
+  await entrarComoAdmin(api);
   const meses = await json<unknown[]>(await api.get("/api/v1/meses"));
   if (meses.length === 0) {
     const resposta = await api.post("/api/v1/importacoes", {
