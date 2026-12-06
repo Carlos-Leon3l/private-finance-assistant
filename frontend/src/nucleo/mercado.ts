@@ -153,6 +153,10 @@ export function ehPeriodoMercado(texto: string | null | undefined): texto is Per
 /** Ticker aceito pela API (mesma regra do backend). */
 export const PADRAO_TICKER = /^[A-Z0-9.^=-]{1,15}$/;
 export const LIMITE_ATIVOS = 30;
+/** Teto de cada lista pessoal (RF-11). */
+export const LIMITE_PESSOAL = 20;
+/** Teto de codigos distintos coletados somando a casa e todas as listas pessoais. */
+export const LIMITE_CODIGOS_COLETA = 120;
 
 /** Texto do ticker como o usuario digitou -> forma enviada (sem espacos, maiusculas). */
 export function normalizarTicker(texto: string): string {
@@ -201,7 +205,11 @@ export function validarUrlFeed(texto: string): string | null {
 const MENSAGENS_MERCADO: Readonly<Record<string, string>> = {
   ativo_duplicado: "Esse ativo já está na lista.",
   fonte_duplicada: "Essa fonte de notícias já está na lista.",
-  limite_ativos: `A lista já tem ${LIMITE_ATIVOS} ativos, o máximo. Remova um para incluir outro.`,
+  limite_ativos: `A lista da casa já tem ${LIMITE_ATIVOS} ativos, o máximo. Remova um para incluir outro.`,
+  limite_lista_pessoal: `Sua lista já tem ${LIMITE_PESSOAL} ativos, o máximo. Remova um para incluir outro.`,
+  limite_coleta: `O assistente já acompanha ${LIMITE_CODIGOS_COLETA} códigos diferentes, somando as listas de todos. Escolha um que já esteja na lista da casa ou peça para alguém remover um código.`,
+  ja_na_casa: "Esse ativo já está na lista da casa, e você já o acompanha por lá.",
+  so_admin: "Só quem administra o assistente pode mudar a lista da casa e as fontes de notícias.",
   mercado_invalido:
     "Algum campo não foi aceito. Confira o código do ativo, o nome ou o endereço do feed (só https).",
   validacao: "Algum campo está vazio ou num formato não aceito. Confira e tente de novo.",

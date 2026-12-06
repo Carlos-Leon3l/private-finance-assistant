@@ -22,7 +22,10 @@ export type Mutacao =
   | "remover_ativo"
   | "criar_fonte"
   | "atualizar_fonte"
-  | "remover_fonte";
+  | "remover_fonte"
+  | "criar_convite"
+  | "revogar_convite"
+  | "alterar_pessoa";
 
 const APOS_IMPORTACAO: readonly Raiz[] = [
   "resumo",
@@ -88,6 +91,10 @@ export const INVALIDACOES: Readonly<Record<Gatilho, readonly Raiz[]>> = {
   criar_fonte: APOS_FONTE,
   atualizar_fonte: APOS_FONTE,
   remover_fonte: APOS_FONTE,
+  criar_convite: ["convites"],
+  revogar_convite: ["convites"],
+  // Papel/estado mudou; se foi a propria pessoa, o `/eu` tambem (rebaixar-se tira o acesso).
+  alterar_pessoa: ["pessoas", "eu"],
 };
 
 /** Chaves-prefixo a invalidar apos `gatilho` (mutacao ou evento). */

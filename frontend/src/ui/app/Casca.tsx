@@ -83,6 +83,8 @@ export function Casca({ saude }: PropsCasca) {
   const [contaAberta, setContaAberta] = useState(false);
   const eu = useEu();
   const nome = nomeDoUsuario(eu.data);
+  // So quem administra ve o atalho de Pessoas (o servidor tambem recusa membro com 403).
+  const admin = eu.data?.papel === "admin";
   const { sair, saindo } = useSairDaConta();
   const { salvo } = useTema();
   const { recolhido, alternarMenu } = useMenu();
@@ -168,6 +170,12 @@ export function Casca({ saude }: PropsCasca) {
             <Icone nome="pessoa" tamanho={20} />
             Conta
           </Link>
+          {admin ? (
+            <Link className={estilos.linkConta} to="/pessoas" onClick={() => setContaAberta(false)}>
+              <Icone nome="pessoas" tamanho={20} />
+              Pessoas
+            </Link>
+          ) : null}
           <Botao
             variante="secundario"
             carregando={saindo}

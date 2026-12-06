@@ -78,6 +78,12 @@ export type AtualizacaoEu = Esquemas["AtualizarEuEntrada"];
 export type TrocaSenha = Esquemas["TrocarSenhaEntrada"];
 export type AceiteConvite = Esquemas["AceitarConviteEntrada"];
 export type UsoRedefinicao = Esquemas["UsarRedefinicaoEntrada"];
+export type EscopoAtivo = Esquemas["EscopoAtivo"];
+export type Pessoa = Esquemas["PessoaDto"];
+export type AlteracaoPessoa = Esquemas["AlterarPessoaEntrada"];
+export type Convite = Esquemas["ConviteDto"];
+/** Convite ou redefinicao recem-gerado: o codigo so vem NESTA resposta (nunca guardar). */
+export type CodigoCriado = Esquemas["CodigoCriadoDto"];
 
 export type ConsultaTransacoes = Consulta<"listar_transacoes_api_v1_transacoes_get">;
 /** Filtros da lista de transacoes (sem paginacao). */
@@ -210,6 +216,18 @@ export interface Endpoints {
   aceitarConvite(entrada: AceiteConvite, o?: OpcoesEndpoint): Promise<void>;
   /** Publico: grava a nova senha com o codigo de redefinicao (encerra todas as sessoes). */
   usarRedefinicao(entrada: UsoRedefinicao, o?: OpcoesEndpoint): Promise<void>;
+
+  // Pessoas (so admin; membro recebe 403 `so_admin`).
+  /** Convites pendentes (sem o codigo). */
+  convites(o?: OpcoesEndpoint): Promise<Convite[]>;
+  /** Gera um convite (24 h). O codigo e o link so vem nesta resposta. */
+  criarConvite(o?: OpcoesEndpoint): Promise<CodigoCriado>;
+  revogarConvite(conviteId: number, o?: OpcoesEndpoint): Promise<void>;
+  pessoas(o?: OpcoesEndpoint): Promise<Pessoa[]>;
+  /** Papel e/ou estado. Deixar a casa sem admin gera 409 `ultimo_admin`. */
+  alterarPessoa(usuarioId: number, entrada: AlteracaoPessoa, o?: OpcoesEndpoint): Promise<Pessoa>;
+  /** Codigo de redefinicao de senha (30 min); revoga os anteriores dessa pessoa. */
+  gerarRedefinicao(usuarioId: number, o?: OpcoesEndpoint): Promise<CodigoCriado>;
 }
 
 export function criarEndpoints(cliente: ClienteApi): Endpoints {
@@ -333,5 +351,13 @@ export function criarEndpoints(cliente: ClienteApi): Endpoints {
     sairDeTodos: (o) => cliente.post("/eu/sair-de-todos", undefined, opcoes(o)),
     aceitarConvite: (entrada, o) => cliente.post("/convites/aceitar", entrada, opcoes(o)),
     usarRedefinicao: (entrada, o) => cliente.post("/redefinicoes/usar", entrada, opcoes(o)),
+    convites: (o) => cliente.get("/convites", opcoes(o)),
+    criarConvite: (o) => cliente.post("/convites", undefined, opcoes(o)),
+    revogarConvite: (conviteId, o) => cliente.delete(`/convites/${id(conviteId)}`, opcoes(o)),
+    pessoas: (o) => cliente.get("/usuarios", opcoes(o)),
+    alterarPessoa: (usuarioId, entrada, o) =>
+      cliente.patch(`/usuarios/${id(usuarioId)}`, entrada, opcoes(o)),
+    gerarRedefinicao: (usuarioId, o) =>
+      cliente.post(`/usuarios/${id(usuarioId)}/redefinicao`, undefined, opcoes(o)),
   };
 }

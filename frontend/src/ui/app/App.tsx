@@ -35,6 +35,7 @@ const Importar = lazy(() => import("../telas/importar"));
 const Categorias = lazy(() => import("../telas/categorias"));
 const Mercado = lazy(() => import("../telas/mercado"));
 const Conta = lazy(() => import("../telas/conta"));
+const Pessoas = lazy(() => import("../telas/pessoas"));
 // Telas publicas (fora da casca): um pedaco so, baixado quando alguma delas abre.
 const telasAcesso = () => import("../telas/acesso");
 const Entrar = lazy(() => telasAcesso().then((m) => ({ default: m.Entrar })));
@@ -202,6 +203,7 @@ export function criarRotas() {
         <Route path="categorias" element={<Categorias />} />
         <Route path="mercado" element={<Mercado />} />
         <Route path="conta" element={<Conta />} />
+        <Route path="pessoas" element={<Pessoas />} />
         {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
         <Route path="*" element={<NaoEncontrado />} />
       </Route>

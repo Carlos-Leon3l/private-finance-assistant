@@ -25,6 +25,8 @@ export const RAIZES = [
   "briefing",
   "acesso",
   "eu",
+  "convites",
+  "pessoas",
 ] as const;
 
 export type Raiz = (typeof RAIZES)[number];
@@ -67,6 +69,10 @@ export const chaves = {
   acesso: () => ["acesso"] as const,
   /** Usuario da sessao (`GET /eu`). */
   eu: () => ["eu"] as const,
+  /** Convites pendentes (admin). */
+  convites: () => ["convites"] as const,
+  /** Pessoas da casa (admin, `GET /usuarios`). */
+  pessoas: () => ["pessoas"] as const,
 } as const;
 
 /** Chave-prefixo de uma raiz (para invalidar todas as variantes). */

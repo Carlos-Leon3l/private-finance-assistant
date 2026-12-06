@@ -76,5 +76,11 @@ describe("nucleo/mercado: so formatacao de e4", () => {
   it("codigos RFC 7807 do mercado tem texto amigavel", () => {
     expect(mensagemDoCodigoMercado("ativo_duplicado")).toBe("Esse ativo já está na lista.");
     expect(mensagemDoCodigoMercado("outro")).toBeUndefined();
+    // Fase 3a: lista da casa x lista pessoal (RF-11).
+    expect(mensagemDoCodigoMercado("ja_na_casa")).toMatch(/lista da casa/);
+    expect(mensagemDoCodigoMercado("limite_lista_pessoal")).toMatch(/Sua lista já tem 20/);
+    expect(mensagemDoCodigoMercado("limite_coleta")).toMatch(/120 códigos diferentes/);
+    expect(mensagemDoCodigoMercado("so_admin")).toMatch(/Só quem administra/);
+    expect(mensagemDoCodigoMercado("limite_ativos")).toMatch(/lista da casa já tem 30/);
   });
 });

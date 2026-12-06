@@ -238,3 +238,15 @@
   flex-wrap: wrap;
   margin-inline: 0;
 }
+
+/* Titulos das listas na folha Editar lista (casa / minha). */
+.tituloComIcone {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.iconeTitulo {
+  flex: none;
+  color: var(--cor-texto-suave);
+}
