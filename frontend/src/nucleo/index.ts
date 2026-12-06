@@ -171,11 +171,13 @@ export {
 export { chaveRaiz, chaves, normalizarFiltros, RAIZES, type Raiz } from "./estado/chaves";
 export {
   chavesInvalidadas,
+  chavesSoAdmin,
   type Evento,
   filaConcluiu,
   type Gatilho,
   INVALIDACOES,
   type Mutacao,
+  RAIZES_SO_ADMIN,
 } from "./estado/invalidacao";
 export {
   haTarefasAtivas,

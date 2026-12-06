@@ -5,7 +5,8 @@
  *   navegador, e "Pronto" os descarta.
  * - O link leva o codigo no fragmento (`#`), que o navegador nao envia ao servidor.
  * - Copiar usa a area de transferencia quando o navegador deixa (contexto seguro); senao,
- *   o link fica num campo so de leitura, ja selecionavel, para copiar a mao.
+ *   o link fica num campo so de leitura, ja selecionavel, para copiar a mao. Se a copia do
+ *   codigo falhar, aparece tambem um campo so de leitura com o codigo, ja selecionado.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { formatarInstante } from "../../../nucleo/mercado";
@@ -23,7 +24,7 @@ export interface PropsCodigoUmaVez {
   readonly onConcluir: () => void;
 }
 
-type Copiado = "codigo" | "link" | "falhou" | null;
+type Copiado = "codigo" | "link" | "falhou_link" | "falhou_codigo" | null;
 
 async function copiar(texto: string): Promise<boolean> {
   try {
@@ -40,7 +41,8 @@ async function copiar(texto: string): Promise<boolean> {
 const RETORNO: Record<Exclude<Copiado, null>, string> = {
   codigo: "Código copiado.",
   link: "Link copiado.",
-  falhou: "Não consegui copiar. Selecione o link no campo acima e copie manualmente.",
+  falhou_link: "Não consegui copiar. Selecione o link no campo acima e copie manualmente.",
+  falhou_codigo: "Não consegui copiar. Selecione o código no campo acima e copie manualmente.",
 };
 
 export function CodigoUmaVez({
@@ -53,8 +55,10 @@ export function CodigoUmaVez({
 }: PropsCodigoUmaVez) {
   const idTitulo = useId();
   const idLink = useId();
+  const idCampoCodigo = useId();
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const linkRef = useRef<HTMLInputElement>(null);
+  const codigoRef = useRef<HTMLInputElement>(null);
   const [copiado, setCopiado] = useState<Copiado>(null);
 
   // Ao aparecer, o foco vai para o titulo: o leitor de tela anuncia o painel inteiro.
@@ -64,12 +68,20 @@ export function CodigoUmaVez({
 
   const aoCopiar = async (o: "codigo" | "link") => {
     const ok = await copiar(o === "codigo" ? codigo : link);
-    setCopiado(ok ? o : "falhou");
-    if (!ok) {
+    setCopiado(ok ? o : o === "codigo" ? "falhou_codigo" : "falhou_link");
+    if (!ok && o === "link") {
       linkRef.current?.focus();
       linkRef.current?.select();
     }
   };
+
+  // O campo do codigo so existe depois da falha: seleciona-o quando aparece.
+  useEffect(() => {
+    if (copiado === "falhou_codigo") {
+      codigoRef.current?.focus();
+      codigoRef.current?.select();
+    }
+  }, [copiado]);
 
   return (
     <section className={estilos.umaVez} aria-labelledby={idTitulo}>
@@ -86,6 +98,25 @@ export function CodigoUmaVez({
       <p className={estilos.codigoGrande} translate="no">
         {codigo}
       </p>
+      {copiado === "falhou_codigo" ? (
+        <div className={estilos.campoLink}>
+          <label htmlFor={idCampoCodigo} className={estilos.rotuloCodigo}>
+            Código para copiar
+          </label>
+          <input
+            ref={codigoRef}
+            id={idCampoCodigo}
+            className={estilos.inputLink}
+            type="text"
+            readOnly
+            value={codigo}
+            spellCheck={false}
+            autoComplete="off"
+            translate="no"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </div>
+      ) : null}
       <div className={estilos.campoLink}>
         <label htmlFor={idLink} className={estilos.rotuloCodigo}>
           Link

@@ -7,10 +7,10 @@
  * tela guarda o codigo so no proprio estado. Nada vai para o armazenamento do navegador.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type AlteracaoPessoa, chaves } from "../../nucleo";
+import { type AlteracaoPessoa, chaves, type UsuarioAtual } from "../../nucleo";
 import { deveRetentar } from "../app/consultas";
 import { useEndpoints } from "./consultas";
-import { comSinal, invalidarApos } from "./invalidar";
+import { comSinal, invalidarApos, removerDadosDeAdmin } from "./invalidar";
 import type { ComSinal } from "./mutacoes";
 
 export function usePessoas(ligada = true) {
@@ -59,7 +59,17 @@ export function useAlterarPessoa() {
   return useMutation({
     mutationFn: (v: { readonly usuarioId: number; readonly entrada: AlteracaoPessoa } & ComSinal) =>
       api.alterarPessoa(v.usuarioId, v.entrada, comSinal(v.signal)),
-    onSuccess: () => invalidarApos(qc, "alterar_pessoa"),
+    onSuccess: async (pessoa) => {
+      const eu = qc.getQueryData<UsuarioAtual>(chaves.eu());
+      if (eu !== undefined && eu.id === pessoa.id && pessoa.papel !== "admin") {
+        // Rebaixou a si mesma: relê `/eu` (a tela vira "So administradores") e descarta as
+        // listas de admin, sem refazer consultas que agora dariam 403.
+        await qc.invalidateQueries({ queryKey: chaves.eu() });
+        removerDadosDeAdmin(qc);
+        return;
+      }
+      await invalidarApos(qc, "alterar_pessoa");
+    },
   });
 }
 

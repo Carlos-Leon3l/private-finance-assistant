@@ -103,6 +103,18 @@ export function chavesInvalidadas(gatilho: Gatilho): ReadonlyArray<readonly [Rai
 }
 
 /**
+ * Raizes que so existem para quem administra. Quando a propria pessoa deixa de ser admin
+ * (rebaixou-se ou recebeu 403 `so_admin`), a ui REMOVE essas entradas do cache: invalidar
+ * refaria a consulta (agora 403) e a lista antiga continuaria guardada na memoria.
+ */
+export const RAIZES_SO_ADMIN: readonly Raiz[] = ["pessoas", "convites"];
+
+/** Chaves-prefixo a remover do cache quando a pessoa perde o papel de admin. */
+export function chavesSoAdmin(): ReadonlyArray<readonly [Raiz]> {
+  return RAIZES_SO_ADMIN.map(chaveRaiz);
+}
+
+/**
  * Transicao (nao estado): so `true -> false` dispara `fila_concluida`. `undefined` (sem
  * leitura anterior, ex.: primeira carga) nunca dispara.
  */

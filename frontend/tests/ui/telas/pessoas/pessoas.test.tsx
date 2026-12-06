@@ -263,9 +263,12 @@ describe("Pessoas: so administradores", () => {
       papel = "membro";
       return problema(403, "so_admin");
     };
-    abrir();
+    const consultas = abrir();
     await screen.findByRole("heading", { level: 2, name: "Só administradores" });
     expect(document.body.textContent).not.toContain("segredo do servidor");
+    await waitFor(() =>
+      expect(consultas.getQueryCache().find({ queryKey: ["pessoas"] })).toBeUndefined(),
+    );
   });
 });
 
@@ -479,6 +482,68 @@ describe("Pessoas: papel, estado e redefinicao", () => {
     );
     fireEvent.click(within(painel).getByRole("button", { name: "Pronto, já copiei" }));
     await waitFor(() => expect(document.body.textContent).not.toContain(REDEFINICAO.codigo));
+    // O foco volta ao botao que gerou o codigo (nao ao primeiro botao da linha).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(bia).getByRole("button", { name: "Gerar código de redefinição Bia" }),
+      ),
+    );
+  });
+
+  it("copia do codigo falhou: campo selecionavel com o codigo", async () => {
+    Reflect.deleteProperty(navigator, "clipboard");
+    abrir();
+    const lista = await listaPessoas();
+    const bia = itemDe(lista, "Bia");
+    fireEvent.click(within(bia).getByRole("button", { name: "Gerar código de redefinição Bia" }));
+    const painel = await within(bia).findByRole("region", {
+      name: "Código de redefinição para Bia",
+    });
+    expect(within(painel).queryByRole("textbox", { name: "Código para copiar" })).toBeNull();
+    fireEvent.click(within(painel).getByRole("button", { name: "Copiar código" }));
+    await within(painel).findByText(/Selecione o código no campo acima/);
+    const campo = within(painel).getByRole("textbox", {
+      name: "Código para copiar",
+    }) as HTMLInputElement;
+    expect(campo.value).toBe(REDEFINICAO.codigo);
+    expect(campo.readOnly).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+  });
+
+  it("dialogo fechando mantem o ultimo texto durante a animacao de saida", async () => {
+    abrir();
+    const lista = await listaPessoas();
+    fireEvent.click(within(itemDe(lista, "Bia")).getByRole("button", { name: "Desativar Bia" }));
+    const dialogo = await screen.findByRole("alertdialog", { name: "Desativar o acesso de Bia?" });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    // Ainda montado (fase de saida), mas sem perder o titulo, a descricao e o botao.
+    const saindo = document.querySelector('[data-fase="saindo"] [role="alertdialog"]');
+    expect(saindo).not.toBeNull();
+    expect(saindo?.querySelector("h2")?.textContent).toBe("Desativar o acesso de Bia?");
+    expect(saindo?.textContent).toContain("Desativar acesso");
+  });
+
+  it("rebaixar a si mesma: remove do cache as listas de admin", async () => {
+    let papel: "admin" | "membro" = "admin";
+    cenario.eu = () => HttpResponse.json({ ...ADMIN, papel });
+    cenario.alterar = () => {
+      papel = "membro";
+      return HttpResponse.json({ ...PESSOAS[0], papel: "membro" });
+    };
+    const consultas = abrir();
+    const lista = await listaPessoas();
+    await regiao("Convites pendentes");
+    await waitFor(() => expect(consultas.getQueryData(["convites"])).toBeDefined());
+    fireEvent.click(
+      within(itemDe(lista, "Ana")).getByRole("button", { name: "Tornar membro (você)" }),
+    );
+    const dialogo = await screen.findByRole("alertdialog", { name: "Deixar de administrar?" });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Tornar-me membro" }));
+    await screen.findByRole("heading", { level: 2, name: "Só administradores" });
+    await waitFor(() => {
+      expect(consultas.getQueryData(["pessoas"])).toBeUndefined();
+      expect(consultas.getQueryData(["convites"])).toBeUndefined();
+    });
   });
 });
 
