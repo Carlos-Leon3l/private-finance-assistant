@@ -20,7 +20,6 @@ from typing import Literal
 
 from assistente.dominio.mercado import (
     INDICADORES_BCB,
-    LIMITE_ATIVOS,
     Grandeza,
     Indicador,
     Periodicidade,
@@ -38,7 +37,7 @@ from assistente.dominio.mercado import (
     variacao_12m,
     variacao_no_dia,
 )
-from assistente.portas.mercado import RepositorioMercado
+from assistente.portas.mercado import LIMITE_VISIVEIS, EscopoAtivo, RepositorioMercado
 
 __all__ = [
     "DIAS_UTEIS_TOLERADOS",
@@ -75,7 +74,7 @@ Periodo = Literal["1m", "6m", "1a", "5a"]
 
 
 class LimiteCodigos(ValueError):
-    """Mais de `LIMITE_ATIVOS` codigos pedidos na serie. A mensagem nao ecoa os codigos."""
+    """Mais de `LIMITE_VISIVEIS` codigos pedidos na serie. A mensagem nao ecoa os codigos."""
 
 
 class Estado(StrEnum):
@@ -110,6 +109,7 @@ class AtivoMercado:
     variacao_12m_e4: int | None
     sparkline_e4: list[int]
     estado: Estado
+    escopo: EscopoAtivo = EscopoAtivo.CASA
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,10 +246,11 @@ def _indicador(repo: RepositorioMercado, ind: Indicador, hoje: date) -> Indicado
 
 
 def consultar_mercado(repo: RepositorioMercado, hoje: date) -> ResumoMercado:
-    """Indicadores fixos do BCB + ativos acompanhados ativos (na ordem do usuario)."""
+    """Indicadores fixos do BCB + ativos ligados da casa e da lista pessoal do usuario do
+    escopo (um codigo nas duas aparece uma vez, como `casa`), cada lista na sua ordem."""
     indicadores = [_indicador(repo, ind, hoje) for ind in INDICADORES_BCB]
     ativos: list[AtivoMercado] = []
-    for a in repo.listar_ativos(somente_ativos=True):
+    for a in repo.listar_ativos_visiveis(somente_ativos=True):
         recentes, para_12m = _janela_ativo(repo, serie_yahoo(a.codigo))
         ultimo = recentes[-1] if recentes else None
         referencia = ultimo.data if ultimo else None
@@ -268,6 +269,7 @@ def consultar_mercado(repo: RepositorioMercado, hoje: date) -> ResumoMercado:
                     p.valor_e4 for p in recentes[-PONTOS_SPARKLINE:] if p.valor_e4 is not None
                 ],
                 estado=classificar_estado(referencia, hoje),
+                escopo=a.escopo,
             )
         )
     return ResumoMercado(
@@ -280,17 +282,18 @@ def consultar_serie(
 ) -> SerieMercado:
     """Serie de cada ticker em base 100 desde o inicio do periodo, com o CDI de referencia.
 
-    Sem `codigos`: todos os ativos acompanhados ativos. Ticker invalido -> `TickerInvalido`;
-    mais de `LIMITE_ATIVOS` -> `LimiteCodigos`. Ticker sem cotacoes -> pontos vazios.
+    Sem `codigos`: os ativos ligados visiveis ao usuario (casa + pessoal). Ticker invalido ->
+    `TickerInvalido`; mais de `LIMITE_VISIVEIS` -> `LimiteCodigos`. Ticker sem cotacoes ->
+    pontos vazios.
     """
     inicio = inicio_do_periodo(periodo, hoje)
-    nomes = {a.codigo: a.nome for a in repo.listar_ativos()}
+    nomes = {a.codigo: a.nome for a in repo.listar_ativos_visiveis()}
     if codigos:
         pedidos = list(dict.fromkeys(validar_ticker(c) for c in codigos))
     else:
-        pedidos = [a.codigo for a in repo.listar_ativos(somente_ativos=True)]
-    if len(pedidos) > LIMITE_ATIVOS:
-        raise LimiteCodigos(f"no maximo {LIMITE_ATIVOS} codigos")
+        pedidos = [a.codigo for a in repo.listar_ativos_visiveis(somente_ativos=True)]
+    if len(pedidos) > LIMITE_VISIVEIS:
+        raise LimiteCodigos(f"no maximo {LIMITE_VISIVEIS} codigos")
     series = [
         SerieAtivo(
             codigo=c,

@@ -20,7 +20,7 @@ from assistente.dominio.mercado import (
     variacao_no_dia,
 )
 from assistente.portas.fila import TIPO_COLETAR_MERCADO, StatusTarefa
-from assistente.portas.mercado import NovaNoticia
+from assistente.portas.mercado import LIMITE_VISIVEIS, NovaNoticia
 
 HOJE = date(2026, 12, 4)  # sexta-feira
 
@@ -202,7 +202,7 @@ def test_serie_parametros_invalidos_422(cliente):
         cliente.get(f"{V1}/mercado/serie", params={"codigos": ["<script>"]}), 422
     )
     assert "<script>" not in str(corpo)
-    muitos = [f"T{i}" for i in range(31)]
+    muitos = [f"T{i}" for i in range(LIMITE_VISIVEIS + 1)]
     assert_problema(cliente.get(f"{V1}/mercado/serie", params={"codigos": muitos}), 422)
     corpo = assert_problema(cliente.get(f"{V1}/mercado/serie", params={"codigos": ["A" * 16]}), 422)
     assert corpo["erros"][0]["type"] == "string_too_long"
@@ -235,12 +235,13 @@ def test_serie_limite_proprio_422_e_value_error_interno_500(cliente, monkeypatch
 
 def test_crud_ativos(cliente):
     r = cliente.post(
-        f"{V1}/mercado/ativos", json={"codigo": " petr4.sa ", "nome": "Petrobras", "tipo": "acao"}
+        f"{V1}/mercado/ativos",
+        json={"codigo": " petr4.sa ", "nome": "Petrobras", "tipo": "acao", "escopo": "casa"},
     )
     assert r.status_code == 201, r.text
     novo = r.json()
     assert novo["codigo"] == "PETR4.SA" and novo["ordem"] == 4 and novo["ativo"] is True
-    assert novo["situacao"] == "ok"
+    assert novo["situacao"] == "ok" and novo["escopo"] == "casa"
     assert len(cliente.get(f"{V1}/mercado/ativos").json()) == 4
 
     r = cliente.patch(f"{V1}/mercado/ativos/{novo['id']}", json={"nome": "Petro", "ordem": 0})
@@ -255,7 +256,8 @@ def test_crud_ativos(cliente):
 def test_ativo_repetido_409(cliente):
     corpo = assert_problema(
         cliente.post(
-            f"{V1}/mercado/ativos", json={"codigo": "^bvsp", "nome": "B", "tipo": "indice"}
+            f"{V1}/mercado/ativos",
+            json={"codigo": "^bvsp", "nome": "B", "tipo": "indice", "escopo": "casa"},
         ),
         409,
     )
@@ -283,11 +285,15 @@ def test_ativo_invalido_422_sem_ecoar(cliente):
 def test_limite_de_30_ativos_422(cliente):
     for i in range(27):
         r = cliente.post(
-            f"{V1}/mercado/ativos", json={"codigo": f"T{i}", "nome": "X", "tipo": "acao"}
+            f"{V1}/mercado/ativos",
+            json={"codigo": f"T{i}", "nome": "X", "tipo": "acao", "escopo": "casa"},
         )
         assert r.status_code == 201
     corpo = assert_problema(
-        cliente.post(f"{V1}/mercado/ativos", json={"codigo": "T99", "nome": "X", "tipo": "acao"}),
+        cliente.post(
+            f"{V1}/mercado/ativos",
+            json={"codigo": "T99", "nome": "X", "tipo": "acao", "escopo": "casa"},
+        ),
         422,
     )
     assert corpo["type"].endswith("limite_ativos")

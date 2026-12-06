@@ -24,6 +24,7 @@ from assistente.dominio.mercado import (
     cdi_acumulado_12m,
     cdi_base_100,
 )
+from assistente.portas.mercado import LIMITE_VISIVEIS
 
 
 def test_cdi_base_100_comeca_em_100_e_bate_com_acumulado_12m():
@@ -100,10 +101,10 @@ def test_ptax_e_valor_e_os_demais_sao_taxa():
     assert next(i for i in INDICADORES_BCB if i.codigo == "ptax").sgs == 1
 
 
-def test_consultar_serie_mais_de_30_ativos_levanta_limite_proprio():
+def test_consultar_serie_mais_ativos_que_o_visivel_levanta_limite_proprio():
     class RepoFalso:
-        def listar_ativos(self, somente_ativos=False):
-            return [SimpleNamespace(codigo=f"T{i}", nome="X") for i in range(31)]
+        def listar_ativos_visiveis(self, somente_ativos=False):
+            return [SimpleNamespace(codigo=f"T{i}", nome="X") for i in range(LIMITE_VISIVEIS + 1)]
 
         def serie(self, *_a, **_k):
             return []

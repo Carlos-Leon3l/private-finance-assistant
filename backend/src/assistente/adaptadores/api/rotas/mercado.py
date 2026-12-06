@@ -1,4 +1,8 @@
-"""`/mercado`, `/noticias` e `/briefing` (Fase 2, RF-05).
+"""`/mercado`, `/noticias` e `/briefing` (Fase 2, RF-05; Fase 3a, RF-11).
+
+Listas (RF-11): a lista da casa e as fontes de noticias sao lidas por todos e escritas so
+pelo admin (403 `so_admin`); a lista pessoal so e vista e editada pelo dono (o repositorio
+tem o escopo do usuario da sessao: id de ativo pessoal de outro usuario da 404).
 
 Leituras vem do SQLite (coletado pelo worker): a tela abre na hora e funciona offline.
 `POST /mercado/atualizar` so enfileira a coleta (idempotente: com outra pendente ou em
@@ -25,7 +29,14 @@ from assistente.adaptadores.api.dtos import (
     TarefaEnfileiradaDto,
 )
 from assistente.adaptadores.api.erros import ErroApi, Problema
-from assistente.adaptadores.api.rotas import EXIGE_SESSAO, PREFIXO, RepoDep
+from assistente.adaptadores.api.rotas import (
+    EXIGE_SESSAO,
+    PREFIXO,
+    AdminDep,
+    RepoDep,
+    UsuarioAtualDep,
+)
+from assistente.aplicacao.acesso import UsuarioAtual
 from assistente.aplicacao.mercado import (
     LimiteCodigos,
     Periodo,
@@ -35,6 +46,13 @@ from assistente.aplicacao.mercado import (
 )
 from assistente.dominio.mercado import LIMITE_ATIVOS, TickerInvalido
 from assistente.portas.fila import TIPO_COLETAR_MERCADO
+from assistente.portas.mercado import (
+    LIMITE_CODIGOS_COLETA,
+    LIMITE_PESSOAL,
+    LIMITE_VISIVEIS,
+    EscopoAtivo,
+)
+from assistente.portas.repositorio import UnidadeDeTrabalho
 
 __all__ = ["obter_hoje", "router"]
 
@@ -53,6 +71,17 @@ def obter_hoje() -> date:
 HojeDep = Annotated[date, Depends(obter_hoje)]
 
 
+def _exigir_admin_na_casa(usuario: UsuarioAtual, escopo: EscopoAtivo) -> None:
+    if escopo is EscopoAtivo.CASA and not usuario.admin:
+        raise ErroApi(403, "so_admin", "so o admin pode alterar a lista da casa")
+
+
+def _ativo_editavel(repo: UnidadeDeTrabalho, usuario: UsuarioAtual, ativo_id: int) -> None:
+    """404 se o ativo nao existe ou e pessoal de outro usuario; 403 se e da casa e quem
+    pede nao e admin."""
+    _exigir_admin_na_casa(usuario, repo.mercado.obter_ativo(ativo_id).escopo)
+
+
 # ------------------------------------------------------------------- consultas
 
 
@@ -60,7 +89,7 @@ HojeDep = Annotated[date, Depends(obter_hoje)]
     "/mercado",
     response_model=MercadoDto,
     tags=["mercado"],
-    summary="Indicadores do BCB, ativos acompanhados (variacoes) e a ultima coleta",
+    summary="Indicadores do BCB, ativos da casa e da lista pessoal (variacoes) e a ultima coleta",
 )
 def mercado(repo: RepoDep, hoje: HojeDep) -> MercadoDto:
     return MercadoDto.de(consultar_mercado(repo.mercado, hoje))
@@ -79,8 +108,9 @@ def serie(
     codigos: Annotated[
         list[Annotated[str, StringConstraints(max_length=TAMANHO_MAXIMO_TICKER)]] | None,
         Query(
-            max_length=LIMITE_ATIVOS,
-            description="tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
+            max_length=LIMITE_VISIVEIS,
+            description="tickers (repetir o parametro); sem nenhum: os ativos da casa e os"
+            " da lista pessoal",
         ),
     ] = None,
     periodo: Periodo = "1a",
@@ -137,10 +167,11 @@ def atualizar(repo: RepoDep) -> TarefaEnfileiradaDto:
     "/mercado/ativos",
     response_model=list[AtivoDto],
     tags=["mercado"],
-    summary="Ativos acompanhados (inclusive os desligados), na ordem do usuario",
+    summary="Lista da casa e depois a lista pessoal (inclusive os desligados), cada uma na"
+    " sua ordem",
 )
 def listar_ativos(repo: RepoDep) -> list[AtivoDto]:
-    return [AtivoDto.de(a) for a in repo.mercado.listar_ativos()]
+    return [AtivoDto.de(a) for a in repo.mercado.listar_ativos_do_usuario()]
 
 
 @router.post(
@@ -148,21 +179,31 @@ def listar_ativos(repo: RepoDep) -> list[AtivoDto]:
     status_code=201,
     response_model=AtivoDto,
     tags=["mercado"],
-    responses={409: _P, 422: _P},
-    summary=f"Acompanha um ticker (no maximo {LIMITE_ATIVOS})",
+    responses={403: _P, 409: _P, 422: _P},
+    summary=(
+        f"Acompanha um ticker na lista pessoal (no maximo {LIMITE_PESSOAL}) ou na da casa"
+        f" (so admin, no maximo {LIMITE_ATIVOS}); ate {LIMITE_CODIGOS_COLETA} codigos"
+        " distintos coletados"
+    ),
 )
-def criar_ativo(entrada: NovoAtivoEntrada, repo: RepoDep) -> AtivoDto:
-    return AtivoDto.de(repo.mercado.adicionar_ativo(entrada.codigo, entrada.nome, entrada.tipo))
+def criar_ativo(entrada: NovoAtivoEntrada, repo: RepoDep, usuario: UsuarioAtualDep) -> AtivoDto:
+    _exigir_admin_na_casa(usuario, entrada.escopo)
+    return AtivoDto.de(
+        repo.mercado.adicionar_ativo(entrada.codigo, entrada.nome, entrada.tipo, entrada.escopo)
+    )
 
 
 @router.patch(
     "/mercado/ativos/{ativo_id}",
     response_model=AtivoDto,
     tags=["mercado"],
-    responses={404: _P, 409: _P, 422: _P},
+    responses={403: _P, 404: _P, 409: _P, 422: _P},
     summary="Edita ticker, nome, tipo, ordem ou se esta ligado (volta a situacao a ok)",
 )
-def atualizar_ativo(ativo_id: int, entrada: AtualizarAtivoEntrada, repo: RepoDep) -> AtivoDto:
+def atualizar_ativo(
+    ativo_id: int, entrada: AtualizarAtivoEntrada, repo: RepoDep, usuario: UsuarioAtualDep
+) -> AtivoDto:
+    _ativo_editavel(repo, usuario, ativo_id)
     return AtivoDto.de(
         repo.mercado.atualizar_ativo(
             ativo_id,
@@ -180,10 +221,11 @@ def atualizar_ativo(ativo_id: int, entrada: AtualizarAtivoEntrada, repo: RepoDep
     status_code=204,
     response_class=Response,
     tags=["mercado"],
-    responses={404: _P},
+    responses={403: _P, 404: _P},
     summary="Deixa de acompanhar o ativo",
 )
-def remover_ativo(ativo_id: int, repo: RepoDep) -> Response:
+def remover_ativo(ativo_id: int, repo: RepoDep, usuario: UsuarioAtualDep) -> Response:
+    _ativo_editavel(repo, usuario, ativo_id)
     repo.mercado.remover_ativo(ativo_id)
     return Response(status_code=204)
 
@@ -206,10 +248,10 @@ def listar_fontes(repo: RepoDep) -> list[FonteNoticiaDto]:
     status_code=201,
     response_model=FonteNoticiaDto,
     tags=["noticias"],
-    responses={409: _P, 422: _P},
-    summary="Cadastra um feed (so https)",
+    responses={403: _P, 409: _P, 422: _P},
+    summary="Cadastra um feed (so https; so admin)",
 )
-def criar_fonte(entrada: NovaFonteEntrada, repo: RepoDep) -> FonteNoticiaDto:
+def criar_fonte(entrada: NovaFonteEntrada, repo: RepoDep, _admin: AdminDep) -> FonteNoticiaDto:
     return FonteNoticiaDto.de(repo.mercado.adicionar_fonte(entrada.nome, entrada.url))
 
 
@@ -217,11 +259,11 @@ def criar_fonte(entrada: NovaFonteEntrada, repo: RepoDep) -> FonteNoticiaDto:
     "/noticias/fontes/{fonte_id}",
     response_model=FonteNoticiaDto,
     tags=["noticias"],
-    responses={404: _P, 409: _P, 422: _P},
-    summary="Edita nome, URL ou se a fonte esta ativa",
+    responses={403: _P, 404: _P, 409: _P, 422: _P},
+    summary="Edita nome, URL ou se a fonte esta ativa (so admin)",
 )
 def atualizar_fonte(
-    fonte_id: int, entrada: AtualizarFonteEntrada, repo: RepoDep
+    fonte_id: int, entrada: AtualizarFonteEntrada, repo: RepoDep, _admin: AdminDep
 ) -> FonteNoticiaDto:
     return FonteNoticiaDto.de(
         repo.mercado.atualizar_fonte(
@@ -235,9 +277,9 @@ def atualizar_fonte(
     status_code=204,
     response_class=Response,
     tags=["noticias"],
-    responses={404: _P},
-    summary="Remove a fonte e as manchetes dela",
+    responses={403: _P, 404: _P},
+    summary="Remove a fonte e as manchetes dela (so admin)",
 )
-def remover_fonte(fonte_id: int, repo: RepoDep) -> Response:
+def remover_fonte(fonte_id: int, repo: RepoDep, _admin: AdminDep) -> Response:
     repo.mercado.remover_fonte(fonte_id)
     return Response(status_code=204)

@@ -86,6 +86,7 @@
         "type": "object"
       },
       "AtivoDto": {
+        "description": "Ativo acompanhado. `escopo`: `casa` (so o admin edita) ou `pessoal` (so o dono ve).",
         "properties": {
           "ativo": {
             "title": "Ativo",
@@ -94,6 +95,9 @@
           "codigo": {
             "title": "Codigo",
             "type": "string"
+          },
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoAtivo"
           },
           "id": {
             "title": "Id",
@@ -121,13 +125,14 @@
           "tipo",
           "ordem",
           "ativo",
-          "situacao"
+          "situacao",
+          "escopo"
         ],
         "title": "AtivoDto",
         "type": "object"
       },
       "AtivoMercadoDto": {
-        "description": "Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`).",
+        "description": "Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`). `escopo`: `casa`\n(lista da casa) ou `pessoal` (lista de quem pediu); um codigo nas duas vem como `casa`.",
         "properties": {
           "codigo": {
             "title": "Codigo",
@@ -144,6 +149,9 @@
               }
             ],
             "title": "Data Referencia"
+          },
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoAtivo"
           },
           "estado": {
             "enum": [
@@ -220,7 +228,8 @@
           "variacao_dia_e4",
           "variacao_12m_e4",
           "sparkline_e4",
-          "estado"
+          "estado",
+          "escopo"
         ],
         "title": "AtivoMercadoDto",
         "type": "object"
@@ -680,6 +689,14 @@
         ],
         "title": "CorrecaoEntrada",
         "type": "object"
+      },
+      "EscopoAtivo": {
+        "enum": [
+          "casa",
+          "pessoal"
+        ],
+        "title": "EscopoAtivo",
+        "type": "string"
       },
       "Estado": {
         "enum": [
@@ -1355,6 +1372,11 @@
             "minLength": 1,
             "title": "Codigo",
             "type": "string"
+          },
+          "escopo": {
+            "$ref": "#/components/schemas/EscopoAtivo",
+            "default": "pessoal",
+            "description": "`pessoal` (padrao) ou `casa` (so o admin; senao 403 `so_admin`)"
           },
           "nome": {
             "maxLength": 80,
@@ -3239,7 +3261,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Indicadores do BCB, ativos acompanhados (variacoes) e a ultima coleta",
+        "summary": "Indicadores do BCB, ativos da casa e da lista pessoal (variacoes) e a ultima coleta",
         "tags": [
           "mercado"
         ]
@@ -3264,7 +3286,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Ativos acompanhados (inclusive os desligados), na ordem do usuario",
+        "summary": "Lista da casa e depois a lista pessoal (inclusive os desligados), cada uma na sua ordem",
         "tags": [
           "mercado"
         ]
@@ -3292,6 +3314,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -3313,7 +3345,7 @@
             "description": "Unprocessable Content"
           }
         },
-        "summary": "Acompanha um ticker (no maximo 30)",
+        "summary": "Acompanha um ticker na lista pessoal (no maximo 20) ou na da casa (so admin, no maximo 30); ate 120 codigos distintos coletados",
         "tags": [
           "mercado"
         ]
@@ -3336,6 +3368,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -3396,6 +3438,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "404": {
             "content": {
@@ -3460,7 +3512,7 @@
         "operationId": "serie_api_v1_mercado_serie_get",
         "parameters": [
           {
-            "description": "tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
+            "description": "tickers (repetir o parametro); sem nenhum: os ativos da casa e os da lista pessoal",
             "in": "query",
             "name": "codigos",
             "required": false,
@@ -3471,14 +3523,14 @@
                     "maxLength": 15,
                     "type": "string"
                   },
-                  "maxItems": 30,
+                  "maxItems": 50,
                   "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "tickers (repetir o parametro); sem nenhum: os ativos acompanhados",
+              "description": "tickers (repetir o parametro); sem nenhum: os ativos da casa e os da lista pessoal",
               "title": "Codigos"
             }
           },
@@ -3648,6 +3700,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -3669,7 +3731,7 @@
             "description": "Unprocessable Content"
           }
         },
-        "summary": "Cadastra um feed (so https)",
+        "summary": "Cadastra um feed (so https; so admin)",
         "tags": [
           "noticias"
         ]
@@ -3693,6 +3755,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -3714,7 +3786,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Remove a fonte e as manchetes dela",
+        "summary": "Remove a fonte e as manchetes dela (so admin)",
         "tags": [
           "noticias"
         ]
@@ -3753,6 +3825,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -3784,7 +3866,7 @@
             "description": "Unprocessable Content"
           }
         },
-        "summary": "Edita nome, URL ou se a fonte esta ativa",
+        "summary": "Edita nome, URL ou se a fonte esta ativa (so admin)",
         "tags": [
           "noticias"
         ]

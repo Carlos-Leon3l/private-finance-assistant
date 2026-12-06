@@ -9,6 +9,10 @@ MARCADORES; o teste confere que:
 - caminhos e parametros sao so codigos de serie do SGS, tickers da lista, intervalo e datas;
 - nenhum marcador (descricao, valor, categoria, conta/perfil) aparece em nenhuma
   requisicao, nem no prompt enviado a IA do resumo do dia, nem nos fatos gravados.
+
+Fase 3a (RF-11): dois usuarios ativos, cada um com dados marcadores e lista pessoal (com um
+ticker em comum). A coleta unica pede cada ticker UMA vez, e so tickers saem do PC; o
+resumo do dia continua so com a lista da casa.
 """
 
 import json
@@ -34,11 +38,13 @@ from assistente.adaptadores.ia.falsa import ClassificadorFalso
 from assistente.adaptadores.ia.redator_lmstudio import RedatorLMStudio
 from assistente.adaptadores.mercado.rede_segura import USER_AGENT
 from assistente.adaptadores.sqlite import abrir_banco
+from assistente.adaptadores.sqlite.acesso import AcessoSqlite
 from assistente.aplicacao.briefing import gancho_briefing
 from assistente.dominio.categoria import TipoCategoria
 from assistente.dominio.mercado import INDICADORES_BCB, TipoAtivo
 from assistente.dominio.transacao import Estado, Origem
 from assistente.portas.fila import TIPO_COLETAR_MERCADO, StatusTarefa
+from assistente.portas.mercado import EscopoAtivo
 from assistente.portas.repositorio import NovaTransacao
 
 # Textos e valores que NUNCA podem sair do PC.
@@ -109,7 +115,7 @@ class IALocalFalsa:
         return httpx.Response(200, json={"choices": [{"message": {"content": conteudo}}]})
 
 
-def _semear_dados_do_usuario(banco) -> None:
+def _semear_dados_do_usuario(banco, sufixo: str = "") -> None:
     conta = banco.contas.obter_ou_criar_conta("001", NUMERO_CONTA, APELIDO_CONTA)
     imp = banco.importacoes.criar_importacao(conta.id, "ofx", "arq-marcador")
     categoria = banco.categorias.criar(CATEGORIA, TipoCategoria.SAIDA)
@@ -123,7 +129,7 @@ def _semear_dados_do_usuario(banco) -> None:
             descricao_hash="dh-marcador",
             descricao_regra=DESCRICAO,
             valor_centavos=VALOR_CENTAVOS,
-            hash_unico="marcador-1",
+            hash_unico=f"marcador-1{sufixo}",  # hash_unico e global
         )
     )
     banco.transacoes.atualizar_categoria(tid, categoria.id, Origem.USUARIO, Estado.CLASSIFICADA)
@@ -157,10 +163,19 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
     )
     rede = RedeFicticia(hoje=lambda: hoje)
     try:
+        acesso = AcessoSqlite(sessao=banco.sessao)
+        acesso.usuarios.ativar_pendente(1, "dono", None, "hash-ficticio")
+        b = banco.com_usuario(acesso.usuarios.criar("membro.b", None, "membro", "hash-f").id)
         _semear_dados_do_usuario(banco)
+        b.categorias.semear_padrao()
+        _semear_dados_do_usuario(b, "-b")
         banco.mercado.adicionar_ativo("PETR4.SA", "Acao ficticia", TipoAtivo.ACAO)
+        banco.mercado.adicionar_ativo("ITUB4.SA", "Pessoal A", TipoAtivo.ACAO, EscopoAtivo.PESSOAL)
+        b.mercado.adicionar_ativo("ITUB4.SA", "Pessoal B", TipoAtivo.ACAO, EscopoAtivo.PESSOAL)
+        b.mercado.adicionar_ativo("VALE3.SA", "Pessoal B", TipoAtivo.ACAO, EscopoAtivo.PESSOAL)
         banco.mercado.adicionar_fonte("Feed ficticio", FEED_FICTICIO)
-        tickers = {a.codigo for a in banco.mercado.listar_ativos(somente_ativos=True)}
+        casa = {a.codigo for a in banco.mercado.listar_ativos(somente_ativos=True)}
+        tickers = casa | {"ITUB4.SA", "VALE3.SA"}
         tarefa_id = banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
 
         processadas = worker.executar(
@@ -176,7 +191,9 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
         assert [(c.fonte, c.erro) for c in banco.mercado.listar_coletas() if c.erro] == []
         briefing = banco.mercado.ultimo_briefing()
         assert briefing is not None
-        _sem_marcadores(json.dumps(briefing.fatos, ensure_ascii=False), "fatos do briefing")
+        fatos = json.dumps(briefing.fatos, ensure_ascii=False)
+        _sem_marcadores(fatos, "fatos do briefing")
+        assert "ITUB4.SA" not in fatos and "VALE3.SA" not in fatos  # so a casa
         assert banco.mercado.listar_noticias()  # o feed foi lido
     finally:
         redator.close()
@@ -184,7 +201,7 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
 
     # --- toda requisicao de coleta: host, metodo, cabecalhos, caminho e parametros
     sgs_pedidos: set[int] = set()
-    tickers_pedidos: set[str] = set()
+    tickers_pedidos: list[str] = []
     feeds_pedidos: set[str] = set()
     assert rede.requisicoes
     for r in rede.requisicoes:
@@ -204,7 +221,7 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
         elif host == HOST_YAHOO:
             m = CAMINHO_YAHOO.match(r.url.path)
             assert m is not None, r.url.path
-            tickers_pedidos.add(unquote(m.group(1)))
+            tickers_pedidos.append(unquote(m.group(1)))
             assert parametros["interval"] == "1d" and parametros["range"] in {"5y", "1mo"}
             assert set(parametros) == {"range", "interval"}
         else:
@@ -213,7 +230,7 @@ def test_coleta_completa_so_envia_codigos_de_serie_e_tickers(tmp_path, monkeypat
 
     # coleta completa: todas as series, todos os tickers e o feed cadastrado
     assert sgs_pedidos == SERIES_SGS
-    assert tickers_pedidos == tickers
+    assert sorted(tickers_pedidos) == sorted(tickers)  # cada ticker uma unica vez
     assert feeds_pedidos == {FEED_FICTICIO}
 
     # --- a IA do resumo do dia recebeu so fatos publicos

@@ -1221,7 +1221,7 @@ class BancoSqlite:
         self.regras = RegrasSqlite(self._sessao, u)
         self.saldos = SaldosSqlite(self._sessao, u)
         self.fila = FilaSqlite(self._sessao, u)
-        self.mercado = MercadoSqlite(self._sessao)
+        self.mercado = MercadoSqlite(self._sessao, u)
 
     def com_usuario(self, usuario_id: int) -> "BancoSqlite":
         """Mesma conexao e MESMA sessao (transacoes aninham), com o escopo de outro usuario.
