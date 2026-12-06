@@ -1,6 +1,76 @@
 {
   "components": {
     "schemas": {
+      "AceitarConviteEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "maxLength": 64,
+            "title": "Codigo",
+            "type": "string"
+          },
+          "login": {
+            "maxLength": 256,
+            "title": "Login",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 256,
+            "title": "Nome",
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 1024,
+            "title": "Senha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "login",
+          "nome",
+          "senha"
+        ],
+        "title": "AceitarConviteEntrada",
+        "type": "object"
+      },
+      "AlterarPessoaEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "estado": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ativo",
+                  "desativado"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "papel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "membro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Papel"
+          }
+        },
+        "title": "AlterarPessoaEntrada",
+        "type": "object"
+      },
       "AnaliseDto": {
         "description": "`GET /analise` (RF-01): cubo mes x categoria, totais, comparativo, metas e insights.",
         "properties": {
@@ -546,6 +616,38 @@
         "title": "CelulaAnaliseDto",
         "type": "object"
       },
+      "CodigoCriadoDto": {
+        "description": "Convite ou redefinicao recem-gerado: o codigo so aparece NESTA resposta.",
+        "properties": {
+          "codigo": {
+            "description": "Codigo de uso unico, formato XXXX-XXXX-XXXX",
+            "title": "Codigo",
+            "type": "string"
+          },
+          "expira_em": {
+            "format": "date-time",
+            "title": "Expira Em",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "description": "Link com o codigo no fragmento (#), que nao vai ao servidor",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "link",
+          "expira_em"
+        ],
+        "title": "CodigoCriadoDto",
+        "type": "object"
+      },
       "ComparativoDto": {
         "description": "Totais do periodo anterior (mesmo numero de dias; meses cheios deslocam por meses).",
         "properties": {
@@ -626,6 +728,32 @@
           "apelido"
         ],
         "title": "ContaDto",
+        "type": "object"
+      },
+      "ConviteDto": {
+        "description": "Convite pendente (sem o codigo).",
+        "properties": {
+          "criado_em": {
+            "format": "date-time",
+            "title": "Criado Em",
+            "type": "string"
+          },
+          "expira_em": {
+            "format": "date-time",
+            "title": "Expira Em",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "criado_em",
+          "expira_em"
+        ],
+        "title": "ConviteDto",
         "type": "object"
       },
       "CorrecaoDto": {
@@ -1532,6 +1660,75 @@
         "title": "Periodicidade",
         "type": "string"
       },
+      "PessoaDto": {
+        "properties": {
+          "criado_em": {
+            "format": "date-time",
+            "title": "Criado Em",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "pendente",
+              "ativo",
+              "desativado"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "login": {
+            "title": "Login",
+            "type": "string"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "papel": {
+            "enum": [
+              "admin",
+              "membro"
+            ],
+            "title": "Papel",
+            "type": "string"
+          },
+          "ultimo_acesso_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dia (UTC) do ultimo uso de sessao",
+            "title": "Ultimo Acesso Dia"
+          }
+        },
+        "required": [
+          "id",
+          "login",
+          "nome",
+          "papel",
+          "estado",
+          "criado_em",
+          "ultimo_acesso_dia"
+        ],
+        "title": "PessoaDto",
+        "type": "object"
+      },
       "PontoDto": {
         "properties": {
           "data": {
@@ -2360,6 +2557,27 @@
         "title": "TrocarSenhaEntrada",
         "type": "object"
       },
+      "UsarRedefinicaoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "maxLength": 64,
+            "title": "Codigo",
+            "type": "string"
+          },
+          "nova_senha": {
+            "maxLength": 1024,
+            "title": "Nova Senha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "nova_senha"
+        ],
+        "title": "UsarRedefinicaoEntrada",
+        "type": "object"
+      },
       "UsuarioAtualDto": {
         "properties": {
           "id": {
@@ -2914,6 +3132,219 @@
         "summary": "Lista as contas",
         "tags": [
           "contas"
+        ]
+      }
+    },
+    "/api/v1/convites": {
+      "get": {
+        "operationId": "convites_api_v1_convites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConviteDto"
+                  },
+                  "title": "Response Convites Api V1 Convites Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Convites pendentes (sem o codigo)",
+        "tags": [
+          "pessoas"
+        ]
+      },
+      "post": {
+        "operationId": "criar_convite_api_v1_convites_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodigoCriadoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Gera um convite de uso unico (24 h); o codigo so aparece nesta resposta",
+        "tags": [
+          "pessoas"
+        ]
+      }
+    },
+    "/api/v1/convites/aceitar": {
+      "post": {
+        "operationId": "aceitar_api_v1_convites_aceitar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AceitarConviteEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Aceita um convite: cria a conta, as categorias padrao e ja abre a sessao",
+        "tags": [
+          "pessoas"
+        ]
+      }
+    },
+    "/api/v1/convites/{convite_id}": {
+      "delete": {
+        "operationId": "revogar_api_v1_convites__convite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "convite_id",
+            "required": true,
+            "schema": {
+              "title": "Convite Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoga um convite pendente",
+        "tags": [
+          "pessoas"
         ]
       }
     },
@@ -3941,6 +4372,60 @@
         ]
       }
     },
+    "/api/v1/redefinicoes/usar": {
+      "post": {
+        "operationId": "usar_codigo_redefinicao_api_v1_redefinicoes_usar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsarRedefinicaoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Usa um codigo de redefinicao: grava a nova senha e encerra todas as sessoes",
+        "tags": [
+          "pessoas"
+        ]
+      }
+    },
     "/api/v1/regras": {
       "get": {
         "operationId": "listar_regras_api_v1_regras_get",
@@ -4541,6 +5026,215 @@
         "summary": "Corrige a categoria (e, por padrao, cria uma regra)",
         "tags": [
           "transacoes"
+        ]
+      }
+    },
+    "/api/v1/usuarios": {
+      "get": {
+        "operationId": "usuarios_api_v1_usuarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PessoaDto"
+                  },
+                  "title": "Response Usuarios Api V1 Usuarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Pessoas da casa, com o dia do ultimo acesso",
+        "tags": [
+          "pessoas"
+        ]
+      }
+    },
+    "/api/v1/usuarios/{usuario_id}": {
+      "patch": {
+        "operationId": "alterar_usuario_api_v1_usuarios__usuario_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "usuario_id",
+            "required": true,
+            "schema": {
+              "title": "Usuario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlterarPessoaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PessoaDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Muda papel e/ou estado (desativar encerra as sessoes da pessoa)",
+        "tags": [
+          "pessoas"
+        ]
+      }
+    },
+    "/api/v1/usuarios/{usuario_id}/redefinicao": {
+      "post": {
+        "operationId": "criar_redefinicao_api_v1_usuarios__usuario_id__redefinicao_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "usuario_id",
+            "required": true,
+            "schema": {
+              "title": "Usuario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodigoCriadoDto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gera um codigo de redefinicao de senha (30 min); revoga os anteriores",
+        "tags": [
+          "pessoas"
         ]
       }
     }
