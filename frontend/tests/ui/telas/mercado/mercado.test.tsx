@@ -183,16 +183,29 @@ const NOTICIAS: Noticia[] = [
   },
 ];
 
-const ATIVOS: AtivoAcompanhado[] = MERCADO.ativos.map((a, i) => ({
-  id: a.id,
-  codigo: a.codigo,
-  nome: a.nome,
-  tipo: a.tipo,
-  ordem: i,
-  ativo: true,
-  situacao: a.situacao,
-  escopo: a.escopo,
-}));
+const ATIVOS: AtivoAcompanhado[] = [
+  ...MERCADO.ativos.map((a, i) => ({
+    id: a.id,
+    codigo: a.codigo,
+    nome: a.nome,
+    tipo: a.tipo,
+    ordem: i,
+    ativo: true,
+    situacao: a.situacao,
+    escopo: a.escopo,
+  })),
+  // Lista pessoal de quem esta logado (ficticia).
+  {
+    id: 4,
+    codigo: "ITUB4.SA",
+    nome: "Itaú",
+    tipo: "acao",
+    ordem: 1,
+    ativo: true,
+    situacao: "ok",
+    escopo: "pessoal",
+  },
+];
 
 const FONTES: FonteNoticia[] = [
   { id: 1, nome: "Jornal Fictício", url: "https://noticias.exemplo/rss", ativa: true },
@@ -213,6 +226,7 @@ interface Contadores {
 let c: Contadores;
 
 interface OpcoesApi {
+  papel?: "admin" | "membro";
   mercado?: () => Response | Promise<Response>;
   tarefas?: () => Tarefa[];
   noticias?: Noticia[];
@@ -235,7 +249,7 @@ function api(o: OpcoesApi = {}) {
   servidor.use(
     // Usuario da sessao (ficticio): a casca mostra o nome no menu da conta.
     http.get("*/api/v1/eu", () =>
-      HttpResponse.json({ id: 1, login: "ana", nome: "Ana", papel: "admin" }),
+      HttpResponse.json({ id: 1, login: "ana", nome: "Ana", papel: o.papel ?? "admin" }),
     ),
     http.get("*/api/v1/saude", () =>
       HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
@@ -577,51 +591,118 @@ describe("tela Mercado: Atualizar agora", () => {
 });
 
 describe("tela Mercado: Editar lista", () => {
-  async function abrirFolha() {
-    api();
+  async function abrirFolha(o: OpcoesApi = {}) {
+    api(o);
     abrir();
     await esperarPopulado();
     fireEvent.click(screen.getByRole("button", { name: "Editar lista" }));
     const folha = await screen.findByRole("dialog", { name: "Editar lista" });
     await within(folha).findByText("Jornal Fictício");
+    await within(folha).findByRole("region", { name: "Minha lista" });
     return folha;
   }
+  const secao = (folha: HTMLElement, nome: string) =>
+    within(folha).getByRole("region", { name: nome });
 
-  it("valida o ticker no cliente e normaliza para maiusculas", async () => {
+  function preencher(alvo: HTMLElement, codigo: string, nome: string) {
+    fireEvent.change(within(alvo).getByRole("textbox", { name: "Código (ticker)" }), {
+      target: { value: codigo },
+    });
+    fireEvent.change(within(alvo).getByRole("textbox", { name: "Nome" }), {
+      target: { value: nome },
+    });
+  }
+
+  it("duas secoes: Minha lista e Lista da casa, cada ativo na sua", async () => {
     const folha = await abrirFolha();
-    const codigo = within(folha).getByRole("textbox", { name: "Código (ticker)" });
-    const nome = within(folha).getByRole("textbox", { name: "Nome" });
+    const minha = secao(folha, "Minha lista");
+    const casa = secao(folha, "Lista da casa");
+    expect(within(minha).getByText("Itaú")).toBeTruthy();
+    expect(within(minha).queryByText("Ibovespa")).toBeNull();
+    expect(within(casa).getByText("Ibovespa")).toBeTruthy();
+    expect(within(casa).queryByText("Itaú")).toBeNull();
+    // Admin edita a casa.
+    expect(within(casa).getByRole("button", { name: "Remover ^BVSP" })).toBeTruthy();
+    expect(within(casa).getByRole("button", { name: "Adicionar à lista da casa" })).toBeTruthy();
+  });
+
+  it("valida o ticker no cliente, normaliza e envia escopo pessoal explicito", async () => {
+    const folha = await abrirFolha();
+    const minha = secao(folha, "Minha lista");
+    const codigo = within(minha).getByRole("textbox", { name: "Código (ticker)" });
     fireEvent.change(codigo, { target: { value: "petr 4" } });
-    fireEvent.click(within(folha).getByRole("button", { name: "Adicionar ativo" }));
-    await within(folha).findByText(/Use até 15 letras/);
+    fireEvent.click(within(minha).getByRole("button", { name: "Adicionar à minha lista" }));
+    await within(minha).findByText(/Use até 15 letras/);
     expect(codigo.getAttribute("aria-invalid")).toBe("true");
-    expect(within(folha).getByText(/Dê um nome/)).toBeTruthy();
+    expect(within(minha).getByText(/Dê um nome/)).toBeTruthy();
     expect(c.criarAtivo).toEqual([]);
 
-    fireEvent.change(codigo, { target: { value: " petr4.sa " } });
-    fireEvent.change(nome, { target: { value: "Petrobras" } });
-    fireEvent.click(within(folha).getByRole("button", { name: "Adicionar ativo" }));
+    preencher(minha, " petr4.sa ", "Petrobras");
+    fireEvent.click(within(minha).getByRole("button", { name: "Adicionar à minha lista" }));
     await waitFor(() =>
-      expect(c.criarAtivo).toEqual([{ codigo: "PETR4.SA", nome: "Petrobras", tipo: "acao" }]),
+      expect(c.criarAtivo).toEqual([
+        { codigo: "PETR4.SA", nome: "Petrobras", tipo: "acao", escopo: "pessoal" },
+      ]),
     );
   });
 
-  it("erro RFC 7807 vira texto amigavel (ativo duplicado)", async () => {
-    api({ criarAtivo: () => problema(409, "ativo_duplicado") });
-    abrir();
-    await esperarPopulado();
-    fireEvent.click(screen.getByRole("button", { name: "Editar lista" }));
-    const folha = await screen.findByRole("dialog", { name: "Editar lista" });
-    fireEvent.change(within(folha).getByRole("textbox", { name: "Código (ticker)" }), {
-      target: { value: "^BVSP" },
-    });
-    fireEvent.change(within(folha).getByRole("textbox", { name: "Nome" }), {
-      target: { value: "Ibovespa" },
-    });
-    fireEvent.click(within(folha).getByRole("button", { name: "Adicionar ativo" }));
-    const alerta = await within(folha).findByRole("alert");
-    expect(alerta.textContent).toContain("Esse ativo já está na lista.");
+  it("admin adiciona a lista da casa com escopo casa explicito", async () => {
+    const folha = await abrirFolha();
+    const casa = secao(folha, "Lista da casa");
+    preencher(casa, "vale3.sa", "Vale");
+    fireEvent.click(within(casa).getByRole("button", { name: "Adicionar à lista da casa" }));
+    await waitFor(() =>
+      expect(c.criarAtivo).toEqual([
+        { codigo: "VALE3.SA", nome: "Vale", tipo: "acao", escopo: "casa" },
+      ]),
+    );
+  });
+
+  it("codigo que ja esta na casa: avisa antes de enviar (ja_na_casa)", async () => {
+    const folha = await abrirFolha();
+    const minha = secao(folha, "Minha lista");
+    preencher(minha, "^bvsp", "Ibovespa de novo");
+    fireEvent.click(within(minha).getByRole("button", { name: "Adicionar à minha lista" }));
+    await within(minha).findByText(/já está na lista da casa/);
+    expect(c.criarAtivo).toEqual([]);
+  });
+
+  it.each([
+    ["ativo_duplicado", 409, "Esse ativo já está na lista."],
+    ["ja_na_casa", 409, "já está na lista da casa"],
+    ["limite_lista_pessoal", 409, "Sua lista já tem 20 ativos"],
+    ["limite_coleta", 409, "120 códigos diferentes"],
+    ["so_admin", 403, "Só quem administra o assistente"],
+  ])("erro RFC 7807 %s vira texto amigavel", async (codigo, status, texto) => {
+    const folha = await abrirFolha({ criarAtivo: () => problema(status, codigo) });
+    const minha = secao(folha, "Minha lista");
+    preencher(minha, "WEGE3.SA", "WEG");
+    fireEvent.click(within(minha).getByRole("button", { name: "Adicionar à minha lista" }));
+    const alerta = await within(minha).findByRole("alert");
+    expect(alerta.textContent).toContain(texto);
     expect(folha.textContent).not.toContain("segredo do servidor");
+  });
+
+  it("membro: casa e fontes so leitura; a propria lista continua editavel", async () => {
+    const folha = await abrirFolha({ papel: "membro" });
+    const casa = secao(folha, "Lista da casa");
+    expect(within(casa).getByText("Ibovespa")).toBeTruthy();
+    expect(within(casa).getByText(/Só quem administra o assistente muda esta lista/)).toBeTruthy();
+    expect(within(casa).queryByRole("button")).toBeNull();
+    expect(within(casa).queryByRole("checkbox")).toBeNull();
+    expect(within(casa).queryByRole("textbox")).toBeNull();
+    const fontes = secao(folha, "Fontes de notícias");
+    expect(within(fontes).queryByRole("button")).toBeNull();
+    expect(within(fontes).queryByRole("textbox")).toBeNull();
+    const minha = secao(folha, "Minha lista");
+    expect(within(minha).getByRole("button", { name: "Remover ITUB4.SA" })).toBeTruthy();
+    preencher(minha, "bbas3.sa", "Banco do Brasil");
+    fireEvent.click(within(minha).getByRole("button", { name: "Adicionar à minha lista" }));
+    await waitFor(() =>
+      expect(c.criarAtivo).toEqual([
+        { codigo: "BBAS3.SA", nome: "Banco do Brasil", tipo: "acao", escopo: "pessoal" },
+      ]),
+    );
   });
 
   it("fonte de noticias so aceita https", async () => {
@@ -640,9 +721,35 @@ describe("tela Mercado: Editar lista", () => {
     );
   });
 
-  it("sem violacoes de acessibilidade com a folha aberta", async () => {
+  it("sem violacoes de acessibilidade com a folha aberta (admin)", async () => {
     await abrirFolha();
     expect(await violacoesAxe()).toEqual([]);
+  });
+
+  it("sem violacoes de acessibilidade com a folha aberta (membro)", async () => {
+    await abrirFolha({ papel: "membro" });
+    expect(await violacoesAxe()).toEqual([]);
+  });
+});
+
+describe("tela Mercado: origem dos ativos", () => {
+  it("selo diz de qual lista cada ativo vem (icone + texto)", async () => {
+    const pessoal = {
+      ...MERCADO.ativos[0],
+      id: 4,
+      codigo: "ITUB4.SA",
+      nome: "Itaú",
+      tipo: "acao",
+      escopo: "pessoal",
+    } as Mercado["ativos"][number];
+    api({ mercado: () => HttpResponse.json({ ...MERCADO, ativos: [...MERCADO.ativos, pessoal] }) });
+    abrir();
+    const lista = await listaAtivos();
+    const ibov = within(lista).getByRole("button", { name: /Ibovespa/ });
+    expect(ibov.textContent).toContain("Da casa");
+    const itau = within(lista).getByRole("button", { name: /Itaú/ });
+    expect(itau.textContent).toContain("Minha lista");
+    expect(itau.querySelector("svg")).not.toBeNull();
   });
 });
 

@@ -206,6 +206,41 @@ describe("endpoints /api/v1", () => {
     expect(excluir[0]?.caminho).toBe("/api/v1/regras/5");
   });
 
+  it("pessoas e convites: rotas de admin certas, sem corpo onde nao ha", async () => {
+    const CODIGO = {
+      id: 3,
+      codigo: "ABCD-EFGH-JKMN",
+      link: "x#y",
+      expira_em: "2026-12-06T10:00:00Z",
+    };
+    const listarConvites = capturar("get", "/convites", json([]));
+    const criarConvite = capturar("post", "/convites", json(CODIGO, 201));
+    const revogar = capturar("delete", "/convites/:id", vazio);
+    const listarPessoas = capturar("get", "/usuarios", json([]));
+    const alterar = capturar("patch", "/usuarios/:id", json({ id: 2 }));
+    const redefinir = capturar("post", "/usuarios/:id/redefinicao", json(CODIGO, 201));
+    await api.convites();
+    expect(await api.criarConvite()).toEqual(CODIGO);
+    await api.revogarConvite(3);
+    await api.pessoas();
+    await api.alterarPessoa(2, { estado: "desativado" });
+    expect(await api.gerarRedefinicao(2)).toEqual(CODIGO);
+    expect(listarConvites).toHaveLength(1);
+    expect(criarConvite[0]).toMatchObject({ metodo: "POST", caminho: "/api/v1/convites" });
+    expect(criarConvite[0]?.corpo).toBeUndefined();
+    expect(revogar[0]).toMatchObject({ metodo: "DELETE", caminho: "/api/v1/convites/3" });
+    expect(listarPessoas[0]?.caminho).toBe("/api/v1/usuarios");
+    expect(alterar[0]).toMatchObject({
+      caminho: "/api/v1/usuarios/2",
+      corpo: { estado: "desativado" },
+    });
+    expect(redefinir[0]).toMatchObject({
+      metodo: "POST",
+      caminho: "/api/v1/usuarios/2/redefinicao",
+    });
+    expect(() => api.alterarPessoa(0, { papel: "admin" })).toThrow(RangeError);
+  });
+
   it("importar envia multipart com arquivo, perfil e conta_apelido", async () => {
     let campos: Record<string, string> = {};
     let tipo = "";

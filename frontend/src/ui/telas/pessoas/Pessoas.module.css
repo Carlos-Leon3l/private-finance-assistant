@@ -1,0 +1,261 @@
+/* Pessoas (RF-07/RF-08/RF-12). Celular primeiro; so tokens do tema. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+  max-width: 48rem;
+}
+
+.titulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.resumo,
+.texto {
+  max-width: var(--largura-leitura);
+  color: var(--cor-texto-suave);
+}
+
+.texto {
+  margin-bottom: var(--espaco-4);
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.bloco > .texto {
+  margin-bottom: 0;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+/* Listas */
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.itemPessoa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding-block: var(--espaco-3);
+  border-top: var(--borda-fina) solid var(--cor-borda);
+  min-width: 0;
+}
+
+.item:first-child,
+.itemPessoa:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.item:last-child,
+.itemPessoa:last-child {
+  padding-bottom: 0;
+}
+
+.linhaPessoa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nome {
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+
+.voce {
+  font-weight: var(--peso-normal);
+  color: var(--cor-texto-suave);
+}
+
+.detalhe {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+}
+
+.acoesItem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.botaoPerigo:not(:disabled) {
+  color: var(--cor-saida);
+}
+
+.erroLinha {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  max-width: var(--largura-leitura);
+  font-size: var(--texto-sm);
+  color: var(--cor-saida);
+}
+
+.erroLinha > svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.linhaSkeleton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  min-height: var(--alvo-toque);
+}
+
+@media (min-width: 768px) {
+  .item,
+  .linhaPessoa {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-4);
+  }
+
+  .acoesItem {
+    justify-content: flex-end;
+    flex: 0 1 auto;
+  }
+}
+
+/* Codigo mostrado uma vez */
+
+.umaVez {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  background: var(--cor-superficie-2);
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-3);
+  min-width: 0;
+}
+
+.tituloUmaVez {
+  font-size: var(--texto-lg);
+}
+
+.tituloUmaVez:focus {
+  outline: none;
+}
+
+.tituloUmaVez:focus-visible {
+  outline: var(--borda-foco) solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+.avisoUmaVez {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  max-width: var(--largura-leitura);
+  padding: var(--espaco-3);
+  background: var(--cor-alerta-fundo);
+  color: var(--cor-texto);
+  border-radius: var(--raio-2);
+}
+
+.avisoUmaVez > svg {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--cor-alerta);
+}
+
+.rotuloCodigo {
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+}
+
+.codigoGrande {
+  margin-top: calc(var(--espaco-2) * -1);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--texto-xl);
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.12em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.campoLink {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+
+.inputLink {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  background: var(--cor-superficie-1);
+  color: var(--cor-texto);
+  border: var(--borda-fina) solid var(--cor-borda-forte);
+  border-radius: var(--raio-2);
+  font-size: var(--texto-md);
+  text-overflow: ellipsis;
+}
+
+.inputLink:focus-visible {
+  outline-offset: 0;
+  border-color: var(--cor-foco);
+}
+
+.validade {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.acoesUmaVez {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.retornoCopia {
+  min-height: 1.5em;
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}

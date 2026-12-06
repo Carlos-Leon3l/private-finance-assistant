@@ -28,6 +28,12 @@ const CAMINHOS = {
   ia: "M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6zM10 10h4v4h-4z",
   pessoa: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0",
   sair: "M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l4-4-4-4M14 12H4",
+  pessoas:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 13.5a6.5 6.5 0 0 1 3.5 6.5",
+  copiar: "M9 9h11v11H9zM5 15H4V4h11v1",
+  casa: "M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-5h4v5",
+  chave:
+    "M14.5 9.5a4.5 4.5 0 1 0-3.2 4.3L13 15.5h2v2h2v2h3v-3l-5.8-5.8a4.5 4.5 0 0 0 .3-1.2zM8 8.5v.3",
 } as const;
 
 export type NomeIcone = keyof typeof CAMINHOS;

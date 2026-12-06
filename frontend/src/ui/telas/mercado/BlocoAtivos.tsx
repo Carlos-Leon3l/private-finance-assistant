@@ -1,6 +1,7 @@
 /**
  * Lista de ativos acompanhados: ultimo fechamento, variacao no dia e em 12 meses (prontas da
  * API) e sparkline. Cada linha e um botao: destaca a linha do ativo no grafico (filtro cruzado).
+ * Um selo diz de qual lista o ativo vem (da casa ou a minha).
  */
 import type { AtivoMercado } from "../../../nucleo/api/endpoints";
 import { formatarDataMercado } from "../../../nucleo/mercado";
@@ -11,6 +12,19 @@ import estilosPainel from "../painel/Painel.module.css";
 import { corDoAtivo, valorDoAtivo } from "./apoio";
 import estilos from "./Mercado.module.css";
 import { VariacaoMercado } from "./Variacao";
+
+/** De qual lista o ativo vem: icone + texto (a cor nunca e o unico sinal). */
+function SeloDaOrigem({ escopo }: { readonly escopo: AtivoMercado["escopo"] }) {
+  return escopo === "pessoal" ? (
+    <Selo tom="neutro" icone="pessoa">
+      Minha lista
+    </Selo>
+  ) : (
+    <Selo tom="neutro" icone="casa">
+      Da casa
+    </Selo>
+  );
+}
 
 function SeloDoAtivo({ ativo }: { readonly ativo: AtivoMercado }) {
   if (ativo.situacao === "nao_encontrado") {
@@ -72,6 +86,7 @@ export function BlocoAtivos({
                 />
                 <span>{a.nome}</span>
                 <span className={estilos.codigo}>{a.codigo}</span>
+                <SeloDaOrigem escopo={a.escopo} />
                 <SeloDoAtivo ativo={a} />
               </span>
               <span className={`${estilos.valorAtivo} numero`}>

@@ -55,3 +55,11 @@ export {
   useRemoverOrcamento,
   useReprocessar,
 } from "./mutacoes";
+export {
+  useAlterarPessoa,
+  useConvites,
+  useCriarConvite,
+  useGerarRedefinicao,
+  usePessoas,
+  useRevogarConvite,
+} from "./pessoas";
