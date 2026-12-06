@@ -302,6 +302,10 @@ interface OpcoesApi {
 
 function api(opcoes: OpcoesApi = {}) {
   servidor.use(
+    // Usuario da sessao (ficticio): a casca mostra o nome no menu da conta.
+    http.get("*/api/v1/eu", () =>
+      HttpResponse.json({ id: 1, login: "ana", nome: "Ana", papel: "admin" }),
+    ),
     http.get("*/api/v1/saude", () =>
       HttpResponse.json({ banco: "ok", ia: "online", tarefas_pendentes: 0 }),
     ),

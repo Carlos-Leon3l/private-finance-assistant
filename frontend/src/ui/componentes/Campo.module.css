@@ -85,3 +85,38 @@
   flex: none;
   margin-top: 0.15em;
 }
+
+/* Senha: o botao "Mostrar" fica dentro da borda do campo, a direita. */
+.envoltorioSenha {
+  position: relative;
+}
+
+.senha {
+  padding-right: calc(5.5rem + var(--espaco-2));
+}
+
+.mostrar {
+  position: absolute;
+  top: 50%;
+  right: var(--espaco-1);
+  transform: translateY(-50%);
+  min-width: 5.5rem;
+  min-height: calc(var(--alvo-toque) - 8px);
+  padding: 0 var(--espaco-2);
+  background: transparent;
+  color: var(--cor-texto);
+  border: var(--borda-fina) solid transparent;
+  border-radius: var(--raio-1);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.mostrar:hover {
+  background: var(--cor-superficie-2);
+}
+
+.mostrar[aria-pressed="true"] {
+  border-color: var(--cor-borda-forte);
+  background: var(--cor-superficie-2);
+}

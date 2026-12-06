@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createContext, lazy, useContext, useEffect, useState } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   createBrowserRouter,
@@ -19,6 +19,7 @@ import { ErroDaApp } from "./ErroDaApp";
 import type { PropsIndicadorSaude } from "./IndicadorSaude";
 import { ProvedorMenu } from "./menu";
 import { type ControladorPwa, ProvedorPwa } from "./pwa";
+import { ProvedorEncerrar, useCacheLimpoNaTelaPublica, useGuardaSessao } from "./sessao";
 import { ProvedorTema } from "./tema";
 
 // Cada rota carrega sob demanda (RNF-03).
@@ -27,6 +28,13 @@ const Transacoes = lazy(() => import("../telas/transacoes"));
 const Importar = lazy(() => import("../telas/importar"));
 const Categorias = lazy(() => import("../telas/categorias"));
 const Mercado = lazy(() => import("../telas/mercado"));
+const Conta = lazy(() => import("../telas/conta"));
+// Telas publicas (fora da casca): um pedaco so, baixado quando alguma delas abre.
+const telasAcesso = () => import("../telas/acesso");
+const Entrar = lazy(() => telasAcesso().then((m) => ({ default: m.Entrar })));
+const PrimeiroAcesso = lazy(() => telasAcesso().then((m) => ({ default: m.PrimeiroAcesso })));
+const AceitarConvite = lazy(() => telasAcesso().then((m) => ({ default: m.AceitarConvite })));
+const Redefinir = lazy(() => telasAcesso().then((m) => ({ default: m.Redefinir })));
 // Prancha de estilo: so em dev. No build de producao o import some (codigo morto).
 const Prancha = import.meta.env.DEV ? lazy(() => import("./prancha/Prancha")) : null;
 
@@ -59,6 +67,8 @@ export function mapearSaude(
  * `viewTransition`), entao a casca le o valor atual daqui em vez de recebe-lo por prop fixa.
  */
 const ContextoSaude = createContext<PropsIndicadorSaude>(SAUDE_CARREGANDO);
+/** Saude fixa vinda das props (testes); `undefined` = consultar `/saude`. */
+const ContextoSaudeFixa = createContext<PropsIndicadorSaude | undefined>(undefined);
 
 function ProvedorSaudeVivo({ children }: { readonly children: React.ReactNode }) {
   const consulta = useSaude();
@@ -83,6 +93,36 @@ function CascaDaApp() {
   return <Casca saude={useContext(ContextoSaude)} />;
 }
 
+/**
+ * Area autenticada: a casca aparece logo (sem esperar `/eu`, para nao atrasar a tela) e
+ * qualquer 401 leva a Entrar. As consultas da casca (`/saude`, `/eu`) so rodam aqui dentro,
+ * nunca nas telas publicas.
+ */
+function AreaAutenticada() {
+  const encerrar = useGuardaSessao();
+  return (
+    <ProvedorEncerrar value={encerrar}>
+      <ProvedorSaude fixa={useContext(ContextoSaudeFixa)}>
+        <CascaDaApp />
+      </ProvedorSaude>
+    </ProvedorEncerrar>
+  );
+}
+
+function CarregandoPublica() {
+  return (
+    <main className="carregando-publica">
+      <p role="status">Carregando…</p>
+    </main>
+  );
+}
+
+/** Tela publica carregada sob demanda, fora da casca. */
+function Publica({ children }: { readonly children: React.ReactNode }) {
+  useCacheLimpoNaTelaPublica();
+  return <Suspense fallback={<CarregandoPublica />}>{children}</Suspense>;
+}
+
 function NaoEncontrado() {
   return (
     <div>
@@ -102,17 +142,55 @@ function sincronizar(fn: () => unknown): undefined {
   flushSync(fn);
 }
 
-/** Rotas da app. A raiz tem `errorElement` em PT-BR (erro de render ou de tela lazy). */
+/**
+ * Rotas da app. A raiz tem `errorElement` em PT-BR (erro de render ou de tela lazy).
+ * As telas de acesso ficam fora da casca; todo o resto exige sessao.
+ */
 export function criarRotas() {
   return createRoutesFromElements(
-    <Route element={<CascaDaApp />} errorElement={<ErroDaApp />}>
-      <Route index element={<Painel />} />
-      <Route path="transacoes" element={<Transacoes />} />
-      <Route path="importar" element={<Importar />} />
-      <Route path="categorias" element={<Categorias />} />
-      <Route path="mercado" element={<Mercado />} />
-      {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
-      <Route path="*" element={<NaoEncontrado />} />
+    <Route errorElement={<ErroDaApp />}>
+      <Route
+        path="entrar"
+        element={
+          <Publica>
+            <Entrar />
+          </Publica>
+        }
+      />
+      <Route
+        path="primeiro-acesso"
+        element={
+          <Publica>
+            <PrimeiroAcesso />
+          </Publica>
+        }
+      />
+      <Route
+        path="convite"
+        element={
+          <Publica>
+            <AceitarConvite />
+          </Publica>
+        }
+      />
+      <Route
+        path="redefinir"
+        element={
+          <Publica>
+            <Redefinir />
+          </Publica>
+        }
+      />
+      <Route element={<AreaAutenticada />}>
+        <Route index element={<Painel />} />
+        <Route path="transacoes" element={<Transacoes />} />
+        <Route path="importar" element={<Importar />} />
+        <Route path="categorias" element={<Categorias />} />
+        <Route path="mercado" element={<Mercado />} />
+        <Route path="conta" element={<Conta />} />
+        {Prancha === null ? null : <Route path="estilo" element={<Prancha />} />}
+        <Route path="*" element={<NaoEncontrado />} />
+      </Route>
     </Route>,
   );
 }
@@ -171,11 +249,11 @@ export function App({
           <ProvedorMenu {...(menu === undefined ? {} : { armazenamento: menu })}>
             <ProvedorPwa controlador={pwa}>
               <ProvedorAvisos>
-                <ProvedorSaude fixa={saude}>
+                <ContextoSaudeFixa.Provider value={saude}>
                   {roteador === null ? null : (
                     <RouterProvider router={roteador} flushSync={sincronizar} />
                   )}
-                </ProvedorSaude>
+                </ContextoSaudeFixa.Provider>
               </ProvedorAvisos>
             </ProvedorPwa>
           </ProvedorMenu>

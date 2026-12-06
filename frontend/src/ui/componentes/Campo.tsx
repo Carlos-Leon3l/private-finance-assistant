@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, type SelectHTMLAttributes, useId } from "react";
+import { type InputHTMLAttributes, type SelectHTMLAttributes, useId, useState } from "react";
 import estilos from "./Campo.module.css";
 import { Icone } from "./Icone";
 
@@ -51,6 +51,56 @@ export function Campo({ rotulo, dica, erro, className, ...resto }: PropsCampo) {
         aria-invalid={erro === undefined ? undefined : true}
         aria-describedby={descritoPor(idDica, idErro, { rotulo, dica, erro })}
       />
+      <Ajudas idDica={idDica} idErro={idErro} rotulo={rotulo} dica={dica} erro={erro} />
+    </div>
+  );
+}
+
+export interface PropsCampoSenha
+  extends Comum,
+    Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "type" | "autoComplete"> {
+  /** `current-password` (entrar, senha atual) ou `new-password` (senha nova). */
+  readonly autoComplete: "current-password" | "new-password";
+}
+
+/**
+ * Campo de senha com botao "Mostrar" (aria-pressed). O valor so vive no estado do
+ * formulario: nunca e guardado no navegador. Sem corretor nem maiusculas automaticas.
+ */
+export function CampoSenha({ rotulo, dica, erro, className, ...resto }: PropsCampoSenha) {
+  const id = useId();
+  const idDica = `${id}-dica`;
+  const idErro = `${id}-erro`;
+  const [visivel, setVisivel] = useState(false);
+  return (
+    <div className={`${estilos.campo} ${className ?? ""}`}>
+      <label htmlFor={id} className={estilos.rotulo}>
+        {rotulo}
+      </label>
+      <div className={estilos.envoltorioSenha}>
+        <input
+          {...resto}
+          id={id}
+          type={visivel ? "text" : "password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className={`${estilos.controle} ${estilos.senha}`}
+          aria-invalid={erro === undefined ? undefined : true}
+          aria-describedby={descritoPor(idDica, idErro, { rotulo, dica, erro })}
+        />
+        <button
+          type="button"
+          className={estilos.mostrar}
+          // Nome fixo (contem o texto visivel); o estado vem so de aria-pressed.
+          aria-label="Mostrar senha"
+          aria-pressed={visivel}
+          aria-controls={id}
+          onClick={() => setVisivel((v) => !v)}
+        >
+          Mostrar
+        </button>
+      </div>
       <Ajudas idDica={idDica} idErro={idErro} rotulo={rotulo} dica={dica} erro={erro} />
     </div>
   );

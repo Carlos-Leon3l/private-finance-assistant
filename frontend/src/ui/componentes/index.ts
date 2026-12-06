@@ -12,7 +12,15 @@ export {
   BotaoCalendario,
   type PropsBotaoCalendario,
 } from "./BotaoCalendario";
-export { Campo, type OpcaoSeletor, type PropsCampo, type PropsSeletor, Seletor } from "./Campo";
+export {
+  Campo,
+  CampoSenha,
+  type OpcaoSeletor,
+  type PropsCampo,
+  type PropsCampoSenha,
+  type PropsSeletor,
+  Seletor,
+} from "./Campo";
 export { Cartao, type PropsCartao } from "./Cartao";
 export { CartaoMetrica, type PropsCartaoMetrica, type VariacaoMetrica } from "./CartaoMetrica";
 export { type ChipFiltro, ChipsFiltro, type PropsChipsFiltro } from "./ChipsFiltro";

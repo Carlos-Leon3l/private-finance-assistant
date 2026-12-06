@@ -1,0 +1,104 @@
+/* Telas de acesso (entrar, primeiro acesso, convite, redefinir). Celular primeiro; so tokens. */
+
+.pagina {
+  display: grid;
+  place-items: start center;
+  min-height: 100dvh;
+  padding: max(var(--espaco-5), env(safe-area-inset-top)) var(--margem-tela) var(--espaco-6);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+
+@media (min-height: 640px) and (min-width: 768px) {
+  .pagina {
+    place-items: center;
+  }
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  width: min(28rem, 100%);
+}
+
+.conteudo:focus {
+  outline: none;
+}
+
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-2);
+  line-height: 1;
+}
+
+.marcaNome {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-xl);
+  font-weight: var(--peso-titulo);
+  letter-spacing: var(--tracking-titulo);
+}
+
+.marcaSub {
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+  letter-spacing: var(--tracking-rotulo);
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  padding: var(--espaco-5) var(--espaco-4);
+  background: var(--cor-superficie-1);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-2);
+}
+
+@media (min-width: 480px) {
+  .cartao {
+    padding: var(--espaco-6) var(--espaco-5);
+  }
+}
+
+.titulo {
+  font-size: var(--texto-2xl);
+}
+
+.descricao {
+  color: var(--cor-texto-suave);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.espera {
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.rodape {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  font-size: var(--texto-sm);
+  color: var(--cor-texto-suave);
+}
+
+.link {
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+}
+
+.endereco {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--texto-sm);
+  color: var(--cor-texto);
+  overflow-wrap: anywhere;
+}

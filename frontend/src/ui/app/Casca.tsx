@@ -7,12 +7,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import type { UsuarioAtual } from "../../nucleo";
 import { Aviso, BannerOffline } from "../componentes/Aviso";
 import { Botao } from "../componentes/Botao";
 import { Folha } from "../componentes/Folha";
 import { Icone, type NomeIcone } from "../componentes/Icone";
 import { transicaoDePaginaDisponivel } from "../componentes/presenca";
+import { useEu } from "../hooks";
 import { AvisosDaCasca } from "./avisos";
 import estilos from "./Casca.module.css";
 import { direcaoEntre, marcarDirecaoPagina } from "./direcaoPagina";
@@ -22,6 +24,7 @@ import { useOffline } from "./online";
 import { useAtualizacaoPwa } from "./pwa";
 import { SeletorTema } from "./SeletorTema";
 import { SituacaoLateral } from "./SituacaoLateral";
+import { useSairDaConta } from "./sessao";
 import { useParaRevisar } from "./situacao";
 import { useTema } from "./tema";
 
@@ -45,6 +48,17 @@ function CarregandoTela() {
   );
 }
 
+/** Nome para o menu; `undefined` enquanto `/eu` nao chegou (ou veio algo inesperado). */
+export function nomeDoUsuario(eu: UsuarioAtual | undefined): string | undefined {
+  if (eu === undefined || eu === null || typeof eu !== "object") {
+    return undefined;
+  }
+  if (typeof eu.nome === "string" && eu.nome.trim() !== "") {
+    return eu.nome;
+  }
+  return typeof eu.login === "string" && eu.login !== "" ? eu.login : undefined;
+}
+
 export interface PropsCasca {
   readonly saude: PropsIndicadorSaude;
 }
@@ -66,6 +80,10 @@ export function Casca({ saude }: PropsCasca) {
     conteudoRef.current?.focus();
   };
   const [temaAberto, setTemaAberto] = useState(false);
+  const [contaAberta, setContaAberta] = useState(false);
+  const eu = useEu();
+  const nome = nomeDoUsuario(eu.data);
+  const { sair, saindo } = useSairDaConta();
   const { salvo } = useTema();
   const { recolhido, alternarMenu } = useMenu();
   const paraRevisar = useParaRevisar();
@@ -123,8 +141,43 @@ export function Casca({ saude }: PropsCasca) {
             <Icone nome="tema" tamanho={20} />
             <span className={estilos.rotuloBotaoTema}>Tema</span>
           </button>
+          <button
+            type="button"
+            className={estilos.botaoTema}
+            aria-haspopup="dialog"
+            // O nome visivel (so no PC) esta contido no rotulo acessivel.
+            aria-label={nome === undefined ? "Conta" : `Conta de ${nome}`}
+            onClick={() => setContaAberta(true)}
+          >
+            <Icone nome="pessoa" tamanho={20} />
+            <span className={`${estilos.rotuloBotaoTema} ${estilos.nomeUsuario}`}>
+              {nome ?? "Conta"}
+            </span>
+          </button>
         </div>
       </header>
+
+      <Folha
+        aberta={contaAberta}
+        onFechar={() => setContaAberta(false)}
+        titulo="Sua conta"
+        {...(nome === undefined ? {} : { descricao: `Você entrou como ${nome}.` })}
+      >
+        <div className={estilos.menuConta}>
+          <Link className={estilos.linkConta} to="/conta" onClick={() => setContaAberta(false)}>
+            <Icone nome="pessoa" tamanho={20} />
+            Conta
+          </Link>
+          <Botao
+            variante="secundario"
+            carregando={saindo}
+            onClick={sair}
+            icone={<Icone nome="sair" tamanho={18} />}
+          >
+            Sair
+          </Botao>
+        </div>
+      </Folha>
 
       <Folha
         aberta={temaAberto}

@@ -130,3 +130,12 @@ table {
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: fim do bloco de movimento reduzido. */
+
+/* Enquanto uma tela publica (entrar, convite...) carrega: so o aviso, centralizado. */
+.carregando-publica {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--espaco-5) var(--margem-tela);
+  color: var(--cor-texto-suave);
+}

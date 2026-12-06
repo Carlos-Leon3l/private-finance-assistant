@@ -29,6 +29,8 @@ export interface DadosErroApi {
   readonly mensagem: string;
   readonly linha?: number;
   readonly coluna?: string;
+  /** 429: segundos ate poder tentar de novo (cabecalho `Retry-After`). */
+  readonly esperaSegundos?: number;
 }
 
 export class ErroApi extends Error implements DadosErroApi {
@@ -38,6 +40,7 @@ export class ErroApi extends Error implements DadosErroApi {
   readonly mensagem: string;
   readonly linha?: number;
   readonly coluna?: string;
+  readonly esperaSegundos?: number;
 
   constructor(dados: DadosErroApi) {
     super(dados.mensagem);
@@ -49,6 +52,9 @@ export class ErroApi extends Error implements DadosErroApi {
     }
     if (dados.coluna !== undefined) {
       this.coluna = dados.coluna;
+    }
+    if (dados.esperaSegundos !== undefined) {
+      this.esperaSegundos = dados.esperaSegundos;
     }
   }
 
@@ -77,9 +83,9 @@ const MENSAGENS_LOCAIS: Record<CodigoErroLocal, string> = {
 
 const MENSAGENS_POR_CODIGO: Readonly<Record<string, string>> = {
   origem_invalida:
-    "O site só funciona aberto no próprio computador, pelo endereço 127.0.0.1. Abra por esse endereço.",
+    "O site só funciona aberto pelo endereço 127.0.0.1 no próprio computador ou pelo endereço .ts.net do Tailscale. Abra por um deles.",
   host_invalido:
-    "Endereço do site não permitido. Abra pelo endereço 127.0.0.1 no próprio computador.",
+    "Endereço do site não permitido. Abra pelo endereço 127.0.0.1 no próprio computador ou pelo endereço .ts.net do Tailscale.",
   validacao: "Alguns campos enviados estão inválidos. Confira e tente de novo.",
   extrato_invalido: "O extrato não pôde ser lido: o arquivo tem um erro.",
   formato_nao_suportado: "Esse formato de extrato ainda não é suportado.",
@@ -89,10 +95,31 @@ const MENSAGENS_POR_CODIGO: Readonly<Record<string, string>> = {
   categoria_em_uso: "Essa categoria ainda está em uso por transações.",
   nao_encontrado: "O item não foi encontrado. Ele pode ter sido removido.",
   rota_inexistente: "Recurso não encontrado no assistente.",
+  // Acesso (Fase 3a). Nenhuma mensagem repete o que foi digitado.
+  nao_autenticado: "Sua sessão terminou. Entre de novo.",
+  sessao_expirada: "Sua sessão expirou por falta de uso. Entre de novo.",
+  credenciais_invalidas: "Usuário ou senha incorretos.",
+  muitas_tentativas: "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.",
+  so_admin: "Só quem administra o assistente pode fazer isso.",
+  primeiro_acesso_so_local: "Configure pelo próprio computador, abrindo o endereço 127.0.0.1 nele.",
+  origem_ausente:
+    "O navegador não informou a origem do pedido. Recarregue a página e tente de novo.",
+  ja_configurado: "O assistente já foi configurado. Entre com seu usuário.",
+  login_em_uso: "Esse usuário já existe. Escolha outro.",
+  ultimo_admin: "O assistente precisa de pelo menos uma pessoa administradora ativa.",
+  codigo_invalido: "Código inválido ou expirado. Peça um novo a quem administra o assistente.",
+  login_invalido:
+    "Usuário inválido: use de 3 a 32 caracteres (letras sem acento, números, ponto, hífen ou sublinhado).",
+  nome_invalido: "Nome inválido: use de 1 a 60 caracteres.",
+  senha_curta: "A senha precisa de pelo menos 10 caracteres.",
+  senha_longa: "A senha pode ter no máximo 128 caracteres.",
+  senha_igual_login: "A senha não pode ser igual ao usuário.",
+  senha_atual_incorreta: "A senha atual não confere.",
 };
 
 const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
   400: "Requisição inválida.",
+  401: "Sua sessão terminou. Entre de novo.",
   403: "Acesso negado.",
   404: "Não encontrado.",
   405: "Operação não permitida.",
@@ -107,6 +134,17 @@ const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
   503: "O assistente está indisponível no momento. Tente de novo.",
   504: "O assistente demorou demais para responder. Tente de novo.",
 };
+
+const MAX_ESPERA_S = 24 * 60 * 60;
+
+/** `Retry-After` em segundos inteiros (1..86400); data HTTP ou lixo viram `undefined`. */
+export function lerRetryAfter(valor: string | null | undefined): number | undefined {
+  if (valor === null || valor === undefined || !/^\s*\d{1,6}\s*$/.test(valor)) {
+    return undefined;
+  }
+  const segundos = Number.parseInt(valor, 10);
+  return segundos >= 1 ? Math.min(segundos, MAX_ESPERA_S) : undefined;
+}
 
 /** Erro local (sem resposta HTTP). */
 export function criarErroLocal(codigo: CodigoErroLocal): ErroApi {
@@ -248,6 +286,23 @@ async function lerJson(resposta: Response): Promise<unknown> {
   return JSON.parse(texto) as unknown;
 }
 
+/** No 429, anexa a espera do `Retry-After` (so o numero; nenhum outro cabecalho). */
+function comEspera(erro: ErroApi, resposta: Response): ErroApi {
+  if (resposta.status !== 429) {
+    return erro;
+  }
+  const espera = lerRetryAfter(resposta.headers?.get("Retry-After"));
+  if (espera === undefined) {
+    return erro;
+  }
+  return new ErroApi({
+    status: erro.status,
+    codigo: erro.codigo,
+    mensagem: erro.mensagem,
+    esperaSegundos: espera,
+  });
+}
+
 export function criarCliente(config: ConfigCliente = {}): ClienteApi {
   const baseUrl = validarBaseApi(config.baseUrl ?? BASE_API_PADRAO);
   const timeoutPadrao = config.timeoutMs ?? TIMEOUT_PADRAO_MS;
@@ -318,13 +373,13 @@ export function criarCliente(config: ConfigCliente = {}): ClienteApi {
           throw criarErroLocal("cancelado");
         }
         if (!resposta.ok) {
-          throw erroDeProblema(resposta.status, undefined);
+          throw comEspera(erroDeProblema(resposta.status, undefined), resposta);
         }
         throw criarErroLocal("resposta_invalida");
       }
 
       if (!resposta.ok) {
-        throw erroDeProblema(resposta.status, conteudo);
+        throw comEspera(erroDeProblema(resposta.status, conteudo), resposta);
       }
       return conteudo as T;
     } finally {

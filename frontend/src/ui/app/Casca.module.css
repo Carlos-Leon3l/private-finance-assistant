@@ -107,6 +107,38 @@
   }
 }
 
+/* Nome no botao da conta: corta com reticencias para nao empurrar o cabecalho. */
+.nomeUsuario {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuConta {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espaco-3);
+}
+
+.linkConta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  border: var(--borda-fina) solid var(--cor-borda);
+  border-radius: var(--raio-2);
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
+.linkConta:hover {
+  background: var(--cor-superficie-2);
+}
+
 .coluna {
   min-width: 0;
 }
