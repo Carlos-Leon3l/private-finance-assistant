@@ -44,6 +44,7 @@ import {
   usePessoas,
   useRevogarConvite,
 } from "../../hooks";
+import { removerDadosDeAdmin } from "../../hooks/invalidar";
 import { ehSoAdmin, mensagemDeErro } from "./apoio";
 import { CodigoUmaVez } from "./CodigoUmaVez";
 import estilos from "./Pessoas.module.css";
@@ -54,7 +55,7 @@ function useAoPerderAdmin(): (erro: unknown) => void {
   return useCallback(
     (erro: unknown) => {
       if (ehSoAdmin(erro)) {
-        void qc.invalidateQueries({ queryKey: chaves.eu() });
+        void qc.invalidateQueries({ queryKey: chaves.eu() }).then(() => removerDadosDeAdmin(qc));
       }
     },
     [qc],
@@ -354,10 +355,19 @@ function ItemPessoa({
 
   const concluir = () => {
     setCodigo(null);
-    window.setTimeout(() => acoes.current?.querySelector("button")?.focus());
+    // O foco volta ao botao que gerou o codigo (o painel some).
+    window.setTimeout(() =>
+      acoes.current?.querySelector<HTMLButtonElement>('[data-acao="redefinir"]')?.focus(),
+    );
   };
 
   const texto = confirmacao === null ? null : textoConfirmacao(confirmacao, nome, ehVoce);
+  // Durante a animacao de saida o dialogo continua visivel: mantem o ultimo texto.
+  const ultimoTexto = useRef(texto);
+  if (texto !== null) {
+    ultimoTexto.current = texto;
+  }
+  const textoDialogo = texto ?? ultimoTexto.current;
   // Nome acessivel = rotulo visivel + de quem (WCAG 2.5.3: o visivel esta contido no nome).
   const alvo = ehVoce ? "(você)" : nome;
   const rotulo = (visivel: string) => ({ "aria-label": `${visivel} ${alvo}` });
@@ -414,6 +424,7 @@ function ItemPessoa({
                 disabled={offline}
                 carregando={redefinir.isPending}
                 onClick={gerarCodigo}
+                data-acao="redefinir"
                 {...rotulo("Gerar código de redefinição")}
               >
                 Gerar código de redefinição
@@ -454,9 +465,9 @@ function ItemPessoa({
       )}
       <Dialogo
         aberto={texto !== null}
-        titulo={texto?.titulo ?? ""}
-        descricao={texto?.descricao ?? ""}
-        rotuloConfirmar={texto?.rotulo ?? "Confirmar"}
+        titulo={textoDialogo?.titulo ?? ""}
+        descricao={textoDialogo?.descricao ?? ""}
+        rotuloConfirmar={textoDialogo?.rotulo ?? "Confirmar"}
         perigo
         confirmando={alterar.isPending}
         onConfirmar={() =>

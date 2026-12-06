@@ -2,7 +2,7 @@
  * Telas de acesso, Conta e guarda de sessao (RF-12 parte 1) com API simulada (MSW).
  * Logins, nomes, senhas e codigos sao FICTICIOS.
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { setupServer } from "msw/node";
@@ -408,6 +408,24 @@ describe("guarda de sessao", () => {
     abrir("/mercado");
     await screen.findByRole("heading", { level: 1, name: "Primeiro acesso" });
     expect(window.location.pathname).toBe("/primeiro-acesso");
+  });
+
+  it("PWA aberto sem rede: a casca aparece com o aviso, sem ficar em Carregando", async () => {
+    // Sem rede o `/eu` fica pausado (nem sucesso nem erro): a casca nao pode esperar por ele.
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    onlineManager.setOnline(false);
+    try {
+      abrir("/importar");
+      expect(await screen.findByRole("navigation", { name: "Principal" })).toBeTruthy();
+      expect(screen.getByText(/Sem conexão\./)).toBeTruthy();
+      expect(enviados("/eu", "GET")).toHaveLength(0);
+    } finally {
+      // A rede volta: o `/eu` sai, e um 401 ainda leva a Entrar.
+      eu = () => problema(401, "nao_autenticado");
+      Reflect.deleteProperty(navigator, "onLine");
+      onlineManager.setOnline(true);
+    }
+    await screen.findByRole("heading", { level: 1, name: "Entrar" });
   });
 
   it("sessao expirada numa tela qualquer tambem leva a Entrar", async () => {

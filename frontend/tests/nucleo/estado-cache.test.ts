@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chaves,
   chavesInvalidadas,
+  chavesSoAdmin,
   filaConcluiu,
   type Gatilho,
   haTarefasAtivas,
@@ -123,6 +124,15 @@ describe("regras de invalidacao", () => {
         expect(chave).toHaveLength(1);
         expect(RAIZES).toContain(chave[0]);
       }
+    }
+  });
+});
+
+describe("cache exclusivo de admin", () => {
+  it("perder o papel de admin remove pessoas e convites (raizes existentes)", () => {
+    expect(chavesSoAdmin()).toEqual([["pessoas"], ["convites"]]);
+    for (const [raiz] of chavesSoAdmin()) {
+      expect(RAIZES).toContain(raiz);
     }
   });
 });

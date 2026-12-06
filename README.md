@@ -22,7 +22,10 @@ no meu computador?** A resposta virou este aplicativo.
   inteligência artificial separa os gastos em categorias (mercado, transporte, contas, lazer…) e o
   sistema aprende com as suas correções.
 - **Garantir soberania sobre os dados:** o app, o banco de dados e os extratos ficam no seu
-  computador. Não há cadastro, telemetria, servidor obrigatório de terceiros nem anúncios.
+  computador. Não há cadastro em serviço de terceiros, telemetria, servidor obrigatório de
+  terceiros nem anúncios.
+- **Servir a família inteira, com privacidade entre as pessoas:** cada pessoa da casa entra com o
+  próprio usuário e senha e vê só as próprias finanças. As contas ficam no seu computador.
 
 ## Como fica
 
@@ -56,6 +59,20 @@ são inventados (rede simulada dos testes).
   <img src=".github/assets/mercado-desktop-claro.png" alt="Tela Mercado no computador, tema claro: cartões de Selic, CDI, IPCA e dólar PTAX, gráfico comparativo em base 100 com o Ibovespa destacado e o CDI como referência, resumo do dia, lista de ativos e manchetes fictícias" width="100%">
 </p>
 
+Cada pessoa da casa **entra com o próprio usuário e senha**. Quem administra convida as outras
+pessoas na tela **Pessoas**. Nas capturas, as contas são fictícias.
+
+<table>
+  <tr>
+    <td width="30%" align="center">
+      <img src=".github/assets/entrar-celular-escuro.png" alt="Tela Entrar no celular (390 px de largura), tema escuro: campos de usuário e senha, botão para mostrar a senha e orientações para quem esqueceu a senha ou recebeu um convite" width="100%">
+    </td>
+    <td width="70%" align="center">
+      <img src=".github/assets/pessoas-desktop-claro.png" alt="Tela Pessoas no computador, tema claro: botão para gerar convite, um convite pendente com a validade e a lista de pessoas da casa com papel, último acesso e ações de tornar administrador, gerar código de redefinição e desativar" width="100%">
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## E a inteligência artificial?
@@ -75,12 +92,15 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 
 - [O que o projeto entrega](#o-que-o-projeto-entrega)
 - [Mercado e notícias](#mercado-e-notícias)
+- [Contas da família](#contas-da-família)
 - [Como o projeto foi construído](#como-o-projeto-foi-construído)
 - [Diagrama de casos de uso](#diagrama-de-casos-de-uso)
 - [Arquitetura e separação entre Frontend e Backend](#arquitetura-e-separação-entre-frontend-e-backend)
 - [Arquitetura de pastas (versão final)](#arquitetura-de-pastas-versão-final)
 - [Instalação](#instalação)
 - [Como utilizar (IA local, IA em nuvem ou sem IA)](#como-utilizar-ia-local-ia-em-nuvem-ou-sem-ia)
+- [Acesso pelo celular com Tailscale](#acesso-pelo-celular-com-tailscale)
+- [Atualizando uma instalação](#atualizando-uma-instalação)
 - [Configuração por variáveis de ambiente](#configuração-por-variáveis-de-ambiente)
 - [Desenvolvimento, qualidade e testes](#desenvolvimento-qualidade-e-testes)
 - [Privacidade e segurança](#privacidade-e-segurança)
@@ -101,7 +121,8 @@ serviço para classificação. Valores, saldos e números de conta nunca saem do
 | **"O que mudou" (sem IA)** | Destaques calculados por regras determinísticas: categorias acima ou abaixo da média dos períodos anteriores, metas em atenção ou estouradas, gastos recorrentes (com o total mensal) e os maiores gastos do período. |
 | **Primeiros passos** | Cartão de boas-vindas no Painel que marca sozinho o que já foi feito (importar o extrato, revisar o que está sem categoria, criar a primeira meta), some quando tudo termina e pode ser dispensado. |
 | **Transações e auditoria** | Lista paginada com filtros sincronizados na URL (mês, categoria, estado, busca textual e possíveis duplicatas), correção rápida e gestão completa de categorias e regras. |
-| **Mercado e notícias** | Indicadores oficiais (Selic, CDI, IPCA e dólar PTAX), uma lista de ativos editável (índices, ações, FIIs, ETFs, moedas) com variação no dia e em 12 meses, comparativo em base 100 contra o CDI com destaque cruzado entre gráfico e lista, manchetes dos feeds que você escolher e um **resumo do dia** cujos números são conferidos pelo código. Coleta agendada e guardada no SQLite, então a tela abre na hora e funciona sem internet. Detalhes em [Mercado e notícias](#mercado-e-notícias). |
+| **Contas da família** | Cada pessoa entra com usuário e senha (Argon2id) e vê só as próprias transações, categorias, regras, metas e importações. Quem administra convida por um link de uso único, muda papéis, desativa acessos e gera códigos de redefinição de senha. Sessão de 20 dias em cookie `HttpOnly`, limite de tentativas de login e acesso pelo celular via Tailscale. Detalhes em [Contas da família](#contas-da-família). |
+| **Mercado e notícias** | Indicadores oficiais (Selic, CDI, IPCA e dólar PTAX), uma **lista da casa** (todos veem, quem administra edita) e uma **lista pessoal** por pessoa (índices, ações, FIIs, ETFs, moedas) com variação no dia e em 12 meses, comparativo em base 100 contra o CDI com destaque cruzado entre gráfico e lista, manchetes dos feeds que você escolher e um **resumo do dia** cujos números são conferidos pelo código. Coleta agendada e guardada no SQLite, então a tela abre na hora e funciona sem internet. Detalhes em [Mercado e notícias](#mercado-e-notícias). |
 | **PWA instalável** | Interface responsiva (celular primeiro, barra inferior no mobile e menu lateral retrátil no desktop), instalável como aplicativo, com *service worker* próprio que guarda **apenas o shell estático** (nunca respostas da API). |
 
 ---
@@ -114,20 +135,22 @@ A tela **Mercado** acompanha o cenário de investimentos sem misturar nada disso
 
 - **Indicadores oficiais:** Selic meta, CDI, IPCA (no mês e acumulado em 12 meses) e dólar PTAX,
   com a data de referência de cada um e um selo de **desatualizado** quando o dado envelhece.
-- **Lista de ativos editável:** começa com Ibovespa (`^BVSP`), dólar (`USDBRL=X`) e S&P 500
-  (`^GSPC`); você adiciona ou remove códigos no padrão do Yahoo Finance (ex.: `PETR4.SA`), até 30
-  ativos. Cada um mostra o último fechamento, a variação no dia e em 12 meses (com sinal e texto,
-  não só cor) e um minigráfico.
+- **Lista da casa e lista pessoal:** a lista da casa começa com Ibovespa (`^BVSP`), dólar
+  (`USDBRL=X`) e S&P 500 (`^GSPC`), todos veem e só quem administra muda (até 30 ativos). Cada
+  pessoa tem também a **Minha lista**, que só ela vê (até 20 ativos). Os códigos seguem o padrão do
+  Yahoo Finance (ex.: `PETR4.SA`). Cada ativo mostra o último fechamento, a variação no dia e em 12
+  meses (com sinal e texto, não só cor) e um minigráfico. Um código que aparece em várias listas é
+  coletado uma vez só.
 - **Comparativo em base 100:** todos os ativos partem de 100 no início do período (1 mês, 6 meses,
   1 ano ou 5 anos), com o CDI acumulado como linha de referência. Tocar num ativo na lista ou na
   legenda destaca a linha dele no gráfico; o destaque e o período ficam na URL.
-- **Manchetes:** título, link e data dos feeds RSS/Atom que **você** cadastrar (a lista começa
-  vazia). O link abre o site original numa nova aba.
+- **Manchetes:** título, link e data dos feeds RSS/Atom cadastrados por quem administra (valem
+  para toda a casa; a lista começa vazia). O link abre o site original numa nova aba.
 - **Resumo do dia:** ao fim de cada coleta, a IA escreve até 3 frases a partir de **fatos montados
   pelo código** (indicadores, variações e até 8 manchetes). Todo número do texto precisa aparecer
   literalmente nesses fatos; se algum não aparecer, se a resposta vier inválida ou se a IA estiver
   desligada, vale um resumo determinístico preenchido pelo próprio código. O resumo é guardado com
-  os fatos usados, para conferência.
+  os fatos usados, para conferência, e usa só a lista da casa.
 
 Todas as contas (variações, base 100, IPCA e CDI acumulados, máxima queda) são feitas no backend,
 em inteiros com precisão de 4 casas e `Decimal`, nunca em `float`. O navegador só formata.
@@ -153,14 +176,14 @@ bloqueia qualquer outra origem).
 | Fonte | Endereço | O que é enviado |
 |---|---|---|
 | Banco Central (SGS, oficial) | `api.bcb.gov.br` | O código da série (`432` Selic meta, `4389` CDI, `433` IPCA, `1` PTAX) e um intervalo de datas. |
-| Yahoo Finance (Chart v8, não oficial) | `query1.finance.yahoo.com` | O código de cada ativo da sua lista (ex.: `^BVSP`) e o intervalo (`5y` na primeira vez, depois `1mo`). |
+| Yahoo Finance (Chart v8, não oficial) | `query1.finance.yahoo.com` | O código de cada ativo das listas (da casa e pessoais, sem dizer de quem é; ex.: `^BVSP`) e o intervalo (`5y` na primeira vez, depois `1mo`). |
 | Feeds RSS/Atom | o endereço de cada feed cadastrado | Um `GET` simples no endereço que você informou. |
 
 - Todas as requisições são `GET` sem corpo, sem cookies e com um User-Agent genérico
   (`Mozilla/5.0`), sem nome, e-mail ou identificador. Como em qualquer acesso à internet, esses
   servidores veem o IP da sua conexão.
-- **Nunca saem do PC:** transações, descrições, valores, saldos, categorias, metas, contas ou
-  perfis. A lista de ativos é só de acompanhamento: o app não guarda posições nem quantidades.
+- **Nunca saem do PC:** transações, descrições, valores, saldos, categorias, metas, contas,
+  perfis, usuários ou senhas. A lista de ativos é só de acompanhamento: o app não guarda posições nem quantidades.
 - O teste `backend/tests/integracao/test_privacidade_rede.py` roda uma coleta completa com a rede
   interceptada e um banco cheio de textos e valores marcadores, e confere que só esses hosts são
   chamados, que caminhos e parâmetros trazem só códigos de série, tickers, intervalos e datas, e
@@ -172,6 +195,80 @@ bloqueia qualquer outra origem).
   rede local, *loopback* e *link-local*), no máximo 3 redirecionamentos (cada um revalidado),
   resposta de até 2 MB, 10 s por requisição e XML lido com `defusedxml`. Das manchetes guarda-se só
   o título em texto puro, o link e a data.
+
+---
+
+## Contas da família
+
+Uma instalação serve a casa inteira. Cada pessoa tem usuário e senha próprios, e as contas ficam no
+banco SQLite do seu computador (nada de cadastro em serviço externo).
+
+### Papéis
+
+| Papel | O que pode fazer |
+|---|---|
+| **Administra** | Tudo o que um membro faz e mais: convidar pessoas, revogar convites, mudar papéis, desativar ou reativar acessos, gerar códigos de redefinição de senha e editar a lista da casa e as fontes de notícias no Mercado. |
+| **Membro** | Importar os próprios extratos, ver o próprio Painel, corrigir categorias, criar regras e metas, montar a própria lista de ativos e trocar a própria senha. |
+
+Sempre existe pelo menos uma pessoa que administra: o app não deixa rebaixar nem desativar a
+última.
+
+### O que é de cada pessoa e o que é da casa
+
+- **De cada pessoa (ninguém mais vê, nem quem administra):** transações, importações, contas
+  bancárias, categorias, regras, metas, o Painel e a fila de classificação. Cada pessoa nova
+  começa com as categorias padrão.
+- **Da casa (todos veem):** indicadores, a lista da casa no Mercado, manchetes e o resumo do dia.
+- O isolamento é aplicado no backend, em todas as consultas, e é coberto por testes de API e por
+  um teste ponta a ponta com duas pessoas: uma não alcança os registros da outra nem pela URL nem
+  pela API (o que não é seu responde como inexistente).
+
+### Primeiro acesso
+
+Na primeira vez que o app abre (ou logo depois de atualizar uma instalação antiga), ele pede para
+criar a conta de quem administra. Esse passo **só funciona no próprio computador**, em
+`http://127.0.0.1:8000`: ninguém na rede consegue "tomar" a instalação antes de você. Os extratos,
+categorias e metas que já existiam passam a ser dessa conta, sem nenhuma outra ação.
+
+### Convidar alguém
+
+1. Quem administra abre **Pessoas** (no menu da conta) e toca em **Gerar convite**.
+2. O app mostra o código e o link **uma vez só** (copie na hora). O convite vale por 24 horas e
+   funciona uma vez.
+3. A pessoa abre o link, escolhe o próprio usuário e senha e já entra. O código vai no fragmento do
+   link (`#...`), que o navegador não envia ao servidor, e o app o apaga da barra de endereço.
+
+Convites pendentes aparecem em **Pessoas** e podem ser revogados.
+
+### Esqueceu a senha?
+
+- **Um membro:** quem administra toca em **Gerar código de redefinição** na linha da pessoa e
+  entrega o link (vale por 30 minutos). A pessoa cria uma senha nova, e todas as sessões dela são
+  encerradas.
+- **Quem administra (e não há outra pessoa que administre):** no próprio computador, gere o código
+  pelo terminal e use-o na tela **Redefinir senha** (`http://127.0.0.1:8000/redefinir`):
+
+  ```sh
+  cd backend
+  .venv/Scripts/python -m assistente.acesso redefinir-admin     # Linux/macOS: .venv/bin/python
+  ```
+
+  O código aparece só no terminal. O comando recusa rodar se a API estiver configurada para
+  escutar fora do `127.0.0.1`.
+
+### Sessão e senhas
+
+- Senhas de 10 a 128 caracteres, guardadas só como hash **Argon2id**. Uma frase fácil de lembrar
+  funciona bem.
+- A sessão fica num cookie `HttpOnly` e `SameSite=Strict` (o JavaScript da página não consegue
+  lê-lo) e vale enquanto o aparelho for usado: expira depois de **20 dias sem uso**.
+- Em **Conta** você troca o nome e a senha, sai deste aparelho ou **sai de todos os aparelhos**
+  (útil se perder o celular). Desativar uma pessoa também encerra todas as sessões dela na hora.
+- **Limite de tentativas:** 5 senhas erradas para o mesmo usuário em 15 minutos bloqueiam novas
+  tentativas desse usuário por um tempo; 30 falhas no total, no mesmo intervalo, bloqueiam todos os
+  logins até a janela esvaziar. A tela mostra quanto falta.
+- O app não guarda nada da conta no navegador: o `localStorage` continua só com as preferências
+  visuais.
 
 ---
 
@@ -206,8 +303,9 @@ As decisões de engenharia foram guiadas por quatro princípios: **simplicidade 
 
 ## Diagrama de casos de uso
 
-O diagrama abaixo resume todas as interações disponíveis na versão final entre quem usa o sistema,
-o processo *worker* em segundo plano e o provedor de IA (local ou em nuvem):
+O diagrama abaixo resume as interações entre as pessoas da casa (cada uma vê só os próprios
+registros; quem administra também cuida das contas), o processo *worker* em segundo plano e o
+provedor de IA (local ou em nuvem):
 
 ```mermaid
 flowchart LR
@@ -227,8 +325,19 @@ flowchart LR
         UC_Pwa(["Instalar app PWA e usar shell offline"])
         UC_Cla(["Classificar transacoes da fila em lotes"])
         UC_Rep(["Reprocessar transacoes sem categoria"])
+        UC_Ent(["Entrar, trocar senha e sair de todos os aparelhos"])
+        UC_Mer(["Acompanhar mercado: lista da casa e lista pessoal"])
+        UC_Con(["Convidar pessoa e revogar convite"])
+        UC_Pes(["Mudar papel, desativar e gerar codigo de redefinicao"])
     end
 
+    Admin["Quem administra"]
+
+    Usuario --> UC_Ent
+    Usuario --> UC_Mer
+    Admin --> UC_Con
+    Admin --> UC_Pes
+    Admin -. "tambem e usuario" .-> Usuario
     Usuario --> UC_Imp
     Usuario --> UC_Des
     Usuario --> UC_Pai
@@ -295,17 +404,21 @@ flowchart LR
 flowchart LR
     subgraph PC["Seu computador (127.0.0.1)"]
         direction LR
-        U["Navegador / PWA (celular ou PC)"]
+        U["Navegador / PWA no PC"]
+        TS["tailscale serve (HTTPS da tailnet)"]
         subgraph BE["backend/"]
             API["API FastAPI (/api/v1 + site estatico)"]
             W["Worker (classificacao e coleta de mercado)"]
         end
-        DB[("SQLite WAL (transacoes, regras, categorias, fila, mercado)")]
+        DB[("SQLite WAL (usuarios, sessoes, transacoes, regras, categorias, fila, mercado)")]
     end
     IA["IA compativel OpenAI (LM Studio local ou API em nuvem)"]
     MK["BCB SGS, Yahoo Chart e feeds RSS (so codigos de series e tickers)"]
+    CEL["Celular / PWA (opcional, na sua tailnet)"]
 
     U -- "HTTP /api/v1 (JSON)" --> API
+    CEL -- "https://maquina.tailnet.ts.net" --> TS
+    TS -- "proxy para 127.0.0.1:8000" --> API
     API --> DB
     W --> DB
     W -- "POST /v1/chat/completions" --> IA
@@ -321,19 +434,20 @@ biblioteca padrão do Python e desconhece SQLite, FastAPI ou IA.
 ```mermaid
 flowchart TB
     subgraph AD["adaptadores/ (detalhes trocaveis)"]
-        HTTP["api/ (FastAPI, DTOs, RFC 7807, estaticos)"]
-        SQL["sqlite/ (conexao WAL, migracoes, repositorios, fila)"]
+        HTTP["api/ (FastAPI, DTOs, RFC 7807, sessao, limite de tentativas, estaticos)"]
+        SQL["sqlite/ (conexao WAL, migracoes, repositorios por usuario, fila, acesso)"]
         LEI["leitores/ (OFX, CSV + perfis TOML)"]
         IAA["ia/ (cliente compativel OpenAI, IA falsa de testes)"]
+        SEG["seguranca/ (Argon2id, tokens e codigos de uso unico)"]
     end
     subgraph APP["aplicacao/ (casos de uso)"]
-        UC["importar_extrato · classificar · corrigir_categoria · resumo · meses · categorias"]
+        UC["importar_extrato · classificar · corrigir_categoria · resumo · meses · categorias · acesso"]
     end
     subgraph PO["portas/ (interfaces Protocol)"]
-        P["Repositorio* · UnidadeDeTrabalho · Fila · LeitorExtrato · ClassificadorIA"]
+        P["Repositorio* · UnidadeDeTrabalho · Fila · LeitorExtrato · ClassificadorIA · Acesso · Senhas"]
     end
     subgraph DO["dominio/ (regras puras)"]
-        D["Transacao · Categoria · Regra · Dinheiro · metricas · normalizacao"]
+        D["Transacao · Categoria · Regra · Dinheiro · metricas · normalizacao · acesso"]
     end
     HTTP --> UC
     UC --> P
@@ -342,6 +456,7 @@ flowchart TB
     SQL -. "implementa" .-> P
     LEI -. "implementa" .-> P
     IAA -. "implementa" .-> P
+    SEG -. "implementa" .-> P
 ```
 
 ### Modelo de domínio (UML)
@@ -349,6 +464,18 @@ flowchart TB
 ```mermaid
 classDiagram
     direction LR
+    class Usuario {
+        +int id
+        +str login
+        +str nome
+        +Papel papel
+        +str estado
+    }
+    class Papel {
+        <<enumeration>>
+        admin
+        membro
+    }
     class Conta {
         +int id
         +str banco
@@ -405,6 +532,10 @@ classDiagram
         entrada
         neutra
     }
+    Usuario "1" --> "*" Conta : dono
+    Usuario "1" --> "*" Categoria : dono
+    Usuario "1" --> "*" Regra : dono
+    Usuario ..> Papel
     Conta "1" --> "*" Importacao : recebe
     Conta "1" --> "*" Transacao : possui
     Importacao "1" --> "*" Transacao : trouxe
@@ -493,6 +624,7 @@ backend/
 │   └── perfis_csv/
 │       └── exemplo.toml                  # perfil TOML descrevendo as colunas do CSV de exemplo
 ├── scripts/
+│   ├── calibrar_argon2.py                # mede o custo do Argon2id nesta máquina (meta de 250 a 750 ms por hash)
 │   ├── exportar_openapi.py               # exporta o contrato OpenAPI para frontend/openapi.json (--verificar)
 │   ├── gerar_exemplos.py                 # gera exemplos/ com semente fixa (--verificar)
 │   ├── modelo_execucao_real.bat.txt      # modelo .bat para rodar com seus extratos reais no Windows
@@ -501,10 +633,12 @@ backend/
 ├── src/assistente/
 │   ├── __init__.py                       # versão do pacote
 │   ├── api.py                            # ponto de entrada HTTP: python -m assistente.api
+│   ├── acesso.py                         # comando local: python -m assistente.acesso redefinir-admin
 │   ├── worker.py                         # ponto de entrada da fila e da coleta agendada: python -m assistente.worker [--uma-vez]
 │   ├── config.py                         # leitura validada de variáveis ASSISTENTE_* (padrões seguros)
 │   ├── dominio/                          # núcleo puro (zero dependências externas)
 │   │   ├── __init__.py
+│   │   ├── acesso.py                     # login, nome, senha, papéis e códigos de uso único (espelhado no frontend)
 │   │   ├── analise.py                    # cubo do período (mês x categoria), totais, Total investido e metas proporcionais
 │   │   ├── briefing.py                   # fatos do resumo do dia, prompt enxuto e validação dos números da IA
 │   │   ├── categoria.py                  # entidade Categoria, tipos (saída/entrada/neutra), flag de investimento e seed padrão
@@ -518,13 +652,16 @@ backend/
 │   │   └── transacao.py                  # entidade Transacao, Sinal, Estado e Origem
 │   ├── portas/                           # contratos formais (typing.Protocol)
 │   │   ├── __init__.py
+│   │   ├── acesso.py                     # usuários, sessões e códigos de acesso (só hashes)
 │   │   ├── fila.py                       # protocolo da fila persistente de tarefas (classificação e coleta)
 │   │   ├── ia.py                         # ClassificadorIA e RedatorIA: portas plugáveis para qualquer IA
 │   │   ├── leitor_extrato.py             # protocolo de leitura de extratos (OFX/CSV)
 │   │   ├── mercado.py                    # fontes de indicadores, cotações e notícias e repositório de mercado
-│   │   └── repositorio.py                # repositórios e UnidadeDeTrabalho transacional
+│   │   ├── repositorio.py                # repositórios e UnidadeDeTrabalho transacional (sempre no escopo de um usuário)
+│   │   └── senhas.py                     # hash de senha e geração de códigos e tokens
 │   ├── aplicacao/                        # casos de uso orquestrando domínio e portas
 │   │   ├── __init__.py
+│   │   ├── acesso.py                     # primeiro admin, sessão, convites, pessoas, redefinição e troca de senha
 │   │   ├── agendador.py                  # janelas da coleta (dias úteis 09:00 e 18:30, UTC−3) sem enfileirar duas vezes
 │   │   ├── analise.py                    # análise do período: cubo, comparativo com períodos anteriores e insights
 │   │   ├── briefing.py                   # gera e grava o resumo do dia ao fim de cada coleta
@@ -544,16 +681,20 @@ backend/
 │       │   ├── __init__.py
 │       │   ├── app.py                    # fábrica criar_app (injeta banco, IA e rotas)
 │       │   ├── dtos.py                   # contratos Pydantic de entrada e saída (centavos int)
+│       │   ├── dtos_acesso.py            # contratos de acesso, convites e pessoas
 │       │   ├── erros.py                  # respostas padronizadas RFC 7807 sem ecoar payloads
+│       │   ├── limite.py                 # limite de tentativas (por login, global e de códigos) em janela de 15 min
 │       │   ├── log.py                    # middleware ASGI: log sanitizado, limites de upload, Host/Origin
 │       │   └── rotas/
-│       │       ├── __init__.py           # contexto e ciclo de vida por requisição
+│       │       ├── __init__.py           # contexto por requisição, sessão obrigatória (negar por padrão) e cookie
+│       │       ├── acesso.py             # /api/v1/acesso/estado, /acesso/primeiro-admin, /sessao e /eu
 │       │       ├── categorias.py         # /api/v1/categorias e /api/v1/regras
 │       │       ├── consultas.py          # /api/v1/contas, /transacoes, /resumo, /meses e /analise
 │       │       ├── frontend.py           # serve o build estático em / com fallback SPA e CSP
 │       │       ├── importacoes.py        # /api/v1/importacoes (upload multipart, lista e desfazer)
 │       │       ├── mercado.py            # /api/v1/mercado, /mercado/serie, /mercado/ativos, /noticias, /briefing
 │       │       ├── orcamentos.py         # /api/v1/orcamentos (metas por categoria)
+│       │       ├── pessoas.py            # /api/v1/convites, /usuarios e /redefinicoes (convites e gestão, só admin)
 │       │       └── sistema.py            # /api/v1/saude, /tarefas, /classificacao/reprocessar e /perfis
 │       ├── ia/
 │       │   ├── __init__.py
@@ -567,6 +708,10 @@ backend/
 │       │   ├── rede_segura.py            # https, IP público, redirecionamentos revalidados, 2 MB, 10 s
 │       │   ├── rss.py                    # RSS 2.0/Atom via defusedxml: só título, link e data
 │       │   └── yahoo_chart.py            # Yahoo Finance Chart v8: fechamentos diários por ticker
+│       ├── seguranca/
+│       │   ├── __init__.py
+│       │   ├── codigos.py                # tokens de sessão e códigos com `secrets` (o banco guarda só o sha256)
+│       │   └── senhas.py                 # Argon2id (64 MiB) com limite de hashes simultâneos
 │       ├── leitores/
 │       │   ├── __init__.py
 │       │   ├── csv.py                    # leitor CSV guiado por perfil (encodings e colunas flexíveis)
@@ -574,7 +719,8 @@ backend/
 │       │   └── perfil_csv.py             # parser e validador de perfis .toml
 │       └── sqlite/
 │           ├── __init__.py
-│           ├── conexao.py                # conexão SQLite WAL, migrações, segredo HMAC local
+│           ├── acesso.py                 # usuários, sessões e códigos de acesso
+│           ├── conexao.py                # conexão SQLite WAL, migrações (com cópia .bak quando pedem), segredo HMAC local
 │           ├── fila.py                   # reivindicação atômica (por tipo), retentativas e recuperação de presas
 │           ├── mercado.py                # ativos, fontes, cotações, notícias, coletas, resumos e retenção
 │           ├── repositorios.py           # persistência SQLite e agregações indexadas
@@ -584,10 +730,13 @@ backend/
 │               ├── 0003_orcamentos_investimento.sql # metas por categoria e flag de investimento
 │               ├── 0004_resumo_diario.sql    # agregados diários para a análise por período
 │               ├── 0005_mercado.sql      # ativos, fontes de notícias, cotações, notícias, coletas e resumos
-│               └── 0006_nome_dolar.sql   # acento no nome do ativo Dólar semeado pela 0005
+│               ├── 0006_nome_dolar.sql   # acento no nome do ativo Dólar semeado pela 0005
+│               └── 0007_contas.sql       # usuários, sessões, códigos e escopo por usuário (faz cópia .bak antes)
 └── tests/                                # suíte automatizada (unitários, integração, fumaça e desempenho)
     ├── conftest.py
     ├── apoio/
+    │   ├── apoio_acesso.py               # senhas rápidas de teste, admin e membros fictícios
+    │   ├── banco_fase2.py                # banco "da Fase 2" gerado por código para testar a migração 0007
     │   ├── mercado_ficticio.py           # BCB, Yahoo e RSS inventados sobre httpx.MockTransport (nenhum acesso à rede)
     │   └── servidor_e2e.py               # só de teste: API + coleta com a rede fictícia para o E2E e as capturas
     ├── fixtures/mercado/                 # respostas fictícias gravadas dos coletores
@@ -599,7 +748,7 @@ backend/
     │   ├── test_privacidade_rede.py      # coleta completa interceptada: só hosts permitidos e só códigos
     │   ├── test_worker.py                # ciclo completo, sinais de parada e resiliência do worker
     │   ├── test_worker_coleta.py         # despacho por tipo, agendador e resumo do dia no worker
-    │   ├── api/                          # testes de contrato HTTP, validação, borda e site estático
+    │   ├── api/                          # contrato HTTP, sessão, isolamento entre pessoas, Tailscale, borda e site
     │   ├── aplicacao/                    # testes dos casos de uso integrados ao SQLite
     │   └── sqlite/                       # testes de migrações, concorrência da fila, HMAC e índices
     ├── lento/
@@ -616,7 +765,8 @@ backend/
         ├── dominio/                      # dinheiro, entidades, métricas, mercado, resumo do dia e normalização
         ├── ia/                           # cliente OpenAI-compatível, redator e IA falsa
         ├── leitores/                     # OFX, CSV e perfis TOML
-        └── mercado/                      # coletores e rede segura (SSRF, XXE, limites) com a rede bloqueada
+        ├── mercado/                      # coletores e rede segura (SSRF, XXE, limites) com a rede bloqueada
+        └── seguranca/                    # Argon2id e geração de códigos
 ```
 
 </details>
@@ -659,7 +809,9 @@ frontend/
 │   │   └── movimento.css             # View Transitions suaves respeitando prefers-reduced-motion
 │   ├── nucleo/                       # TypeScript 100% puro (sem React, sem Vite, sem window)
 │   │   ├── index.ts                  # fachada pública do núcleo
+│   │   ├── acesso.ts                 # validação de login e senha idêntica ao backend, código e destino seguro do ?volta=
 │   │   ├── mercado.ts                # só formata os inteiros (e4) do mercado: taxas, valores, base 100 e datas
+│   │   ├── pessoas.ts                # ordem, rótulos e último acesso da tela Pessoas
 │   │   ├── preferencias.ts           # allowlist estrita de chaves permitidas no localStorage (tema, menu e boas-vindas)
 │   │   ├── tema.ts                   # resolução e persistência segura da preferência visual
 │   │   ├── api/
@@ -699,6 +851,7 @@ frontend/
 │       │   ├── cor-da-barra.ts       # sincroniza meta theme-color do navegador/PWA
 │       │   ├── menu.tsx              # estado persistido da barra lateral retrátil
 │       │   ├── online.ts             # detecção reativa de conectividade
+│       │   ├── sessao.ts             # guarda de sessão: 401 limpa o cache e leva a Entrar com ?volta=
 │       │   └── tema.tsx              # provedor de aparência sincronizado entre abas
 │       ├── componentes/              # sistema de componentes próprios e acessíveis
 │       │   ├── index.ts
@@ -728,10 +881,15 @@ frontend/
 │       │   └── escala.ts             # cálculo de domínio e marcas de eixo sem duplicidade
 │       ├── hooks/                    # adaptadores finos entre o núcleo e o TanStack Query
 │       │   ├── index.ts
+│       │   ├── acesso.ts             # estado da instalação, /eu, entrar, sair, convites aceitos e redefinição
+│       │   ├── pessoas.ts            # convites e pessoas (só admin), códigos fora do cache
 │       │   ├── consultas.ts          # hooks de leitura e detecção de fila_concluida
 │       │   ├── mutacoes.ts           # hooks de escrita canceláveis com invalidação automática
 │       │   └── invalidar.ts          # executor das regras de invalidação do núcleo
-│       └── telas/                    # as 5 áreas funcionais do aplicativo
+│       └── telas/                    # as áreas do aplicativo (carregadas sob demanda)
+│           ├── acesso/               # Entrar, Primeiro acesso, Aceitar convite e Redefinir senha (fora da casca)
+│           ├── conta/                # nome, troca de senha, sair e sair de todos os aparelhos
+│           ├── pessoas/              # convites, papéis, desativar e código de redefinição (só admin)
 │           ├── painel/               # Painel interativo: primeiros passos, cartões, evolução, gastos por categoria, metas e "O que mudou"
 │           ├── transacoes/           # listagem paginada, filtros na URL, duplicatas e folha de correção
 │           ├── mercado/              # indicadores, ativos, base 100, resumo do dia, manchetes, Atualizar agora e Editar lista
@@ -741,11 +899,12 @@ frontend/
 │   ├── setup.ts
 │   ├── estilo/                       # contraste WCAG AA, paleta e fontes locais
 │   ├── nucleo/                       # testes puros (fronteira, dinheiro, datas, cliente, estado, domínio)
-│   └── ui/                           # casca, componentes, gráficos, hooks, PWA e as 5 telas
-├── e2e/                              # testes ponta a ponta com Playwright (fluxo completo, Painel e Mercado, com axe)
-│   ├── apoio/                        # prepara um banco temporário com os extratos fictícios, via API
+│   └── ui/                           # casca, componentes, gráficos, hooks, PWA, guarda de sessão e todas as telas
+├── e2e/                              # testes ponta a ponta com Playwright (contas, fluxo completo, Painel e Mercado, com axe)
+│   ├── apoio/                        # contas fictícias (primeiro admin, convites, login) e extratos fictícios, via API
+│   ├── contas.spec.ts                # primeiro acesso, convite, isolamento entre pessoas, redefinição, desativação e axe
 │   ├── fluxo-principal.spec.ts       # importar, corrigir, tema, PWA offline e privacidade
-│   ├── mercado.spec.ts               # filtro cruzado, adicionar/remover ticker, Atualizar agora e acessibilidade
+│   ├── mercado.spec.ts               # filtro cruzado, adicionar/remover ticker da Minha lista, Atualizar agora e axe
 │   └── painel-interativo.spec.ts     # calendário, filtro cruzado, Limpar, Voltar ao mês e acessibilidade
 └── capturas/                         # gera as capturas de tela do README (`npx playwright test -c playwright.capturas.config.ts`)
 ```
@@ -827,7 +986,8 @@ export ASSISTENTE_FRONTEND_DIR="../frontend/dist"
 ```
 
 3. Abra **http://127.0.0.1:8000** no navegador (e clique em *Instalar aplicativo* na barra do
-   navegador se quiser usá-lo como PWA).
+   navegador se quiser usá-lo como PWA). Na primeira vez, o app pede para criar a conta de quem
+   administra (veja [Primeiro acesso](#primeiro-acesso)).
 
 > **Usando outro servidor local (ex.: Ollama ou `llama.cpp`):** aponte `ASSISTENTE_IA_URL` (por
 > exemplo `http://localhost:11434/v1`), `ASSISTENTE_IA_MODELO` (ex.: `qwen2.5:7b`) e defina
@@ -940,7 +1100,98 @@ cd frontend && npm run dev
 ```
 
 > Acesse sempre por `127.0.0.1` (não por IP da rede local): o middleware de segurança recusa
-> cabeçalhos `Host`/`Origin` não autorizados.
+> cabeçalhos `Host`/`Origin` não autorizados. Para usar no celular, veja
+> [Acesso pelo celular com Tailscale](#acesso-pelo-celular-com-tailscale).
+
+---
+
+## Acesso pelo celular com Tailscale
+
+O app continua escutando **só em `127.0.0.1`**. Para abrir no celular, use o
+[Tailscale](https://tailscale.com/): ele cria uma rede privada entre os **seus** aparelhos (a
+*tailnet*) e o comando `tailscale serve` publica o app com HTTPS **só dentro dela**. Não é preciso
+abrir portas no roteador, e o app não fica na internet.
+
+> **Nunca use `tailscale funnel`** com este app: o *funnel* publica o endereço na internet aberta.
+> Também não use `ASSISTENTE_HOST=0.0.0.0` como atalho: a API registra um aviso e aceita qualquer
+> `Host`.
+
+Nos passos abaixo, `<maquina>` é o nome do seu computador na tailnet e `<tailnet>` é o nome da sua
+tailnet (algo como `tail1234`). Os dois aparecem no console do Tailscale.
+
+1. **Instale o Tailscale no PC e no celular** e entre com a **mesma conta** nos dois (assim eles
+   ficam na mesma tailnet).
+2. **No console de administração do Tailscale** (navegador), na página **DNS**, ative o
+   **MagicDNS** e os **HTTPS Certificates**. Sem isso, o endereço `.ts.net` não tem HTTPS.
+3. **Crie a conta de quem administra no próprio PC**, em `http://127.0.0.1:8000`, se ainda não
+   criou. O primeiro acesso não funciona pelo celular (de propósito).
+4. **No PC, publique o app na tailnet** (Tailscale 1.52 ou mais novo, em qualquer terminal; com
+   `--bg` o Tailscale guarda a configuração, que continua valendo depois de reiniciar o PC):
+
+   ```sh
+   tailscale serve --bg 8000
+   ```
+
+   A saída mostra o endereço, no formato `https://<maquina>.<tailnet>.ts.net/`, apontando para
+   `http://127.0.0.1:8000`. Para conferir depois: `tailscale serve status`. Para desfazer:
+   `tailscale serve reset`.
+5. **Autorize esse endereço na API** e reinicie a API (o *worker* não precisa):
+
+   ```powershell
+   # PowerShell (em backend/), junto com as outras variáveis
+   $env:ASSISTENTE_HOSTS_EXTRAS = "<maquina>.<tailnet>.ts.net"
+   .\.venv\Scripts\python -m assistente.api
+   ```
+
+   ```bash
+   # Git Bash, Linux ou macOS (em backend/)
+   export ASSISTENTE_HOSTS_EXTRAS="<maquina>.<tailnet>.ts.net"
+   ```
+
+   No `rodar_real.bat`, descomente a linha `ASSISTENTE_HOSTS_EXTRAS` (o modelo em
+   `backend/scripts/modelo_execucao_real.bat.txt` já traz o exemplo) e troque pelo seu endereço.
+   Só esse nome é aceito: qualquer outro `Host`, mesmo outro `.ts.net`, continua recusado.
+6. **No celular**, com o Tailscale ligado, abra `https://<maquina>.<tailnet>.ts.net`, entre com o
+   seu usuário e senha e instale o PWA (Android/Chrome: menu ⋮ → *Instalar app*; iPhone/Safari:
+   Compartilhar → *Adicionar à Tela de Início*).
+
+Bom saber:
+
+- Pelo endereço `.ts.net` o cookie de sessão sai com `Secure` (só trafega em HTTPS), e escritas
+  só são aceitas com `Origin` desse mesmo endereço.
+- O PWA instalado pelo endereço `.ts.net` e o instalado em `127.0.0.1` são aplicativos separados
+  para o navegador: cada um tem a própria sessão (entre nos dois).
+- O PC precisa estar ligado, com a API rodando e o Tailscale conectado. Se o celular sair da
+  tailnet, o endereço simplesmente não abre.
+- O comportamento que o app espera do `tailscale serve` (conexão vinda de `127.0.0.1`, `Host`
+  `.ts.net`, cabeçalhos `X-Forwarded-*`) é coberto pelo teste
+  `backend/tests/integracao/api/test_api_tailscale.py`, que também garante que nenhum outro host é
+  aceito.
+
+---
+
+## Atualizando uma instalação
+
+**Pare a API e o *worker* antes de atualizar** (feche as duas janelas ou use `Ctrl+C`). Na
+primeira abertura depois da atualização, o banco é migrado; dois processos subindo juntos durante
+uma migração podem disputar o arquivo.
+
+```sh
+git pull
+cd backend  && .venv/Scripts/pip install -e ".[dev]"     # Linux/macOS: .venv/bin/pip
+cd ../frontend && npm ci && npm run build
+```
+
+Depois, suba a API e o *worker* de novo.
+
+- **Cópia de segurança automática:** migrações que reorganizam o banco (como a `0007`, das contas
+  da família) gravam antes uma cópia ao lado dele, `<banco>.antes-0007.bak`. A cópia nunca vai
+  para o Git.
+- **Para voltar atrás:** pare a API e o *worker*, guarde o banco atual em outro lugar, renomeie a
+  cópia `.bak` para o nome do banco (apague os arquivos `-wal` e `-shm` ao lado, se existirem) e
+  use a versão anterior do app.
+- **Vindo de uma versão sem contas:** depois da `0007`, abra `http://127.0.0.1:8000` no próprio PC
+  e crie a conta de quem administra. Todos os registros que já existiam ficam nessa conta.
 
 ---
 
@@ -959,9 +1210,11 @@ Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambient
 | `ASSISTENTE_IA_PREFILL` | `1` | `1` envia prefill `<think></think>` (rápido no Qwen 3.5 local); use `0` em APIs na nuvem ou outros modelos. |
 | `ASSISTENTE_IA_TIMEOUT` | `180` | Tempo máximo (em segundos, `1..3600`) de espera por lote na chamada à IA. |
 | `ASSISTENTE_IA_LOTE` | `5` | Quantidade de transações por lote enviado à IA (`1..10`). |
-| `ASSISTENTE_HOST` | `127.0.0.1` | Interface de rede da API (mantenha `127.0.0.1` para acesso exclusivamente local). |
+| `ASSISTENTE_HOST` | `127.0.0.1` | Interface de rede da API. Mantenha `127.0.0.1`; para o celular, use o Tailscale. `0.0.0.0` aceita qualquer `Host` e gera um aviso na inicialização. |
+| `ASSISTENTE_HOSTS_EXTRAS` | *(vazio)* | Nomes extras aceitos no `Host` e no `Origin`, separados por vírgula (ex.: `<maquina>.<tailnet>.ts.net`). Só nomes DNS: sem IP, curinga, porta ou esquema; um valor inválido impede a API de iniciar. Nome `.ts.net` recebe o cookie com `Secure`. |
 | `ASSISTENTE_PORTA` | `8000` | Porta TCP onde a API (e o site em produção) escutam. |
 | `ASSISTENTE_SEGREDO` | *(opcional)* | Segredo HMAC para mascaramento de contas; se omitido, um é gerado automaticamente ao lado do banco. |
+| `ASSISTENTE_ARGON2_TEMPO` | `5` | Custo de tempo do Argon2id (`2..10`). Meça com `backend/scripts/calibrar_argon2.py` (meta de 250 a 750 ms por senha); hashes antigos são regravados no próximo login. |
 
 ---
 
@@ -977,7 +1230,7 @@ Nenhum caminho absoluto é fixo no código; toda a configuração vem do ambient
 
 # Frontend (dentro de frontend/)
 npm run check             # sincronia OpenAPI + TypeScript (app e núcleo) + Biome
-npm test                  # Vitest (núcleo, componentes, 5 telas, MSW e axe-core)
+npm test                  # Vitest (núcleo, componentes, telas, MSW e axe-core)
 npm run build             # build de produção + auditoria de URLs + orçamento <= 180 KB gzip
 npx playwright test       # testes ponta a ponta (E2E) no navegador
 npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de .github/assets/ (após o build)
@@ -986,11 +1239,14 @@ npx playwright test -c playwright.capturas.config.ts   # regenera as capturas de
 backend/.venv/Scripts/pre-commit run --all-files
 ```
 
-Ao fim da Fase 2, a suíte tem **1.257 testes no backend** (fora os de desempenho e os de fumaça
-com a IA real), **687 no frontend** (Vitest) e **10 cenários ponta a ponta** (Playwright, com axe
-nos três temas). Nenhum deles acessa a internet: o E2E e as capturas sobem a API com um servidor
-de teste (`backend/tests/apoio/servidor_e2e.py`) cuja coleta de mercado usa uma rede simulada,
-e que se recusa a rodar fora de um banco na pasta temporária.
+Ao fim da Fase 3a (contas da família), a suíte tem **1.650 testes no backend** (mais 5 de
+desempenho, fora os de fumaça com a IA real), **857 no frontend** (Vitest) e **21 cenários ponta a
+ponta** (Playwright, com axe nos três temas), entre eles a jornada completa de contas: primeiro
+acesso, convite aceito em outro navegador, isolamento entre duas pessoas, redefinição de senha e
+desativação. Nenhum deles acessa a internet: o E2E e as capturas sobem a API com um servidor de
+teste (`backend/tests/apoio/servidor_e2e.py`) cuja coleta de mercado usa uma rede simulada, e que
+se recusa a rodar fora de um banco na pasta temporária. As contas dos testes são fictícias e são
+criadas pela própria API (o primeiro acesso, pelo *loopback*, como no seu PC).
 
 **Atualizando o contrato entre Backend e Frontend:** sempre que alterar rotas ou DTOs em
 `backend/src/assistente/adaptadores/api/`, execute:
@@ -1006,7 +1262,17 @@ cd frontend && npm run gerar:api
 
 - **Isolamento local por padrão:** a API escuta apenas em `127.0.0.1`, valida allowlist de `Host`
   (contra *DNS rebinding*) e `Origin` em métodos de escrita (contra *CSRF*), e entrega o HTML com
-  `Content-Security-Policy` estrita (`default-src 'self'; frame-ancestors 'none'`).
+  `Content-Security-Policy` estrita (`default-src 'self'; frame-ancestors 'none'`). O acesso pelo
+  celular passa pelo `tailscale serve` (HTTPS só dentro da sua tailnet), com os nomes aceitos
+  listados um a um em `ASSISTENTE_HOSTS_EXTRAS`.
+- **Contas e sessões:** toda rota da API exige sessão, exceto as de entrar, primeiro acesso,
+  aceitar convite e redefinir senha (negar por padrão, travado por teste). Senhas em **Argon2id**;
+  tokens de sessão e códigos de convite e de redefinição são aleatórios (`secrets`) e o banco
+  guarda só o `sha256`. Cookie `HttpOnly` e `SameSite=Strict` (e `Secure` no endereço `.ts.net`),
+  escrita com sessão só com `Origin` permitido, limite de tentativas antes de qualquer cálculo de
+  senha e mensagens de erro que não revelam se o usuário existe.
+- **Isolamento entre pessoas:** cada consulta ao banco é filtrada pelo usuário da sessão, inclusive
+  no *worker*; testes de API e um E2E com duas pessoas conferem que uma não alcança nada da outra.
 - **Zero vazamento em erros e logs:** respostas de erro seguem **RFC 7807** sem incluir o valor
   rejeitado; exceções de CSV informam apenas linha e coluna; logs registram somente método,
   rota-template, status HTTP e duração.
@@ -1034,15 +1300,20 @@ cd frontend && npm run gerar:api
    (local ou nuvem), métricas mensais, evolução com lacunas, **Painel interativo** (filtro cruzado,
    calendário de períodos, metas por categoria, Total investido e destaques "O que mudou") com
    boas-vindas guiadas e aplicativo web/PWA completo.
-2. **Fase 2 — Mercado e notícias (versão atual):** indicadores do Banco Central, lista de ativos
+2. **Fase 2 — Mercado e notícias:** indicadores do Banco Central, lista de ativos
    editável com comparativo em base 100 contra o CDI, manchetes por RSS e resumo do dia com
    números conferidos pelo código, com coleta agendada no *worker*.
-3. **Fase 3 — Mensagens e resumos matinais:** envio automático de resumos diários no celular.
-4. **Fase 4 — Assistente conversacional:** perguntas em linguagem natural sobre os seus gastos
+3. **Fase 3a — Contas da família ✅ (versão atual):** login e senha por pessoa, convites,
+   papéis, redefinição de senha, isolamento total dos registros de cada pessoa, lista da casa e
+   lista pessoal no Mercado e acesso pelo celular via Tailscale.
+4. **Fase 3b — Vínculo de contas:** pessoas da casa vinculam as próprias contas, com
+   consentimento, para ter uma visão conjunta das finanças.
+5. **Fase 4 — Assistente conversacional:** perguntas em linguagem natural sobre os seus gastos
    respondidas pela IA ancorada nas funções determinísticas do domínio.
-5. **Fase 5 — Pesquisa e comparação de preços:** apoio inteligente a compras recorrentes.
-6. **Fase 6 — Modo família e servidor doméstico 24h:** múltiplos perfis com permissões, acesso
-   remoto privado (Tailscale) e alertas proativos antes de fechar o mês no vermelho.
+6. **Fase 5 — Pesquisa e comparação de preços:** apoio inteligente a compras recorrentes.
+7. **Fase 6 — Servidor doméstico 24 h:** o app rodando num aparelho sempre ligado da casa, com
+   alertas proativos antes de fechar o mês no vermelho.
+8. **Fase 7 — Mensagens e resumos matinais:** envio automático de resumos diários no celular.
 
 ## Licença
 

@@ -5,11 +5,13 @@
  * Fluxo: abrir Mercado -> destacar um ativo pela lista e pelo grafico (filtro cruzado na URL)
  * -> adicionar ticker -> Atualizar agora (o ticker novo ganha cotacao) -> remover ticker.
  * Mais: nenhuma requisicao do navegador sai da origem, e axe (contraste real) nos 3 temas.
+ * Desde a Fase 3a, com a sessao do admin ficticio; o ticker novo entra em "Minha lista".
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { ORIGEM_E2E } from "../playwright.config";
+import { entrarComoAdmin } from "./apoio/sessao";
 
 const exigir = createRequire(import.meta.url);
 const CODIGO_AXE = readFileSync(exigir.resolve("axe-core/axe.min.js"), "utf8");
@@ -42,6 +44,10 @@ async function abrirMercado(page: Page, caminho = "/mercado") {
 }
 
 const linhaDoAtivo = (page: Page, codigo: string) => page.locator(`[data-ativo="${codigo}"]`);
+
+test.beforeEach(async ({ page }) => {
+  await entrarComoAdmin(page.request);
+});
 
 test.describe("tela Mercado", () => {
   test("filtro cruzado, adicionar ticker, Atualizar agora e remover ticker", async ({ page }) => {
@@ -96,9 +102,11 @@ test.describe("tela Mercado", () => {
     // 3. Adicionar ticker pela folha "Editar lista"
     await page.getByRole("button", { name: "Editar lista" }).click();
     const folha = page.getByRole("dialog", { name: "Editar lista" });
-    await folha.getByRole("textbox", { name: "Código (ticker)" }).fill(TICKER_NOVO.toLowerCase());
-    await folha.getByRole("textbox", { name: "Nome", exact: true }).fill(NOME_NOVO);
-    await folha.getByRole("button", { name: "Adicionar ativo" }).click();
+    // O admin tem dois formularios (casa e pessoal): usa o da "Minha lista".
+    const minha = folha.getByRole("region", { name: "Minha lista" });
+    await minha.getByRole("textbox", { name: "Código (ticker)" }).fill(TICKER_NOVO.toLowerCase());
+    await minha.getByRole("textbox", { name: "Nome", exact: true }).fill(NOME_NOVO);
+    await folha.getByRole("button", { name: "Adicionar à minha lista" }).click();
     await expect(folha.getByRole("button", { name: `Remover ${TICKER_NOVO}` })).toBeVisible();
     await folha.getByRole("button", { name: "Fechar" }).click();
     await expect(folha).toBeHidden();

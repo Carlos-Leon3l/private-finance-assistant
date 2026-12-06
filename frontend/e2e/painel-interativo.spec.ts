@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { ORIGEM_E2E } from "../playwright.config";
 import { semearDadosFicticios } from "./apoio/dados-ficticios";
+import { entrarComoAdmin, novaApi } from "./apoio/sessao";
 
 const exigir = createRequire(import.meta.url);
 const CODIGO_AXE = readFileSync(exigir.resolve("axe-core/axe.min.js"), "utf8");
@@ -66,16 +67,20 @@ const valorDoCartao = async (page: Page, nome: string) => {
 
 // Banco temporario com os extratos ficticios (idempotente), para os dois grupos abaixo.
 test.beforeAll(async ({ playwright }) => {
-  const api = await playwright.request.newContext({ baseURL: ORIGEM_E2E });
+  const api = await novaApi(playwright, ORIGEM_E2E);
   await semearDadosFicticios(api);
   await api.dispose();
 });
 
+// Cada teste abre um navegador novo: entra como o admin (dono dos dados semeados).
+test.beforeEach(async ({ page }) => {
+  await entrarComoAdmin(page.request);
+});
+
 test.describe("painel interativo", () => {
-  test("calendario, filtro cruzado, Limpar e Voltar ao mes (URL e cartoes)", async ({
-    page,
-    request,
-  }) => {
+  test("calendario, filtro cruzado, Limpar e Voltar ao mes (URL e cartoes)", async ({ page }) => {
+    // Mesma sessao da pagina (o `request` avulso do Playwright nao tem cookie).
+    const request = page.request;
     await page.goto("/");
     await expect(page.getByLabel("Mês", { exact: true })).toHaveValue("2026-11");
     // Tudo classificado e com meta: o cartao "Primeiros passos" nao aparece.

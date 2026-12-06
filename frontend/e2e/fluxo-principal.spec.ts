@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { ORIGEM_E2E } from "../playwright.config";
+import { type ContaFicticia, entrarComoAdmin, garantirMembro, novaApi } from "./apoio/sessao";
 
 const EXTRATO_OFX_EXEMPLO = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -8,6 +10,23 @@ const EXTRATO_OFX_EXEMPLO = resolve(
 );
 
 const CHAVES_PERMITIDAS = new Set(["assistente.tema", "assistente.menu", "assistente.boas-vindas"]);
+
+/**
+ * Conta propria deste fluxo (membro convidado pelo admin ficticio): comeca vazia, sem
+ * depender da ordem dos outros arquivos de E2E, que usam a conta do admin.
+ */
+const MEMBRO_FLUXO: ContaFicticia = {
+  login: "fluxo.ficticio",
+  nome: "Pessoa do Fluxo",
+  senha: "senha-ficticia-do-fluxo",
+};
+
+test.beforeEach(async ({ playwright, page }) => {
+  const admin = await novaApi(playwright, ORIGEM_E2E);
+  await entrarComoAdmin(admin);
+  await garantirMembro(admin, page.request, MEMBRO_FLUXO);
+  await admin.dispose();
+});
 
 test("fluxo principal ponta a ponta, privacidade, PWA sem /api no cache e abertura offline", async ({
   context,

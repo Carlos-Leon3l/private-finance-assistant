@@ -8,10 +8,22 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { semearDadosFicticios } from "../e2e/apoio/dados-ficticios";
+import {
+  type ContaFicticia,
+  entrarComoAdmin,
+  garantirMembro,
+  gerarConvite,
+  novaApi,
+} from "../e2e/apoio/sessao";
 
 const PASTA_SAIDA = resolve(dirname(fileURLToPath(import.meta.url)), "../../.github/assets");
 
 const DESKTOP = { width: 1440, height: 900 };
+
+const PESSOAS_FICTICIAS: readonly ContaFicticia[] = [
+  { login: "bia.exemplo", nome: "Bia Exemplo", senha: "senha-ficticia-bia-1" },
+  { login: "caio.exemplo", nome: "Caio Exemplo", senha: "senha-ficticia-caio-1" },
+];
 const CELULAR = { width: 390, height: 844 };
 
 async function preparar(page: Page, tema: "claro" | "escuro" | "bege") {
@@ -32,9 +44,20 @@ async function aguardarPainel(page: Page) {
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   mkdirSync(PASTA_SAIDA, { recursive: true });
-  const api = await playwright.request.newContext({ baseURL: baseURL ?? "" });
+  const api = await novaApi(playwright, baseURL ?? "");
   await semearDadosFicticios(api);
+  // Pessoas ficticias para a captura da tela Pessoas (e um convite pendente).
+  for (const conta of PESSOAS_FICTICIAS) {
+    const outra = await novaApi(playwright, baseURL ?? "");
+    await garantirMembro(api, outra, conta);
+    await outra.dispose();
+  }
+  await gerarConvite(api);
   await api.dispose();
+});
+
+test.beforeEach(async ({ page }) => {
+  await entrarComoAdmin(page.request);
 });
 
 test("painel, desktop, tema claro", async ({ page }) => {
@@ -85,4 +108,32 @@ test("categorias com meta", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Categorias" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: resolve(PASTA_SAIDA, "categorias-metas.png") });
+});
+
+test("entrar, celular 390 px, tema escuro", async ({ page }) => {
+  // Tela publica: sem a sessao aberta no beforeEach.
+  await page.context().clearCookies();
+  await page.setViewportSize(CELULAR);
+  await preparar(page, "escuro");
+  await page.goto("/entrar");
+  await expect(page.getByRole("heading", { level: 1, name: "Entrar" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.addStyleTag({
+    content: "*,*::before,*::after{animation:none!important;transition:none!important}",
+  });
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "entrar-celular-escuro.png") });
+});
+
+test("pessoas, desktop, tema claro", async ({ page }) => {
+  await page.setViewportSize({ width: DESKTOP.width, height: 1180 });
+  await preparar(page, "claro");
+  await page.goto("/pessoas");
+  await expect(page.getByRole("heading", { level: 1, name: "Pessoas" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pessoas da casa" })).toContainText("Caio Exemplo");
+  await expect(page.getByRole("region", { name: "Convites pendentes" })).toContainText("Vale até");
+  await page.waitForLoadState("networkidle");
+  await page.addStyleTag({
+    content: "*,*::before,*::after{animation:none!important;transition:none!important}",
+  });
+  await page.screenshot({ path: resolve(PASTA_SAIDA, "pessoas-desktop-claro.png") });
 });
