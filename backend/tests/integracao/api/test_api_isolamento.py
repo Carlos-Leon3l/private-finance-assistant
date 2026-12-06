@@ -24,6 +24,7 @@ MARCA_B = "MARCABBB"
 LOGIN_B = "membro.b"
 SENHA_B = "senha-ficticia-do-b"
 MES = "2026-11"
+ROTAS_SO_ADMIN = {f"{V1}/convites", f"{V1}/usuarios"}
 PARAMS_GET = {
     f"{V1}/resumo": {"mes": MES},
     f"{V1}/analise": {"de": "2026-11-01", "ate": "2026-11-30"},
@@ -137,6 +138,9 @@ def test_b_nunca_ve_nada_de_a_em_nenhuma_rota_get(casa):
     assert len(rotas) >= 15
     for rota in rotas:
         r = b.get(rota, params=PARAMS_GET.get(rota))
+        if rota in ROTAS_SO_ADMIN:  # B e membro: as rotas de Pessoas sao so do admin
+            assert assert_problema(r, 403)["type"].endswith("so_admin"), rota
+            continue
         assert r.status_code in (200, 404), (rota, r.status_code, r.text[:200])
         assert MARCA_A not in r.text, rota
         numeros = _numeros(r.json())

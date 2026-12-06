@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from assistente.adaptadores.leitores import PerfilInvalido
 from assistente.aplicacao.acesso import (
+    CodigoInvalido,
     CredenciaisInvalidas,
     ErroAcesso,
     JaConfigurado,
@@ -157,6 +158,7 @@ _ACESSO: dict[type[ErroAcesso], tuple[int, str]] = {
     CredenciaisInvalidas: (401, "Usuário ou senha incorretos."),
     JaConfigurado: (409, "a instalacao ja foi configurada"),
     SenhaAtualIncorreta: (400, "a senha atual nao confere"),
+    CodigoInvalido: (400, "codigo invalido ou expirado"),
 }
 
 
