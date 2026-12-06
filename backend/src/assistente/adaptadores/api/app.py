@@ -170,6 +170,7 @@ def criar_app(
     app.state.contexto = contexto
     registrar_tratadores(app)
     app.include_router(acesso.publico)  # as unicas rotas sem sessao (RF-09)
+    app.include_router(pessoas.publico)  # aceitar convite e usar redefinicao
     protegidos = (acesso, pessoas, importacoes, consultas, categorias, orcamentos, sistema, mercado)
     for modulo in protegidos:  # todos com `EXIGE_SESSAO` no proprio APIRouter
         app.include_router(modulo.router)

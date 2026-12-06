@@ -141,6 +141,10 @@ class RepositorioSessoes(Protocol):
         """Apaga sessoes com `ultimo_uso_em` anterior a `limite` (expiradas)."""
         ...
 
+    def ultimo_uso_por_usuario(self) -> dict[int, datetime]:
+        """`max(ultimo_uso_em)` das sessoes de cada usuario (so quem tem sessao)."""
+        ...
+
 
 class RepositorioCodigos(Protocol):
     def criar(
