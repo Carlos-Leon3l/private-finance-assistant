@@ -45,6 +45,7 @@ __all__ = [
     "JaNaCasa",
     "LimiteAtivos",
     "LimiteColeta",
+    "LimiteListaPessoal",
     "MercadoInvalido",
     "NovaNoticia",
     "Noticia",
@@ -104,14 +105,18 @@ class JaNaCasa(Conflito):
         super().__init__("esse ativo ja esta na lista da casa")
 
 
-class LimiteColeta(Conflito):
-    """Lista pessoal cheia (20) ou a coleta chegaria a mais de 120 codigos distintos."""
+class LimiteListaPessoal(Conflito):
+    """A lista pessoal ja tem `LIMITE_PESSOAL` (20) ativos."""
 
     def __init__(self) -> None:
-        super().__init__(
-            f"limite de {LIMITE_PESSOAL} ativos na lista pessoal"
-            f" ou de {LIMITE_CODIGOS_COLETA} codigos coletados"
-        )
+        super().__init__(f"limite de {LIMITE_PESSOAL} ativos na lista pessoal")
+
+
+class LimiteColeta(Conflito):
+    """A coleta chegaria a mais de `LIMITE_CODIGOS_COLETA` (120) codigos distintos."""
+
+    def __init__(self) -> None:
+        super().__init__(f"limite de {LIMITE_CODIGOS_COLETA} codigos coletados")
 
 
 class MercadoInvalido(Invalido):
@@ -229,7 +234,9 @@ class RepositorioMercado(Protocol):
         """Um ativo por codigo distinto da casa mais as listas pessoais de usuarios `ativo`
         (so os ligados). A casa vem primeiro e prevalece. `situacao` e `nao_encontrado` so
         se TODAS as linhas ligadas daquele codigo estao assim (editar uma linha volta a
-        tentar)."""
+        tentar). No maximo `LIMITE_CODIGOS_COLETA` codigos: o teto e garantido ao gravar,
+        mas reativar um usuario pode passar dele; o excesso e cortado de forma
+        deterministica (casa primeiro, depois as listas pessoais por ordem e id)."""
         ...
 
     def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
@@ -244,8 +251,9 @@ class RepositorioMercado(Protocol):
         escopo: EscopoAtivo = EscopoAtivo.CASA,
     ) -> AtivoAcompanhado:
         """Ticker invalido -> `MercadoInvalido`; repetido na mesma lista -> `AtivoDuplicado`;
-        casa com 30 -> `LimiteAtivos`; pessoal ja na casa -> `JaNaCasa`; pessoal com 20 ou
-        mais de 120 codigos distintos na coleta -> `LimiteColeta`. Entra no fim da ordem."""
+        casa com 30 -> `LimiteAtivos`; pessoal ja na casa -> `JaNaCasa`; pessoal com 20 ->
+        `LimiteListaPessoal`; mais de 120 codigos distintos na coleta -> `LimiteColeta`.
+        Entra no fim da ordem."""
         ...
 
     def atualizar_ativo(

@@ -45,6 +45,7 @@ from assistente.portas.mercado import (
     JaNaCasa,
     LimiteAtivos,
     LimiteColeta,
+    LimiteListaPessoal,
     MercadoInvalido,
     Noticia,
     NovaNoticia,
@@ -167,6 +168,9 @@ class MercadoSqlite:
         return visiveis
 
     def ativos_para_coleta(self) -> list[AtivoAcompanhado]:
+        """Teto de `LIMITE_CODIGOS_COLETA`: garantido ao gravar, mas reativar um usuario
+        pode passar dele sem erro (comportamento aceito). O excesso e cortado aqui de forma
+        deterministica: a casa primeiro, depois as listas pessoais por (ordem, id)."""
         linhas = self._conn.execute(
             f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados"
             f" WHERE ativo = 1 AND {_DA_COLETA}"
@@ -183,7 +187,7 @@ class MercadoSqlite:
             replace(a, situacao=SituacaoAtivo.OK)
             if a.situacao is SituacaoAtivo.NAO_ENCONTRADO and a.codigo in tentar
             else a
-            for a in por_codigo.values()
+            for a in list(por_codigo.values())[:LIMITE_CODIGOS_COLETA]
         ]
 
     def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
@@ -239,7 +243,7 @@ class MercadoSqlite:
             if duplicado is not None:
                 raise AtivoDuplicado("ja existe ativo com esse ticker")
             if dono is not None and total >= LIMITE_PESSOAL:
-                raise LimiteColeta()
+                raise LimiteListaPessoal()
             self._novo_codigo_cabe(ticker, dono)
             try:
                 (novo_id,) = self._conn.execute(

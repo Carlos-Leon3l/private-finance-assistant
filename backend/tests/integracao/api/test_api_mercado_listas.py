@@ -3,14 +3,18 @@
 - A e o primeiro admin; B e C sao membros.
 - Lista pessoal: so o dono ve e edita (ids de outro usuario dao 404, sem mudar nada).
 - Lista da casa e fontes de noticias: todos leem, so o admin escreve (403 `so_admin`).
-- `ja_na_casa` e `limite_coleta` (20 por lista pessoal, 120 codigos distintos) sao 409.
+- `ja_na_casa`, `limite_lista_pessoal` (20) e `limite_coleta` (120 codigos distintos) sao 409.
+- `/mercado/serie` nao revela a lista pessoal de outro usuario.
 """
+
+from datetime import date, timedelta
 
 import pytest
 from apoio_acesso import cliente_autenticado, cliente_de, criar_usuario
 from apoio_api import V1, assert_problema
 
 from assistente.adaptadores.sqlite import abrir_banco
+from assistente.dominio.mercado import Ponto, serie_yahoo
 from assistente.portas.mercado import LIMITE_CODIGOS_COLETA, LIMITE_PESSOAL, EscopoAtivo
 
 SENHA = "senha-ficticia-membro"
@@ -141,7 +145,7 @@ def test_limite_de_20_na_lista_pessoal_409(casa):
     for i in range(LIMITE_PESSOAL):
         assert _novo(b, f"P{i}").status_code == 201
     corpo = assert_problema(_novo(b, "P99"), 409)
-    assert corpo["type"].endswith("limite_coleta")
+    assert corpo["type"].endswith("limite_lista_pessoal")
     assert len(b.get(f"{V1}/mercado/ativos").json()) == len(CASA) + LIMITE_PESSOAL
     assert _novo(c, "P99").status_code == 201  # o limite e por lista
 
@@ -162,3 +166,22 @@ def test_limite_de_120_codigos_distintos_409(casa, config):
     corpo = assert_problema(_novo(b, "NOVO3.SA"), 409)
     assert corpo["type"].endswith("limite_coleta")
     assert _novo(b, "E0X0").status_code == 201  # codigo ja coletado nao soma
+
+
+def test_serie_nao_revela_a_lista_pessoal_de_outro_usuario(casa, config):
+    a, b, c = casa
+    assert _novo(b, "ITUB4.SA").status_code == 201
+    with abrir_banco(config.db_path, segredo=config.segredo, usuario_id=1) as banco:
+        banco.mercado.gravar_cotacoes(
+            serie_yahoo("ITUB4.SA"),
+            [Ponto(date(2026, 1, 2) + timedelta(days=i), 300_000 + i) for i in range(5)],
+        )
+    params = {"codigos": ["ITUB4.SA", "NADA3.SA"], "periodo": "5a"}
+    dono = {s["codigo"]: s for s in b.get(f"{V1}/mercado/serie", params=params).json()["series"]}
+    assert dono["ITUB4.SA"]["pontos"] and dono["ITUB4.SA"]["nome"] == "Ficticio"
+    for outro in (a, c):  # nem o admin: igual a um codigo que ninguem acompanha
+        r = outro.get(f"{V1}/mercado/serie", params=params)
+        assert r.status_code == 200
+        series = {s["codigo"]: s for s in r.json()["series"]}
+        assert series["ITUB4.SA"] == {"codigo": "ITUB4.SA", "nome": None, "pontos": []}
+        assert series["NADA3.SA"] == {"codigo": "NADA3.SA", "nome": None, "pontos": []}

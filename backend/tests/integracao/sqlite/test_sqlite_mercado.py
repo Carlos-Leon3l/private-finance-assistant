@@ -16,6 +16,7 @@ from assistente.portas.mercado import (
     JaNaCasa,
     LimiteAtivos,
     LimiteColeta,
+    LimiteListaPessoal,
     MercadoInvalido,
     NovaNoticia,
 )
@@ -325,7 +326,7 @@ def test_limite_de_20_na_lista_pessoal(dois):
     a, b = dois
     for i in range(LIMITE_PESSOAL):
         a.adicionar_ativo(f"P{i}", "X", "acao", EscopoAtivo.PESSOAL)
-    with pytest.raises(LimiteColeta):
+    with pytest.raises(LimiteListaPessoal):
         a.adicionar_ativo("P99", "X", "acao", EscopoAtivo.PESSOAL)
     assert len(a.listar_ativos_do_usuario()) == 3 + LIMITE_PESSOAL
     b.adicionar_ativo("P99", "X", "acao", EscopoAtivo.PESSOAL)  # o limite e por lista
@@ -381,3 +382,28 @@ def test_situacao_vale_para_todas_as_linhas_do_codigo(repo, dois):
     b.atualizar_ativo(ib.id, nome="Itau Unibanco")
     coleta = {x.codigo: x.situacao for x in repo.ativos_para_coleta()}
     assert coleta["ITUB4.SA"] is SituacaoAtivo.OK
+
+
+def test_reativar_usuario_acima_do_teto_corta_a_coleta_de_forma_deterministica(banco, repo):
+    acesso = AcessoSqlite(sessao=banco.sessao)
+    ids = [_novo_usuario(banco, f"membro{n}") for n in range(7)]
+    total = 3
+    for n, uid in enumerate(ids[:6]):
+        m = banco.com_usuario(uid).mercado
+        for i in range(min(LIMITE_PESSOAL, LIMITE_CODIGOS_COLETA - total)):
+            m.adicionar_ativo(f"U{n}X{i}", "X", "acao", EscopoAtivo.PESSOAL)
+            total += 1
+    # o setimo enche a lista enquanto o ultimo esta desativado, e depois ele volta
+    acesso.usuarios.atualizar(ids[5], estado="desativado")
+    extra = banco.com_usuario(ids[6]).mercado
+    for i in range(LIMITE_PESSOAL):
+        try:
+            extra.adicionar_ativo(f"Z{i}", "X", "acao", EscopoAtivo.PESSOAL)
+        except LimiteColeta:
+            break
+    assert len(repo.ativos_para_coleta()) == LIMITE_CODIGOS_COLETA
+    acesso.usuarios.atualizar(ids[5], estado="ativo")  # agora passaria de 120
+    primeira = [x.codigo for x in repo.ativos_para_coleta()]
+    assert len(primeira) == LIMITE_CODIGOS_COLETA
+    assert primeira[:3] == ["^BVSP", "USDBRL=X", "^GSPC"]  # a casa nunca e cortada
+    assert [x.codigo for x in repo.ativos_para_coleta()] == primeira

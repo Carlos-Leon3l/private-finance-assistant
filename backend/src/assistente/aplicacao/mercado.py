@@ -284,7 +284,9 @@ def consultar_serie(
 
     Sem `codigos`: os ativos ligados visiveis ao usuario (casa + pessoal). Ticker invalido ->
     `TickerInvalido`; mais de `LIMITE_VISIVEIS` -> `LimiteCodigos`. Ticker sem cotacoes ->
-    pontos vazios.
+    pontos vazios. Privacidade (RF-11): ticker fora da casa e da lista pessoal de quem pede
+    (ex.: da lista de outro usuario) tem o MESMO tratamento de um inexistente (pontos
+    vazios, nome nulo), para ninguem descobrir o que os outros acompanham.
     """
     inicio = inicio_do_periodo(periodo, hoje)
     nomes = {a.codigo: a.nome for a in repo.listar_ativos_visiveis()}
@@ -298,7 +300,10 @@ def consultar_serie(
         SerieAtivo(
             codigo=c,
             nome=nomes.get(c),
-            pontos=base_100(repo.serie(serie_yahoo(c), desde=inicio), inicio),
+            # cotacoes sao compartilhadas: so le a serie de um codigo visivel a quem pede
+            pontos=(
+                base_100(repo.serie(serie_yahoo(c), desde=inicio), inicio) if c in nomes else []
+            ),
         )
         for c in pedidos
     ]
