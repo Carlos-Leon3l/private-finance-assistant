@@ -11,11 +11,12 @@ from assistente.adaptadores.ia.falsa import ClassificadorFalso, RedatorFalso
 from assistente.adaptadores.mercado import ClienteSeguro, FonteBCB, FonteRSS, FonteYahoo
 from assistente.adaptadores.mercado.rede_segura import TIMEOUT_SEGUNDOS
 from assistente.adaptadores.sqlite import abrir_banco
+from assistente.adaptadores.sqlite.acesso import AcessoSqlite
 from assistente.aplicacao.agendador import Agendador
 from assistente.aplicacao.coletar_mercado import FontesMercado
 from assistente.dominio.mercado import OrigemBriefing, Ponto
 from assistente.portas.fila import TIPO_COLETAR_MERCADO, StatusTarefa
-from assistente.portas.mercado import NovaNoticia
+from assistente.portas.mercado import EscopoAtivo, NovaNoticia
 from assistente.portas.repositorio import NovaTransacao
 
 
@@ -30,6 +31,7 @@ class Relogio:
 class FontesFalsas:
     def __init__(self) -> None:
         self.chamadas = 0
+        self.tickers: list[str] = []
 
     def buscar_indicador(self, sgs: int, ultimas: int) -> list[Ponto]:
         self.chamadas += 1
@@ -37,6 +39,7 @@ class FontesFalsas:
 
     def buscar_cotacoes(self, ticker: str, intervalo: str) -> list[Ponto]:
         self.chamadas += 1
+        self.tickers.append(ticker)
         return [Ponto(date(2026, 12, 3), 1_000_000)]
 
     def buscar_noticias(self, url: str) -> list[NovaNoticia]:
@@ -100,6 +103,35 @@ def test_despacha_coleta_e_classificacao_por_tipo(banco, relogio):
     assert falsas.chamadas == 7  # 4 BCB (com PTAX) + 3 ativos do seed
     assert len(ganchos) == 1
     assert banco.mercado.ultimo_sucesso() is not None
+
+
+def _membro(banco, login: str) -> int:
+    return AcessoSqlite(sessao=banco.sessao).usuarios.criar(login, None, "membro", "hash-f").id
+
+
+def test_coleta_unica_busca_cada_ticker_uma_vez_entre_usuarios(banco, relogio):
+    """RF-11: A e B tem ITUB4.SA na lista pessoal -> uma busca so; usuario desativado sai."""
+    a, b, c = (_membro(banco, f"membro.{x}") for x in "abc")
+    for uid in (a, b):
+        banco.com_usuario(uid).mercado.adicionar_ativo(
+            "ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL
+        )
+    banco.com_usuario(c).mercado.adicionar_ativo("BBAS3.SA", "BB", "acao", EscopoAtivo.PESSOAL)
+    AcessoSqlite(sessao=banco.sessao).usuarios.atualizar(c, estado="desativado")
+    falsas = FontesFalsas()
+    banco.fila.enfileirar_tarefa(TIPO_COLETAR_MERCADO)
+
+    assert (
+        worker.executar(
+            banco, ClassificadorFalso(), uma_vez=True, relogio=relogio, fontes=_fontes(falsas)
+        )
+        == 1
+    )
+
+    assert sorted(falsas.tickers) == sorted(["^BVSP", "USDBRL=X", "^GSPC", "ITUB4.SA"])
+    assert banco.mercado.ultima_data("yahoo:ITUB4.SA") == date(2026, 12, 3)
+    # o briefing continua so com a casa
+    assert [x.codigo for x in banco.mercado.listar_ativos()] == ["^BVSP", "USDBRL=X", "^GSPC"]
 
 
 def _parar_apos(voltas: int):

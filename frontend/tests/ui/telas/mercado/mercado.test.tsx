@@ -80,6 +80,7 @@ const MERCADO: Mercado = {
       tipo: "indice",
       situacao: "ok",
       estado: "ok",
+      escopo: "casa",
       data_referencia: "2026-12-04",
       ultimo_valor_e4: 1_284_567_800,
       variacao_dia_e4: 12_300,
@@ -93,6 +94,7 @@ const MERCADO: Mercado = {
       tipo: "moeda",
       situacao: "ok",
       estado: "ok",
+      escopo: "casa",
       data_referencia: "2026-12-04",
       ultimo_valor_e4: 54_400,
       variacao_dia_e4: -4_000,
@@ -106,6 +108,7 @@ const MERCADO: Mercado = {
       tipo: "indice",
       situacao: "ok",
       estado: "ok",
+      escopo: "casa",
       data_referencia: "2026-12-04",
       ultimo_valor_e4: 61_234_500,
       variacao_dia_e4: 0,
@@ -188,6 +191,7 @@ const ATIVOS: AtivoAcompanhado[] = MERCADO.ativos.map((a, i) => ({
   ordem: i,
   ativo: true,
   situacao: a.situacao,
+  escopo: a.escopo,
 }));
 
 const FONTES: FonteNoticia[] = [

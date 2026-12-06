@@ -7,6 +7,8 @@ banco fica na thread que chamou (a conexao SQLite nao e compartilhada entre thre
 - O prazo TOTAL e `PRAZO_TOTAL` (60 s): a fonte que nao respondeu ate la e registrada
   como `timeout` e a coleta segue sem esperar por ela (cada adaptador ainda tem o proprio
   timeout por requisicao, entao a thread presa termina sozinha).
+- Coleta unica (Fase 3a, RF-11): cada codigo distinto da lista da casa e das listas
+  pessoais de usuarios `ativo` e buscado UMA vez; a situacao vale para todas as linhas dele.
 - Ticker inexistente vai a `nao_encontrado` e nao e buscado de novo ate ser editado;
   outra falha deixa o ativo `indisponivel` (a tela mostra o ultimo valor e a data).
 - Ao fim: retencao (30 dias de noticias, 5 anos de cotacoes) e o gancho `apos_coleta`
@@ -129,7 +131,7 @@ def _pedidos(repo: RepositorioMercado, fontes: FontesMercado, hoje: date) -> lis
                 gravar=lambda pontos, s=ind.serie: repo.gravar_cotacoes(s, pontos),
             )
         )
-    for ativo in repo.listar_ativos(somente_ativos=True):
+    for ativo in repo.ativos_para_coleta():
         if ativo.situacao is SituacaoAtivo.NAO_ENCONTRADO:
             continue  # sem nova tentativa ate o usuario editar o ativo
         serie = serie_yahoo(ativo.codigo)

@@ -1,12 +1,19 @@
 """Repositorio de mercado no SQLite (implementa `assistente.portas.mercado.RepositorioMercado`).
 
-Fase 3a (0007): `ativos_acompanhados.usuario_id` NULO e a lista da casa; este repositorio
-so le e grava a lista da casa (`usuario_id IS NULL`). A lista pessoal chega na #40.
+Fase 3a (0007, RF-11): `ativos_acompanhados.usuario_id` NULO e a lista da casa; preenchido
+e a lista pessoal daquele usuario. O repositorio tem o escopo de UM usuario: le e grava a
+casa e a lista pessoal dele, nunca a de outro (todo SQL de ativos filtra
+`usuario_id IS NULL` e/ou `usuario_id = :u`). Excecoes de proposito, sem dono:
+- `marcar_situacao_ativo`: a coleta e unica e a situacao vale para todas as linhas do codigo;
+- `ativos_para_coleta` e a contagem de codigos distintos: juntam a casa e as listas pessoais
+  de usuarios `ativo`, mas so devolvem codigos (nunca o dono).
+Quem pode escrever na casa (so o admin) e decidido na API.
 """
 
 import json
 import sqlite3
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 from assistente.adaptadores.sqlite.conexao import Sessao, formatar_instante, ler_instante
@@ -26,13 +33,19 @@ from assistente.dominio.mercado import (
 )
 from assistente.portas.fila import sanitizar_codigo_erro
 from assistente.portas.mercado import (
+    LIMITE_CODIGOS_COLETA,
+    LIMITE_PESSOAL,
     AtivoAcompanhado,
     AtivoDuplicado,
     Briefing,
     Coleta,
+    EscopoAtivo,
     FonteDuplicada,
     FonteNoticia,
+    JaNaCasa,
     LimiteAtivos,
+    LimiteColeta,
+    LimiteListaPessoal,
     MercadoInvalido,
     Noticia,
     NovaNoticia,
@@ -46,7 +59,11 @@ TAMANHO_MAXIMO_TITULO = 300
 TAMANHO_MAXIMO_TEXTO_BRIEFING = 4000
 MAX_NOTICIAS = 100
 _UNICIDADE = ("SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY")
-_COLUNAS_ATIVO = "id, codigo, nome, tipo, ordem, ativo, situacao"
+_COLUNAS_ATIVO = "id, usuario_id, codigo, nome, tipo, ordem, ativo, situacao"
+# Linhas que entram na coleta unica: a casa e as listas pessoais de usuarios `ativo`.
+_DA_COLETA = (
+    "(usuario_id IS NULL OR usuario_id IN (SELECT id FROM usuarios WHERE estado = 'ativo'))"
+)
 
 
 def _unicidade(erro: sqlite3.IntegrityError) -> bool:
@@ -101,6 +118,7 @@ def _ativo(linha: sqlite3.Row) -> AtivoAcompanhado:
         ordem=linha["ordem"],
         ativo=bool(linha["ativo"]),
         situacao=SituacaoAtivo(linha["situacao"]),
+        escopo=EscopoAtivo.CASA if linha["usuario_id"] is None else EscopoAtivo.PESSOAL,
     )
 
 
@@ -111,8 +129,9 @@ def _fonte(linha: sqlite3.Row) -> FonteNoticia:
 
 
 class MercadoSqlite:
-    def __init__(self, sessao: Sessao) -> None:
+    def __init__(self, sessao: Sessao, usuario_id: int) -> None:
         self._s = sessao
+        self._u = usuario_id
 
     @property
     def _conn(self) -> sqlite3.Connection:
@@ -120,37 +139,117 @@ class MercadoSqlite:
 
     # ------------------------------------------------------------------ ativos
 
-    def listar_ativos(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+    def _dono(self, escopo: EscopoAtivo) -> int | None:
+        return None if EscopoAtivo(escopo) is EscopoAtivo.CASA else self._u
+
+    def _listar(self, onde: str, somente_ativos: bool) -> list[AtivoAcompanhado]:
         filtro = " AND ativo = 1" if somente_ativos else ""
         linhas = self._conn.execute(
-            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE usuario_id IS NULL{filtro}"
-            " ORDER BY ordem, id"
+            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE ({onde}){filtro}"
+            # a casa (usuario_id nulo) primeiro; cada lista na propria ordem
+            " ORDER BY usuario_id IS NOT NULL, ordem, id",
+            {"u": self._u},
         )
         return [_ativo(r) for r in linhas]
 
+    def listar_ativos(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        return self._listar("usuario_id IS NULL", somente_ativos)
+
+    def listar_ativos_do_usuario(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        return self._listar("usuario_id IS NULL OR usuario_id = :u", somente_ativos)
+
+    def listar_ativos_visiveis(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        vistos: set[str] = set()
+        visiveis: list[AtivoAcompanhado] = []
+        for a in self.listar_ativos_do_usuario(somente_ativos):  # a casa vem primeiro
+            if a.codigo not in vistos:
+                vistos.add(a.codigo)
+                visiveis.append(a)
+        return visiveis
+
+    def ativos_para_coleta(self) -> list[AtivoAcompanhado]:
+        """Teto de `LIMITE_CODIGOS_COLETA`: garantido ao gravar, mas reativar um usuario
+        pode passar dele sem erro (comportamento aceito). O excesso e cortado aqui de forma
+        deterministica: a casa primeiro, depois as listas pessoais por (ordem, id)."""
+        linhas = self._conn.execute(
+            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados"
+            f" WHERE ativo = 1 AND {_DA_COLETA}"
+            " ORDER BY usuario_id IS NOT NULL, ordem, id"
+        ).fetchall()
+        por_codigo: dict[str, AtivoAcompanhado] = {}
+        tentar: set[str] = set()
+        for linha in linhas:
+            a = _ativo(linha)
+            por_codigo.setdefault(a.codigo, a)
+            if a.situacao is not SituacaoAtivo.NAO_ENCONTRADO:
+                tentar.add(a.codigo)
+        return [
+            replace(a, situacao=SituacaoAtivo.OK)
+            if a.situacao is SituacaoAtivo.NAO_ENCONTRADO and a.codigo in tentar
+            else a
+            for a in list(por_codigo.values())[:LIMITE_CODIGOS_COLETA]
+        ]
+
     def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
         linha = self._conn.execute(
-            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados WHERE id = ? AND usuario_id IS NULL",
-            (ativo_id,),
+            f"SELECT {_COLUNAS_ATIVO} FROM ativos_acompanhados"
+            " WHERE id = ? AND (usuario_id IS NULL OR usuario_id = ?)",
+            (ativo_id, self._u),
         ).fetchone()
         if linha is None:
             raise NaoEncontrado("ativo nao encontrado")
         return _ativo(linha)
 
-    def adicionar_ativo(self, codigo: str, nome: str, tipo: TipoAtivo) -> AtivoAcompanhado:
+    def _novo_codigo_cabe(self, ticker: str, dono: int | None) -> None:
+        """Regras de um codigo entrando numa lista (dentro da transacao do chamador)."""
+        if dono is not None:
+            na_casa = self._conn.execute(
+                "SELECT 1 FROM ativos_acompanhados WHERE usuario_id IS NULL AND codigo = ?",
+                (ticker,),
+            ).fetchone()
+            if na_casa is not None:
+                raise JaNaCasa()
+        ja_coletado = self._conn.execute(
+            f"SELECT 1 FROM ativos_acompanhados WHERE codigo = ? AND {_DA_COLETA}", (ticker,)
+        ).fetchone()
+        if ja_coletado is None:
+            (distintos,) = self._conn.execute(
+                f"SELECT count(DISTINCT codigo) FROM ativos_acompanhados WHERE {_DA_COLETA}"
+            ).fetchone()
+            if distintos >= LIMITE_CODIGOS_COLETA:
+                raise LimiteColeta()
+
+    def adicionar_ativo(
+        self,
+        codigo: str,
+        nome: str,
+        tipo: TipoAtivo,
+        escopo: EscopoAtivo = EscopoAtivo.CASA,
+    ) -> AtivoAcompanhado:
         ticker, nome_ok, tipo_ok = _ticker(codigo), _nome(nome), TipoAtivo(tipo)
+        dono = self._dono(escopo)
         with self._s.transacao():
             (total, maior) = self._conn.execute(
                 "SELECT count(*), coalesce(max(ordem), 0) FROM ativos_acompanhados"
-                " WHERE usuario_id IS NULL"
+                " WHERE usuario_id IS ?",
+                (dono,),
             ).fetchone()
-            if total >= LIMITE_ATIVOS:
+            if dono is None and total >= LIMITE_ATIVOS:
                 raise LimiteAtivos()
+            duplicado = self._conn.execute(
+                "SELECT 1 FROM ativos_acompanhados WHERE usuario_id IS ? AND codigo = ?",
+                (dono, ticker),
+            ).fetchone()
+            if duplicado is not None:
+                raise AtivoDuplicado("ja existe ativo com esse ticker")
+            if dono is not None and total >= LIMITE_PESSOAL:
+                raise LimiteListaPessoal()
+            self._novo_codigo_cabe(ticker, dono)
             try:
                 (novo_id,) = self._conn.execute(
                     "INSERT INTO ativos_acompanhados (usuario_id, codigo, nome, tipo, ordem)"
-                    " VALUES (NULL, ?, ?, ?, ?) RETURNING id",
-                    (ticker, nome_ok, tipo_ok.value, maior + 1),
+                    " VALUES (?, ?, ?, ?, ?) RETURNING id",
+                    (dono, ticker, nome_ok, tipo_ok.value, maior + 1),
                 ).fetchone()
             except sqlite3.IntegrityError as erro:
                 if _unicidade(erro):
@@ -181,10 +280,15 @@ class MercadoSqlite:
             campos["ativo"] = 1 if ativo else 0
         sets = ", ".join(f"{c} = :{c}" for c in campos)
         with self._s.transacao():
+            atual = self.obter_ativo(ativo_id)  # de outro usuario -> NaoEncontrado
+            dono = self._dono(atual.escopo)
+            novo_codigo = campos.get("codigo")
+            if isinstance(novo_codigo, str) and novo_codigo != atual.codigo:
+                self._novo_codigo_cabe(novo_codigo, dono)
             try:
                 cursor = self._conn.execute(
-                    f"UPDATE ativos_acompanhados SET {sets} WHERE id = :id AND usuario_id IS NULL",
-                    {**campos, "id": ativo_id},
+                    f"UPDATE ativos_acompanhados SET {sets} WHERE id = :id AND usuario_id IS :dono",
+                    {**campos, "id": ativo_id, "dono": dono},
                 )
             except sqlite3.IntegrityError as erro:
                 if _unicidade(erro):
@@ -197,7 +301,9 @@ class MercadoSqlite:
     def remover_ativo(self, ativo_id: int) -> None:
         with self._s.transacao():
             cursor = self._conn.execute(
-                "DELETE FROM ativos_acompanhados WHERE id = ? AND usuario_id IS NULL", (ativo_id,)
+                "DELETE FROM ativos_acompanhados"
+                " WHERE id = ? AND (usuario_id IS NULL OR usuario_id = ?)",
+                (ativo_id, self._u),
             )
             if cursor.rowcount == 0:
                 raise NaoEncontrado("ativo nao encontrado")

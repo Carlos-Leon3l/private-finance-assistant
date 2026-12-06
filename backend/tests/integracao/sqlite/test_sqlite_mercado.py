@@ -5,11 +5,18 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from assistente.adaptadores.sqlite import abrir_banco
+from assistente.adaptadores.sqlite.acesso import AcessoSqlite
 from assistente.dominio.mercado import LIMITE_ATIVOS, OrigemBriefing, Ponto, SituacaoAtivo
 from assistente.portas.mercado import (
+    LIMITE_CODIGOS_COLETA,
+    LIMITE_PESSOAL,
     AtivoDuplicado,
+    EscopoAtivo,
     FonteDuplicada,
+    JaNaCasa,
     LimiteAtivos,
+    LimiteColeta,
+    LimiteListaPessoal,
     MercadoInvalido,
     NovaNoticia,
 )
@@ -243,3 +250,160 @@ def test_retencao_noticias_30_dias_e_cotacoes_5_anos(repo, relogio):
 def test_restricao_do_banco_vira_erro_generico(repo):
     with pytest.raises(ViolacaoIntegridade):
         repo.registrar_coleta("x" * 50)
+
+
+# ------------------------------------------------- Fase 3a: casa e lista pessoal (RF-11)
+
+
+def _novo_usuario(banco, login: str, estado: str = "ativo") -> int:
+    acesso = AcessoSqlite(sessao=banco.sessao)
+    usuario = acesso.usuarios.criar(login, None, "membro", "hash-ficticio")
+    if estado != "ativo":
+        acesso.usuarios.atualizar(usuario.id, estado=estado)
+    return usuario.id
+
+
+@pytest.fixture
+def dois(banco):
+    """Dois membros ativos: (mercado de A, mercado de B)."""
+    a = banco.com_usuario(_novo_usuario(banco, "membro.a")).mercado
+    b = banco.com_usuario(_novo_usuario(banco, "membro.b")).mercado
+    return a, b
+
+
+def test_lista_pessoal_so_o_dono_ve_e_edita(repo, dois):
+    a, b = dois
+    itub = a.adicionar_ativo("itub4.sa", "Itau", "acao", EscopoAtivo.PESSOAL)
+    assert itub.escopo is EscopoAtivo.PESSOAL and itub.ordem == 1
+    assert [x.codigo for x in a.listar_ativos_do_usuario()] == [
+        "^BVSP",
+        "USDBRL=X",
+        "^GSPC",
+        "ITUB4.SA",
+    ]
+    assert "ITUB4.SA" not in {x.codigo for x in b.listar_ativos_do_usuario()}
+    assert "ITUB4.SA" not in {x.codigo for x in a.listar_ativos()}  # a casa (briefing)
+    assert "ITUB4.SA" not in {x.codigo for x in repo.listar_ativos_visiveis()}
+    # BOLA: B (e o dono inicial) nao le, nao edita e nao remove o ativo pessoal de A
+    for outro in (b, repo):
+        with pytest.raises(NaoEncontrado):
+            outro.obter_ativo(itub.id)
+        with pytest.raises(NaoEncontrado):
+            outro.atualizar_ativo(itub.id, nome="Invadido")
+        with pytest.raises(NaoEncontrado):
+            outro.remover_ativo(itub.id)
+    assert a.obter_ativo(itub.id) == itub
+    a.remover_ativo(itub.id)
+    assert [x.escopo for x in a.listar_ativos_do_usuario()] == [EscopoAtivo.CASA] * 3
+
+
+def test_mesmo_codigo_em_duas_listas_pessoais_e_ja_na_casa(dois):
+    a, b = dois
+    a.adicionar_ativo("ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL)
+    b.adicionar_ativo("ITUB4.SA", "Itau do B", "acao", EscopoAtivo.PESSOAL)
+    with pytest.raises(AtivoDuplicado):
+        a.adicionar_ativo("itub4.sa", "De novo", "acao", EscopoAtivo.PESSOAL)
+    with pytest.raises(JaNaCasa):
+        a.adicionar_ativo("^bvsp", "Ibov", "indice", EscopoAtivo.PESSOAL)
+    vale = a.adicionar_ativo("VALE3.SA", "Vale", "acao", EscopoAtivo.PESSOAL)
+    with pytest.raises(JaNaCasa):
+        a.atualizar_ativo(vale.id, codigo="^GSPC")
+    assert a.obter_ativo(vale.id).codigo == "VALE3.SA"
+
+
+def test_codigo_nas_duas_listas_aparece_uma_vez_como_casa(repo, dois):
+    a, _ = dois
+    a.adicionar_ativo("PETR4.SA", "Petro pessoal", "acao", EscopoAtivo.PESSOAL)
+    repo.adicionar_ativo("PETR4.SA", "Petrobras", "acao")  # o admin poe na casa depois
+    visiveis = [x for x in a.listar_ativos_visiveis() if x.codigo == "PETR4.SA"]
+    assert [(x.escopo, x.nome) for x in visiveis] == [(EscopoAtivo.CASA, "Petrobras")]
+    # na gestao (sem deduplicar) a linha pessoal continua la, para o dono poder remover
+    escopos = [x.escopo for x in a.listar_ativos_do_usuario() if x.codigo == "PETR4.SA"]
+    assert escopos == [EscopoAtivo.CASA, EscopoAtivo.PESSOAL]
+
+
+def test_limite_de_20_na_lista_pessoal(dois):
+    a, b = dois
+    for i in range(LIMITE_PESSOAL):
+        a.adicionar_ativo(f"P{i}", "X", "acao", EscopoAtivo.PESSOAL)
+    with pytest.raises(LimiteListaPessoal):
+        a.adicionar_ativo("P99", "X", "acao", EscopoAtivo.PESSOAL)
+    assert len(a.listar_ativos_do_usuario()) == 3 + LIMITE_PESSOAL
+    b.adicionar_ativo("P99", "X", "acao", EscopoAtivo.PESSOAL)  # o limite e por lista
+
+
+def test_limite_de_120_codigos_distintos_na_coleta(banco, repo):
+    membros = [banco.com_usuario(_novo_usuario(banco, f"membro{n}")).mercado for n in range(6)]
+    total = 3  # seed da casa
+    for n, m in enumerate(membros):
+        for i in range(LIMITE_PESSOAL):
+            if total == LIMITE_CODIGOS_COLETA:
+                break
+            m.adicionar_ativo(f"U{n}X{i}", "X", "acao", EscopoAtivo.PESSOAL)
+            total += 1
+    assert len(repo.ativos_para_coleta()) == LIMITE_CODIGOS_COLETA
+    ultimo = membros[-1]
+    with pytest.raises(LimiteColeta):
+        ultimo.adicionar_ativo("NOVO3.SA", "X", "acao", EscopoAtivo.PESSOAL)
+    with pytest.raises(LimiteColeta):
+        repo.adicionar_ativo("NOVO3.SA", "X", "acao")  # vale tambem para a casa
+    # um codigo ja coletado nao aumenta o total
+    ultimo.adicionar_ativo("U0X0", "Repetido", "acao", EscopoAtivo.PESSOAL)
+    # trocar o codigo para um novo tambem esbarra no limite
+    proprio = next(x for x in ultimo.listar_ativos_do_usuario() if x.codigo == "U0X0")
+    with pytest.raises(LimiteColeta):
+        ultimo.atualizar_ativo(proprio.id, codigo="NOVO3.SA")
+
+
+def test_coleta_unica_deduplica_e_ignora_usuario_desativado(banco, repo, dois):
+    a, b = dois
+    a.adicionar_ativo("ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL)
+    b.adicionar_ativo("ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL)
+    desligado = b.adicionar_ativo("WEGE3.SA", "Weg", "acao", EscopoAtivo.PESSOAL)
+    b.atualizar_ativo(desligado.id, ativo=False)
+    c_id = _novo_usuario(banco, "membro.c")
+    banco.com_usuario(c_id).mercado.adicionar_ativo("BBAS3.SA", "BB", "acao", EscopoAtivo.PESSOAL)
+    codigos = [x.codigo for x in repo.ativos_para_coleta()]
+    assert codigos == ["^BVSP", "USDBRL=X", "^GSPC", "ITUB4.SA", "BBAS3.SA"]
+    AcessoSqlite(sessao=banco.sessao).usuarios.atualizar(c_id, estado="desativado")
+    assert "BBAS3.SA" not in {x.codigo for x in repo.ativos_para_coleta()}
+
+
+def test_situacao_vale_para_todas_as_linhas_do_codigo(repo, dois):
+    a, b = dois
+    ia = a.adicionar_ativo("ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL)
+    ib = b.adicionar_ativo("ITUB4.SA", "Itau", "acao", EscopoAtivo.PESSOAL)
+    repo.marcar_situacao_ativo("ITUB4.SA", SituacaoAtivo.NAO_ENCONTRADO)
+    assert a.obter_ativo(ia.id).situacao is SituacaoAtivo.NAO_ENCONTRADO
+    assert b.obter_ativo(ib.id).situacao is SituacaoAtivo.NAO_ENCONTRADO
+    coleta = {x.codigo: x.situacao for x in repo.ativos_para_coleta()}
+    assert coleta["ITUB4.SA"] is SituacaoAtivo.NAO_ENCONTRADO
+    # B edita a propria linha: o codigo volta a ser tentado na coleta unica
+    b.atualizar_ativo(ib.id, nome="Itau Unibanco")
+    coleta = {x.codigo: x.situacao for x in repo.ativos_para_coleta()}
+    assert coleta["ITUB4.SA"] is SituacaoAtivo.OK
+
+
+def test_reativar_usuario_acima_do_teto_corta_a_coleta_de_forma_deterministica(banco, repo):
+    acesso = AcessoSqlite(sessao=banco.sessao)
+    ids = [_novo_usuario(banco, f"membro{n}") for n in range(7)]
+    total = 3
+    for n, uid in enumerate(ids[:6]):
+        m = banco.com_usuario(uid).mercado
+        for i in range(min(LIMITE_PESSOAL, LIMITE_CODIGOS_COLETA - total)):
+            m.adicionar_ativo(f"U{n}X{i}", "X", "acao", EscopoAtivo.PESSOAL)
+            total += 1
+    # o setimo enche a lista enquanto o ultimo esta desativado, e depois ele volta
+    acesso.usuarios.atualizar(ids[5], estado="desativado")
+    extra = banco.com_usuario(ids[6]).mercado
+    for i in range(LIMITE_PESSOAL):
+        try:
+            extra.adicionar_ativo(f"Z{i}", "X", "acao", EscopoAtivo.PESSOAL)
+        except LimiteColeta:
+            break
+    assert len(repo.ativos_para_coleta()) == LIMITE_CODIGOS_COLETA
+    acesso.usuarios.atualizar(ids[5], estado="ativo")  # agora passaria de 120
+    primeira = [x.codigo for x in repo.ativos_para_coleta()]
+    assert len(primeira) == LIMITE_CODIGOS_COLETA
+    assert primeira[:3] == ["^BVSP", "USDBRL=X", "^GSPC"]  # a casa nunca e cortada
+    assert [x.codigo for x in repo.ativos_para_coleta()] == primeira

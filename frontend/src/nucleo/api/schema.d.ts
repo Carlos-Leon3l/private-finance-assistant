@@ -287,7 +287,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Indicadores do BCB, ativos acompanhados (variacoes) e a ultima coleta */
+        /** Indicadores do BCB, ativos da casa e da lista pessoal (variacoes) e a ultima coleta */
         get: operations["mercado_api_v1_mercado_get"];
         put?: never;
         post?: never;
@@ -304,10 +304,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ativos acompanhados (inclusive os desligados), na ordem do usuario */
+        /** Lista da casa e depois a lista pessoal (inclusive os desligados), cada uma na sua ordem */
         get: operations["listar_ativos_api_v1_mercado_ativos_get"];
         put?: never;
-        /** Acompanha um ticker (no maximo 30) */
+        /** Acompanha um ticker na lista pessoal (no maximo 20) ou na da casa (so admin, no maximo 30); ate 120 codigos distintos coletados */
         post: operations["criar_ativo_api_v1_mercado_ativos_post"];
         delete?: never;
         options?: never;
@@ -411,7 +411,7 @@ export interface paths {
         /** Fontes de noticias (feeds RSS/Atom) */
         get: operations["listar_fontes_api_v1_noticias_fontes_get"];
         put?: never;
-        /** Cadastra um feed (so https) */
+        /** Cadastra um feed (so https; so admin) */
         post: operations["criar_fonte_api_v1_noticias_fontes_post"];
         delete?: never;
         options?: never;
@@ -429,11 +429,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a fonte e as manchetes dela */
+        /** Remove a fonte e as manchetes dela (so admin) */
         delete: operations["remover_fonte_api_v1_noticias_fontes__fonte_id__delete"];
         options?: never;
         head?: never;
-        /** Edita nome, URL ou se a fonte esta ativa */
+        /** Edita nome, URL ou se a fonte esta ativa (so admin) */
         patch: operations["atualizar_fonte_api_v1_noticias_fontes__fonte_id__patch"];
         trace?: never;
     };
@@ -747,12 +747,16 @@ export interface components {
             sem_categoria: components["schemas"]["SemCategoriaDto"];
             totais: components["schemas"]["TotaisAnaliseDto"];
         };
-        /** AtivoDto */
+        /**
+         * AtivoDto
+         * @description Ativo acompanhado. `escopo`: `casa` (so o admin edita) ou `pessoal` (so o dono ve).
+         */
         AtivoDto: {
             /** Ativo */
             ativo: boolean;
             /** Codigo */
             codigo: string;
+            escopo: components["schemas"]["EscopoAtivo"];
             /** Id */
             id: number;
             /** Nome */
@@ -764,13 +768,15 @@ export interface components {
         };
         /**
          * AtivoMercadoDto
-         * @description Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`).
+         * @description Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`). `escopo`: `casa`
+         *     (lista da casa) ou `pessoal` (lista de quem pediu); um codigo nas duas vem como `casa`.
          */
         AtivoMercadoDto: {
             /** Codigo */
             codigo: string;
             /** Data Referencia */
             data_referencia: string | null;
+            escopo: components["schemas"]["EscopoAtivo"];
             /**
              * Estado
              * @enum {string}
@@ -986,6 +992,11 @@ export interface components {
              */
             criar_regra?: boolean;
         };
+        /**
+         * EscopoAtivo
+         * @enum {string}
+         */
+        EscopoAtivo: "casa" | "pessoal";
         /**
          * Estado
          * @enum {string}
@@ -1235,6 +1246,11 @@ export interface components {
         NovoAtivoEntrada: {
             /** Codigo */
             codigo: string;
+            /**
+             * @description `pessoal` (padrao) ou `casa` (so o admin; senao 403 `so_admin`)
+             * @default pessoal
+             */
+            escopo?: components["schemas"]["EscopoAtivo"];
             /** Nome */
             nome: string;
             tipo: components["schemas"]["TipoAtivo"];
@@ -2567,6 +2583,15 @@ export interface operations {
                     "application/json": components["schemas"]["AtivoDto"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -2604,6 +2629,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
             };
             /** @description Not Found */
             404: {
@@ -2647,6 +2681,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AtivoDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
                 };
             };
             /** @description Not Found */
@@ -2701,7 +2744,7 @@ export interface operations {
     serie_api_v1_mercado_serie_get: {
         parameters: {
             query?: {
-                /** @description tickers (repetir o parametro); sem nenhum: os ativos acompanhados */
+                /** @description tickers (repetir o parametro); sem nenhum: os ativos da casa e os da lista pessoal */
                 codigos?: string[] | null;
                 periodo?: "1m" | "6m" | "1a" | "5a";
             };
@@ -2824,6 +2867,15 @@ export interface operations {
                     "application/json": components["schemas"]["FonteNoticiaDto"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -2861,6 +2913,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
+                };
             };
             /** @description Not Found */
             404: {
@@ -2904,6 +2965,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FonteNoticiaDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problema"];
                 };
             };
             /** @description Not Found */

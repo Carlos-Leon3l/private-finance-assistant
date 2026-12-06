@@ -36,7 +36,13 @@ from assistente.dominio.orcamento import LIMITE_MAXIMO_CENTAVOS, Orcamento
 from assistente.dominio.regra import Regra
 from assistente.dominio.transacao import Estado, Origem, Sinal
 from assistente.portas.fila import StatusTarefa, Tarefa
-from assistente.portas.mercado import AtivoAcompanhado, Briefing, FonteNoticia, Noticia
+from assistente.portas.mercado import (
+    AtivoAcompanhado,
+    Briefing,
+    EscopoAtivo,
+    FonteNoticia,
+    Noticia,
+)
 from assistente.portas.repositorio import MAX_POR_PAGINA, Conta, Importacao, TransacaoRegistro
 
 __all__ = [
@@ -652,7 +658,8 @@ class IndicadorDto(BaseModel):
 
 
 class AtivoMercadoDto(BaseModel):
-    """Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`)."""
+    """Ativo com ultimo fechamento (`valor_e4`) e variacoes (`taxa_e4`). `escopo`: `casa`
+    (lista da casa) ou `pessoal` (lista de quem pediu); um codigo nas duas vem como `casa`."""
 
     id: int
     codigo: str
@@ -665,6 +672,7 @@ class AtivoMercadoDto(BaseModel):
     variacao_12m_e4: int | None
     sparkline_e4: list[int]
     estado: Literal["ok", "desatualizado", "sem_dados"]
+    escopo: EscopoAtivo
 
     @classmethod
     def de(cls, a: AtivoMercado) -> "AtivoMercadoDto":
@@ -680,6 +688,7 @@ class AtivoMercadoDto(BaseModel):
             variacao_12m_e4=a.variacao_12m_e4,
             sparkline_e4=list(a.sparkline_e4),
             estado=a.estado.value,
+            escopo=a.escopo,
         )
 
 
@@ -734,6 +743,8 @@ class SerieMercadoDto(BaseModel):
 
 
 class AtivoDto(BaseModel):
+    """Ativo acompanhado. `escopo`: `casa` (so o admin edita) ou `pessoal` (so o dono ve)."""
+
     id: int
     codigo: str
     nome: str
@@ -741,6 +752,7 @@ class AtivoDto(BaseModel):
     ordem: int
     ativo: bool
     situacao: SituacaoAtivo
+    escopo: EscopoAtivo
 
     @classmethod
     def de(cls, a: AtivoAcompanhado) -> "AtivoDto":
@@ -752,6 +764,7 @@ class AtivoDto(BaseModel):
             ordem=a.ordem,
             ativo=a.ativo,
             situacao=a.situacao,
+            escopo=a.escopo,
         )
 
 
@@ -759,6 +772,10 @@ class NovoAtivoEntrada(_Entrada):
     codigo: CodigoAtivo
     nome: NomeMercado
     tipo: TipoAtivo
+    escopo: EscopoAtivo = Field(
+        default=EscopoAtivo.PESSOAL,
+        description="`pessoal` (padrao) ou `casa` (so o admin; senao 403 `so_admin`)",
+    )
 
 
 class AtualizarAtivoEntrada(_Entrada):

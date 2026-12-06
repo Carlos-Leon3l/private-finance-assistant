@@ -12,6 +12,7 @@ como os demais (`NaoEncontrado` -> 404, `Conflito` -> 409, `Invalido` -> 422).
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Literal, Protocol
 
 from assistente.dominio.mercado import (
@@ -25,19 +26,26 @@ from assistente.portas.fila import sanitizar_codigo_erro
 from assistente.portas.repositorio import Conflito, Invalido
 
 __all__ = [
+    "LIMITE_CODIGOS_COLETA",
+    "LIMITE_PESSOAL",
+    "LIMITE_VISIVEIS",
     "AtivoAcompanhado",
     "AtivoDuplicado",
     "AtivoNaoEncontradoNaFonte",
     "Briefing",
     "Coleta",
     "ErroFonte",
+    "EscopoAtivo",
     "FonteCotacoes",
     "FonteDuplicada",
     "FonteIndicadores",
     "FonteNoticia",
     "FonteNoticias",
     "IntervaloCotacoes",
+    "JaNaCasa",
     "LimiteAtivos",
+    "LimiteColeta",
+    "LimiteListaPessoal",
     "MercadoInvalido",
     "NovaNoticia",
     "Noticia",
@@ -45,6 +53,18 @@ __all__ = [
 ]
 
 IntervaloCotacoes = Literal["5y", "1mo"]
+
+# Fase 3a (RF-11): a lista da casa tem no maximo `LIMITE_ATIVOS` (30); cada lista pessoal,
+# `LIMITE_PESSOAL`; a coleta unica, `LIMITE_CODIGOS_COLETA` codigos distintos no total.
+LIMITE_PESSOAL = 20
+LIMITE_CODIGOS_COLETA = 120
+# Uma pessoa ve no maximo a casa mais a propria lista.
+LIMITE_VISIVEIS = LIMITE_ATIVOS + LIMITE_PESSOAL
+
+
+class EscopoAtivo(StrEnum):
+    CASA = "casa"  # `usuario_id` nulo: so o admin edita, todos veem, entra no briefing
+    PESSOAL = "pessoal"  # do usuario do escopo: so ele ve e edita
 
 
 # --------------------------------------------------------------------------- erros
@@ -78,6 +98,27 @@ class LimiteAtivos(Invalido):
         super().__init__(f"limite de {LIMITE_ATIVOS} ativos acompanhados")
 
 
+class JaNaCasa(Conflito):
+    """O codigo ja esta na lista da casa (nao precisa estar na lista pessoal)."""
+
+    def __init__(self) -> None:
+        super().__init__("esse ativo ja esta na lista da casa")
+
+
+class LimiteListaPessoal(Conflito):
+    """A lista pessoal ja tem `LIMITE_PESSOAL` (20) ativos."""
+
+    def __init__(self) -> None:
+        super().__init__(f"limite de {LIMITE_PESSOAL} ativos na lista pessoal")
+
+
+class LimiteColeta(Conflito):
+    """A coleta chegaria a mais de `LIMITE_CODIGOS_COLETA` (120) codigos distintos."""
+
+    def __init__(self) -> None:
+        super().__init__(f"limite de {LIMITE_CODIGOS_COLETA} codigos coletados")
+
+
 class MercadoInvalido(Invalido):
     """Ticker, nome, URL ou valor invalido. A mensagem nunca ecoa o valor recebido."""
 
@@ -94,6 +135,7 @@ class AtivoAcompanhado:
     ordem: int
     ativo: bool
     situacao: SituacaoAtivo
+    escopo: EscopoAtivo = EscopoAtivo.CASA
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,16 +209,51 @@ class FonteNoticias(Protocol):
 
 
 class RepositorioMercado(Protocol):
-    # Ativos acompanhados (ticker validado por `validar_ticker`; no maximo 30).
-    def listar_ativos(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]: ...
+    """Repositorio de mercado com o escopo de UM usuario (Fase 3a, RF-11).
 
-    def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
-        """Inexistente -> `NaoEncontrado`."""
+    Ativos: a lista da casa (`EscopoAtivo.CASA`) e a lista pessoal do usuario do escopo.
+    A lista pessoal de outro usuario nunca e lida nem alterada (id dela -> `NaoEncontrado`).
+    Quem pode escrever na casa (so o admin) e decidido na API, nao aqui.
+    """
+
+    # Ativos acompanhados (ticker validado por `validar_ticker`).
+    def listar_ativos(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        """So a lista da casa (o briefing e montado so com ela)."""
         ...
 
-    def adicionar_ativo(self, codigo: str, nome: str, tipo: TipoAtivo) -> AtivoAcompanhado:
-        """Ticker invalido -> `MercadoInvalido`; repetido -> `AtivoDuplicado`;
-        ja ha 30 -> `LimiteAtivos`. Entra no fim da ordem."""
+    def listar_ativos_do_usuario(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        """A casa e depois a lista pessoal, cada uma na propria ordem, SEM deduplicar."""
+        ...
+
+    def listar_ativos_visiveis(self, somente_ativos: bool = False) -> list[AtivoAcompanhado]:
+        """Como `listar_ativos_do_usuario`, mas um codigo nas duas listas aparece uma vez so,
+        como `casa`."""
+        ...
+
+    def ativos_para_coleta(self) -> list[AtivoAcompanhado]:
+        """Um ativo por codigo distinto da casa mais as listas pessoais de usuarios `ativo`
+        (so os ligados). A casa vem primeiro e prevalece. `situacao` e `nao_encontrado` so
+        se TODAS as linhas ligadas daquele codigo estao assim (editar uma linha volta a
+        tentar). No maximo `LIMITE_CODIGOS_COLETA` codigos: o teto e garantido ao gravar,
+        mas reativar um usuario pode passar dele; o excesso e cortado de forma
+        deterministica (casa primeiro, depois as listas pessoais por ordem e id)."""
+        ...
+
+    def obter_ativo(self, ativo_id: int) -> AtivoAcompanhado:
+        """Inexistente ou da lista pessoal de outro usuario -> `NaoEncontrado`."""
+        ...
+
+    def adicionar_ativo(
+        self,
+        codigo: str,
+        nome: str,
+        tipo: TipoAtivo,
+        escopo: EscopoAtivo = EscopoAtivo.CASA,
+    ) -> AtivoAcompanhado:
+        """Ticker invalido -> `MercadoInvalido`; repetido na mesma lista -> `AtivoDuplicado`;
+        casa com 30 -> `LimiteAtivos`; pessoal ja na casa -> `JaNaCasa`; pessoal com 20 ->
+        `LimiteListaPessoal`; mais de 120 codigos distintos na coleta -> `LimiteColeta`.
+        Entra no fim da ordem."""
         ...
 
     def atualizar_ativo(
@@ -189,12 +266,16 @@ class RepositorioMercado(Protocol):
         ordem: int | None = None,
         ativo: bool | None = None,
     ) -> AtivoAcompanhado:
-        """Qualquer edicao devolve a situacao a `ok` (nova tentativa na proxima coleta)."""
+        """Qualquer edicao devolve a situacao a `ok` (nova tentativa na proxima coleta).
+        Trocar o codigo segue as mesmas regras de `adicionar_ativo` para a lista do ativo."""
         ...
 
     def remover_ativo(self, ativo_id: int) -> None: ...
 
-    def marcar_situacao_ativo(self, codigo: str, situacao: SituacaoAtivo) -> None: ...
+    def marcar_situacao_ativo(self, codigo: str, situacao: SituacaoAtivo) -> None:
+        """Atualiza a situacao em TODAS as linhas do codigo (casa e pessoais): a coleta e
+        unica. De proposito sem escopo de dono."""
+        ...
 
     # Fontes de noticias (so `https`; a validacao de rede e do adaptador).
     def listar_fontes(self, somente_ativas: bool = False) -> list[FonteNoticia]: ...
