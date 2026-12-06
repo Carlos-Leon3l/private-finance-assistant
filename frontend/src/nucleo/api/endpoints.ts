@@ -76,18 +76,8 @@ export type PrimeiroAdmin = Esquemas["PrimeiroAdminEntrada"];
 export type Login = Esquemas["LoginEntrada"];
 export type AtualizacaoEu = Esquemas["AtualizarEuEntrada"];
 export type TrocaSenha = Esquemas["TrocarSenhaEntrada"];
-// TODO(#39): trocar pelos tipos gerados quando o openapi.json trouxer
-// `POST /convites/aceitar` e `POST /redefinicoes/usar` (spec RF-07/RF-08).
-export interface AceiteConvite {
-  readonly codigo: string;
-  readonly login: string;
-  readonly nome: string;
-  readonly senha: string;
-}
-export interface UsoRedefinicao {
-  readonly codigo: string;
-  readonly nova_senha: string;
-}
+export type AceiteConvite = Esquemas["AceitarConviteEntrada"];
+export type UsoRedefinicao = Esquemas["UsarRedefinicaoEntrada"];
 
 export type ConsultaTransacoes = Consulta<"listar_transacoes_api_v1_transacoes_get">;
 /** Filtros da lista de transacoes (sem paginacao). */

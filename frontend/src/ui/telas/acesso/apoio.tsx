@@ -20,7 +20,8 @@ import {
   formatarEspera,
   mensagemDeCampo,
 } from "../../../nucleo";
-import { Aviso } from "../../componentes/Aviso";
+import { useOffline } from "../../app/online";
+import { Aviso, BannerOffline } from "../../componentes/Aviso";
 import estilos from "./Acesso.module.css";
 
 export interface PropsMoldura {
@@ -32,6 +33,7 @@ export interface PropsMoldura {
 
 /** Pagina publica: marca, um cartao com o titulo (h1) e o conteudo. Unico `<main>`. */
 export function Moldura({ titulo, descricao, children, rodape }: PropsMoldura) {
+  const offline = useOffline();
   useEffect(() => {
     const anterior = document.title;
     document.title = `${titulo} · Assistente financeiro`;
@@ -46,6 +48,7 @@ export function Moldura({ titulo, descricao, children, rodape }: PropsMoldura) {
           <span className={estilos.marcaNome}>Assistente</span>
           <span className={estilos.marcaSub}>financeiro</span>
         </p>
+        <BannerOffline offline={offline} />
         <div className={estilos.cartao}>
           <h1 className={estilos.titulo}>{titulo}</h1>
           {descricao === undefined ? null : <p className={estilos.descricao}>{descricao}</p>}

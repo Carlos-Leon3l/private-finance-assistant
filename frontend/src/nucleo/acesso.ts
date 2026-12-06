@@ -179,7 +179,7 @@ export function voltaSegura(valor: unknown): string {
     }
   }
   const caminho = valor.split(/[?#]/, 1)[0] ?? "/";
-  if (ROTAS_PUBLICAS.includes(caminho.replace(/\/+$/, ""))) {
+  if (ROTAS_PUBLICAS.includes(caminho.replace(/\/+$/, "").toLowerCase())) {
     return "/";
   }
   return valor;

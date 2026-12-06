@@ -14,6 +14,7 @@ import { App, criarRotas, mapearSaude, type PropsApp } from "../../src/ui/app/Ap
 import { deveRetentar } from "../../src/ui/app/consultas";
 import { ErroDaApp, ehFalhaDeCarregamento } from "../../src/ui/app/ErroDaApp";
 import { violacoesAxe } from "./axe";
+import { clienteComSessao } from "./cliente-teste";
 
 function memoria(inicial: Record<string, string> = {}): ArmazenamentoTema & {
   valores: Record<string, string>;
@@ -32,7 +33,12 @@ function renderizar(caminho = "/", extra: Partial<PropsApp> = {}) {
   window.history.pushState({}, "", caminho);
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <App cliente={criarCliente()} consultas={consultas} armazenamentoTema={memoria()} {...extra} />,
+    <App
+      cliente={clienteComSessao()}
+      consultas={consultas}
+      armazenamentoTema={memoria()}
+      {...extra}
+    />,
   );
 }
 
@@ -375,7 +381,7 @@ describe("ciclo de vida do roteador", () => {
     const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { unmount } = render(
       <StrictMode>
-        <App cliente={criarCliente()} consultas={consultas} armazenamentoTema={memoria()} />
+        <App cliente={clienteComSessao()} consultas={consultas} armazenamentoTema={memoria()} />
       </StrictMode>,
     );
     await screen.findByRole("heading", { level: 1, name: "Painel" });

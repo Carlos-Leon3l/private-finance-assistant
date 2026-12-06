@@ -8,9 +8,15 @@ import {
   Route,
   RouterProvider,
 } from "react-router";
-import type { ArmazenamentoLocal, ArmazenamentoTema, ClienteApi, Saude } from "../../nucleo";
+import {
+  type ArmazenamentoLocal,
+  type ArmazenamentoTema,
+  type ClienteApi,
+  ehSessaoPerdida,
+  type Saude,
+} from "../../nucleo";
 import { transicaoDePaginaDisponivel } from "../componentes/presenca";
-import { useSaude } from "../hooks";
+import { useEu, useSaude } from "../hooks";
 import { ProvedorAvisos } from "./avisos";
 import { Casca } from "./Casca";
 import { criarClienteConsultas } from "./consultas";
@@ -100,9 +106,17 @@ function CascaDaApp() {
  */
 function AreaAutenticada() {
   const encerrar = useGuardaSessao();
+  const eu = useEu();
+  const saudeFixa = useContext(ContextoSaudeFixa);
+  // Sem sessao, nada da casca aparece: espera `/eu` e a guarda leva a Entrar (ou ao
+  // primeiro acesso). Erro que nao e de sessao (sem rede, servidor fora) mostra a casca,
+  // e cada tela explica o proprio erro.
+  if (eu.isPending || (eu.isError && ehSessaoPerdida(eu.error))) {
+    return <CarregandoPublica />;
+  }
   return (
     <ProvedorEncerrar value={encerrar}>
-      <ProvedorSaude fixa={useContext(ContextoSaudeFixa)}>
+      <ProvedorSaude fixa={saudeFixa}>
         <CascaDaApp />
       </ProvedorSaude>
     </ProvedorEncerrar>

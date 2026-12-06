@@ -198,6 +198,35 @@ describe("Entrar", () => {
     expect(enviados("/sessao")).toHaveLength(0);
   });
 
+  it("erro em /acesso/estado: mensagem amigavel e tentar de novo", async () => {
+    let falhar = true;
+    servidor.use(
+      http.get("*/api/v1/acesso/estado", () =>
+        falhar ? problema(500, "erro_interno") : HttpResponse.json({ configurado: true }),
+      ),
+    );
+    abrir("/entrar");
+    const botao = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(screen.getByText("Erro interno no assistente. Tente de novo.")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("detalhe");
+    falhar = false;
+    fireEvent.click(botao);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull(),
+    );
+  });
+
+  it("sem rede: aviso de offline na tela publica", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    try {
+      abrir("/entrar");
+      await screen.findByRole("heading", { level: 1, name: "Entrar" });
+      expect(screen.getByText("Sem conexão.")).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, "onLine");
+    }
+  });
+
   it("instalacao sem admin leva ao primeiro acesso", async () => {
     configurado = false;
     abrir("/entrar");
@@ -362,6 +391,23 @@ describe("guarda de sessao", () => {
     expect(new URLSearchParams(window.location.search).get("volta")).toBe("/conta?aba=senha");
     expect(consultas.getQueryData(["meses"])).toBeUndefined();
     expect(consultas.getQueryData(["eu"])).toBeUndefined();
+  });
+
+  it("sem sessao, a casca nunca aparece (nem skeletons)", async () => {
+    eu = () => problema(401, "nao_autenticado");
+    abrir("/transacoes");
+    expect(screen.queryByRole("navigation", { name: "Principal" })).toBeNull();
+    await screen.findByRole("heading", { level: 1, name: "Entrar" });
+    expect(screen.queryByRole("navigation", { name: "Principal" })).toBeNull();
+    expect(enviados("/meses", "GET")).toHaveLength(0);
+  });
+
+  it("instalacao sem admin: rota protegida vai direto ao primeiro acesso", async () => {
+    configurado = false;
+    eu = () => problema(401, "nao_autenticado");
+    abrir("/mercado");
+    await screen.findByRole("heading", { level: 1, name: "Primeiro acesso" });
+    expect(window.location.pathname).toBe("/primeiro-acesso");
   });
 
   it("sessao expirada numa tela qualquer tambem leva a Entrar", async () => {

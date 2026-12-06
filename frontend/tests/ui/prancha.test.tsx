@@ -1,9 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ArmazenamentoTema, CHAVE_TEMA, criarCliente } from "../../src/nucleo";
+import { type ArmazenamentoTema, CHAVE_TEMA } from "../../src/nucleo";
 import { App } from "../../src/ui/app/App";
 import { violacoesAxe } from "./axe";
+import { clienteComSessao } from "./cliente-teste";
 
 function memoria(tema?: string): ArmazenamentoTema {
   const valores: Record<string, string> = tema === undefined ? {} : { [CHAVE_TEMA]: tema };
@@ -18,7 +19,9 @@ function memoria(tema?: string): ArmazenamentoTema {
 async function abrirPrancha(tema?: string) {
   window.history.pushState({}, "", "/estilo");
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<App cliente={criarCliente()} consultas={consultas} armazenamentoTema={memoria(tema)} />);
+  render(
+    <App cliente={clienteComSessao()} consultas={consultas} armazenamentoTema={memoria(tema)} />,
+  );
   return screen.findByRole("heading", { level: 1, name: "Sóbrio por fora, painel por dentro" });
 }
 

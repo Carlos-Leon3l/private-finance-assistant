@@ -6,7 +6,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
-import { type ErrosCampos, MENSAGENS_CAMPO, voltaSegura } from "../../../nucleo";
+import { type ErrosCampos, ehErroApi, MENSAGENS_CAMPO, voltaSegura } from "../../../nucleo";
 import { limparEIr } from "../../app/sessao";
 import { Aviso } from "../../componentes/Aviso";
 import { Botao } from "../../componentes/Botao";
@@ -77,6 +77,24 @@ export function Entrar() {
         </>
       }
     >
+      {estado.isError ? (
+        <div role="alert">
+          <Aviso tom="alerta" anunciar={false}>
+            <p>
+              {ehErroApi(estado.error)
+                ? estado.error.mensagem
+                : "Não consegui falar com o assistente. Tente de novo."}
+            </p>
+            <Botao
+              variante="secundario"
+              carregando={estado.isFetching}
+              onClick={() => void estado.refetch()}
+            >
+              Tentar de novo
+            </Botao>
+          </Aviso>
+        </div>
+      ) : null}
       {pedido !== null && volta !== "/" ? (
         <Aviso tom="info" anunciar={false}>
           Sua sessão terminou. Entre de novo para continuar de onde parou.

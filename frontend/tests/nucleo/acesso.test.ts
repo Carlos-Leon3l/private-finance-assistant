@@ -98,6 +98,8 @@ describe("volta seguro (so caminho interno)", () => {
     "",
     "/entrar",
     "/entrar/",
+    "/Entrar",
+    "/REDEFINIR?x=1",
     "/entrar?volta=/x",
     "/convite#ABCD",
     "/redefinir",

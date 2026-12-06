@@ -8,10 +8,10 @@
  * A sessao e so o cookie HttpOnly: nada e lido nem gravado no armazenamento do navegador.
  */
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { caminhoEntrar, chaves, ehErroApi, ehSessaoPerdida } from "../../nucleo";
-import { useEncerrarSessao } from "../hooks";
+import { useEncerrarSessao, useEndpoints } from "../hooks";
 import { useAvisos } from "./avisos";
 
 type Navegar = ReturnType<typeof useNavigate>;
@@ -34,6 +34,7 @@ export const ProvedorEncerrar = ContextoEncerrar.Provider;
  */
 export function useGuardaSessao(): Encerrar {
   const qc = useQueryClient();
+  const api = useEndpoints();
   const navegar = useNavigate();
   const local = useLocation();
   const atual = useRef(local);
@@ -53,13 +54,27 @@ export function useGuardaSessao(): Encerrar {
 
   useEffect(() => {
     let relogio: number | undefined;
+    let vivo = true;
     const tratar = (erro: unknown) => {
       if (encerrado.current || relogio !== undefined || !ehSessaoPerdida(erro)) {
         return;
       }
       const { pathname, search } = atual.current;
-      // Fora do ciclo de notificacao do cache (limpar dentro dele e arriscado).
-      relogio = window.setTimeout(() => encerrar(caminhoEntrar(pathname + search)));
+      // Fora do ciclo de notificacao do cache (limpar dentro dele e arriscado). Instalacao
+      // ainda sem admin vai direto ao primeiro acesso; na duvida, Entrar.
+      relogio = window.setTimeout(async () => {
+        let destino = caminhoEntrar(pathname + search);
+        try {
+          if (!(await api.estadoAcesso()).configurado) {
+            destino = "/primeiro-acesso";
+          }
+        } catch {
+          // Sem resposta: Entrar decide de novo ao abrir.
+        }
+        if (vivo) {
+          encerrar(destino);
+        }
+      });
     };
     const pararConsultas = qc.getQueryCache().subscribe((evento) => {
       if (evento.type === "updated" && evento.action.type === "error") {
@@ -76,11 +91,12 @@ export function useGuardaSessao(): Encerrar {
       tratar(consulta.state.error);
     }
     return () => {
+      vivo = false;
       pararConsultas();
       pararMutacoes();
       window.clearTimeout(relogio);
     };
-  }, [qc, encerrar]);
+  }, [qc, api, encerrar]);
 
   return encerrar;
 }
@@ -102,12 +118,11 @@ export function useEncerrar(): Encerrar {
  */
 export function useCacheLimpoNaTelaPublica(): void {
   const qc = useQueryClient();
-  useState(() => {
+  useLayoutEffect(() => {
     const [publica] = chaves.acesso();
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== publica });
     qc.getMutationCache().clear();
-    return true;
-  });
+  }, [qc]);
 }
 
 /** "Sair": encerra a sessao, limpa o cache e vai para Entrar. 401 tambem conta como saida. */
